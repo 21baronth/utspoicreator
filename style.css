@@ -38,7 +38,7 @@ dialog::backdrop{background:#0d110ed0}dialog form{display:grid;gap:13px}dialog .
 
 .asset-preview{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:5px;
   box-shadow:inset 0 0 0 1px #465146;background-color:#181e1a;color:var(--green);font-size:21px}
-.asset-preview.rendered{background-image:url("asset-previews.webp");background-repeat:no-repeat}
+.asset-preview.rendered{background-image:var(--asset-preview-atlas,url("asset-previews.webp"));background-repeat:no-repeat}
 .asset[aria-pressed="true"] .asset-preview{box-shadow:inset 0 0 0 1px #a58155}
 
 canvas[hidden]{display:none}
@@ -87,3 +87,10 @@ button:disabled{cursor:default;opacity:.5}
 #nature-settings{border:0;margin:0;padding:0}
 #nature-settings .checkbox-label{margin-top:6px}
 .asset-preview img{display:block;width:100%;height:100%;object-fit:contain}
+.game-setup{display:grid;gap:13px}
+.game-setup h2{font-size:20px}
+#local-game-dialog{width:min(520px,95vw)}
+.game-path{font:12px/1.5 Consolas,monospace;color:var(--gold);overflow-wrap:anywhere}
+.game-setup .actions{justify-content:flex-start;flex-wrap:wrap}
+.game-setup a{color:var(--gold)}
+#local-game-status{color:var(--muted);overflow-wrap:anywhere}

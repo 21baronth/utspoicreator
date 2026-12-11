@@ -1025,8 +1025,9 @@
   };
   $("save").onclick = save;
   const pakButton = $("export-pak"), pakDialog = $("pak-export-dialog");
+  const pakExporter = () => window.poiBrowserExport ?? window.pywebview?.api?.export_playable_pak;
   function enablePakExport() {
-    pakButton.hidden = !window.pywebview?.api?.export_playable_pak;
+    pakButton.hidden = !pakExporter();
   }
   if (pakButton && pakDialog) {
     enablePakExport();
@@ -1039,7 +1040,7 @@
       if (pakDialog.returnValue !== "export") return;
       pakButton.disabled = true;
       try {
-        const result = await window.pywebview.api.export_playable_pak(scene, $("pak-export-combine").checked);
+        const result = await pakExporter()(scene, $("pak-export-combine").checked);
         if (result.cancelled) return;
         if (result.error) throw new Error(result.error);
         status("Playable PAK saved · " + result.places.join(", ") + " · " + result.path);

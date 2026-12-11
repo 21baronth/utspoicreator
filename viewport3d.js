@@ -174,7 +174,7 @@
     gl.uniform1i(uniforms.stockTextures, 0);
     async function loadLayer(layer) {
       const image = new Image();
-      image.src = "data:image/webp;base64," + stockMaterials.layers[layer];
+      image.src = `data:image/${stockMaterials.format === "png" ? "png" : "webp"};base64,${stockMaterials.layers[layer]}`;
       try { await image.decode(); }
       catch { return; }
       if (gl.isContextLost()) return;

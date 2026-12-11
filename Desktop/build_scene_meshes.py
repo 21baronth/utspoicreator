@@ -6,7 +6,7 @@ import struct
 from build_catalog import HERE, PREFIX, b, extract, index, path
 from build_previews import actor_meshes
 from BadgerGeometry import read_lod
-from stock_materials import TEXTURE_SIZE, layers_for, material_slots
+from stock_materials import MATERIAL_FORMAT, TEXTURE_SIZE, layers_for, material_slots
 
 
 def pack_mesh(points, sections, uv=None, materials=()):
@@ -88,7 +88,7 @@ def generate():
             aliases[actor] = max(available, key=sizes.get)
     result = dict(meshes=meshes, aliases=aliases)
     (HERE / "scene-meshes.js").write_text("window.poiMeshes = " + json.dumps(result, separators=(",", ":")) + ";\n", encoding="utf-8")
-    material_data = dict(size=TEXTURE_SIZE, layers=layers)
+    material_data = dict(size=TEXTURE_SIZE, format=MATERIAL_FORMAT, layers=layers)
     (HERE / "scene-materials.js").write_text("window.poiMaterials = " + json.dumps(material_data, separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"Generated {len(meshes)} mesh previews, {len(aliases)} actor previews and {len(layers)} stock texture layers.")
 

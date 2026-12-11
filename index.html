@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNDER the SAND · POI Creator</title>
 <link rel="stylesheet" href="style.css">
+<template id="editor-scripts">
 <script defer src="catalog.js"></script>
 <script defer src="asset-previews.js"></script>
 <script defer src="asset-categories.js"></script>
@@ -22,6 +23,8 @@
 <script defer src="editor.js"></script>
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
+</template>
+<script type="module" src="web/app.js"></script>
 </head>
 <body>
 <header>
@@ -55,6 +58,24 @@
     <section id="details"></section>
   </aside>
 </main>
+<dialog id="local-game-dialog" aria-labelledby="local-game-title">
+  <div class="game-setup">
+    <h2 id="local-game-title">Load UNDER the SAND</h2>
+    <p>Choose your stock game PAK to load the asset library and enable playable export. If you play with mods, choose the Paks folder so export can check them. The browser reads your files locally.</p>
+    <p class="game-path">UnderTheSandREDUX/Content/Paks/UnderTheSandREDUX-WindowsNoEditor.pak</p>
+    <div class="actions">
+      <button type="button" id="choose-game-pak" class="accent">Choose game PAK</button>
+      <button type="button" id="choose-paks-folder">Choose Paks folder</button>
+    </div>
+    <input type="file" accept=".pak" multiple id="local-pak-files" hidden>
+    <input type="file" webkitdirectory multiple id="local-pak-folder" hidden>
+    <p id="local-game-status" role="status" aria-live="polite"></p>
+    <div class="actions">
+      <button type="button" id="cancel-game-load" hidden>Cancel</button>
+      <a href="https://github.com/21baronth/utspoicreator/releases/tag/v0.5.2">Windows app</a>
+    </div>
+  </div>
+</dialog>
 <dialog id="pak-export-dialog" aria-labelledby="pak-export-heading">
   <form method="dialog">
     <h2 id="pak-export-heading">Export Playable PAK</h2>

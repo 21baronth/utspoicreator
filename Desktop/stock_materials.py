@@ -5,9 +5,11 @@ import re
 import struct
 from functools import lru_cache
 
-from PIL import Image
+from PIL import Image, features
 
 from build_catalog import PREFIX, b, extract
+
+MATERIAL_FORMAT = "webp" if features.check("webp") else "png"
 
 FORMATS = {b"PF_DXT1": (1, 8), b"PF_DXT5": (3, 16), b"PF_BC7": (7, 16)}
 TEXTURE_SIZE = 512
@@ -101,7 +103,7 @@ def layers_for(archive, encoded, entries):
             if image.size != (TEXTURE_SIZE, TEXTURE_SIZE):
                 image = image.resize((TEXTURE_SIZE, TEXTURE_SIZE), Image.Resampling.BILINEAR)
             buf = io.BytesIO()
-            image.save(buf, "WEBP", quality=87)
+            image.save(buf, MATERIAL_FORMAT, quality=87)
             layers.append(base64.b64encode(buf.getvalue()).decode("ascii"))
             return len(layers) - 1
         except (KeyError, ValueError, IndexError, OSError, struct.error):

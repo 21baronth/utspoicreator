@@ -2,6 +2,12 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
+## In your browser
+
+Open the [online POI Creator](https://21baronth.github.io/utspoicreator/) and choose `UnderTheSandREDUX-WindowsNoEditor.pak` from your local game installation. If you use mods, choose the `Paks` folder so the exporter can check for world controller overrides. The browser reads the selected files locally and caches the generated previews on your device. Setup can take a while the first time.
+
+The online editor downloads the playable PAK through your browser. With the game closed, move it to `UnderTheSandREDUX/Content/Paks` beside the stock PAK.
+
 ## Download
 
 Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/tag/v0.5.2), extract the ZIP, and run `POI Creator.exe`. The editor needs a local copy of the game and the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2). The first launch builds its asset previews from the installed game. If Steam detection fails, select `UnderTheSandREDUX-WindowsNoEditor.pak` in the game’s `UnderTheSandREDUX/Content/Paks` folder.

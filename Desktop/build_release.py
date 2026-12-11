@@ -49,6 +49,11 @@ def build():
         editor.mkdir()
         for filename in EDITOR_FILES:
             shutil.copyfile(ROOT / filename, editor / filename)
+        index = editor / "index.html"
+        page = index.read_text(encoding="utf-8")
+        page = page.replace('<template id="editor-scripts">\n', "")
+        page = page.replace('</template>\n<script type="module" src="web/app.js"></script>\n', "")
+        index.write_text(page, encoding="utf-8")
         for filename in DESKTOP_FILES:
             shutil.copyfile(DESKTOP / filename, stage / filename)
 

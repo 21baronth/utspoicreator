@@ -3,7 +3,7 @@ import json
 import math
 import struct
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, features
 
 from build_catalog import HERE, PREFIX, b, extract, index, path
 from BadgerGeometry import find_position_buffer, read_lod
@@ -119,7 +119,10 @@ def generate():
     atlas = Image.new("RGBA", (COLUMNS * TILE, rows * TILE))
     for i, tile in enumerate(images):
         atlas.paste(tile, (i % COLUMNS * TILE, i // COLUMNS * TILE))
-    atlas.save(HERE / "asset-previews.webp", lossless=True)
+    if features.check("webp"):
+        atlas.save(HERE / "asset-previews.webp", lossless=True)
+    else:
+        atlas.save(HERE / "asset-previews.png")
     metadata = dict(columns=COLUMNS, rows=rows, indices=indices)
     (HERE / "asset-previews.js").write_text("window.assetPreviews = " + json.dumps(metadata, separators=(",", ":")) + ";\n",
                                            encoding="utf-8")
