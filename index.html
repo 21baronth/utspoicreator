@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UNDER the SAND · POI Creator</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="catalog.js"></script>
+<script defer src="asset-previews.js"></script>
+<script defer src="asset-categories.js"></script>
+<script defer src="project.js"></script>
+<script defer src="scene-meshes.js"></script>
+<script defer src="scene-materials.js"></script>
+<script defer src="nature-assets.js"></script>
+<script defer src="stock-tiles.js"></script>
+<script defer src="stock-pois.js"></script>
+<script defer src="stock-tile-view.js"></script>
+<script defer src="roads.js"></script>
+<script defer src="viewport3d.js"></script>
+<script defer src="poi-interiors.js"></script>
+<script defer src="poi-generator.js"></script>
+<script defer src="editor.js"></script>
+<script defer src="workshop.js"></script>
+<script defer src="handles.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">◈</span><div><small>UNDER THE SAND</small><h1>POI Creator</h1></div></div>
+  <div class="actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button><button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="export-pak" type="button" hidden>Export Playable PAK</button><input id="file" type="file" accept=".json" hidden></div>
+</header>
+<main>
+  <aside class="library">
+    <div class="panel-title"><h2>Asset library</h2><small id="catalog-count"></small></div>
+    <nav id="tabs" aria-label="Asset categories"></nav>
+    <input id="search" type="search" placeholder="Search assets, groups or packs…" aria-label="Search assets">
+    <div id="assets"></div>
+  </aside>
+  <section class="workspace">
+    <div class="toolbar">
+      <div><strong id="title"></strong><small id="size"></small></div>
+      <div class="view-tools"><label>Snap <select id="snap"><option value="0">Off</option><option value=".25">0.25 m</option><option value="1" selected>1 m</option><option value="5">5 m</option></select></label><span class="road-tools"><select id="road-type" aria-label="Road type"></select><select id="road-shape" aria-label="Road shape"></select><button id="street" type="button" aria-pressed="false">Draw road</button></span><button id="fit">Fit plane</button><button id="cutaway" type="button" aria-pressed="false">Cutaway</button><button id="view-toggle" type="button" aria-pressed="true">3D view</button></div>
+    </div>
+    <div id="view-appearance" class="view-appearance">
+      <button id="view-textures" type="button" aria-pressed="true" title="Toggle preview surface textures">Textures</button>
+      <label for="view-time">Time of day</label>
+      <input id="view-time" type="range" min="0" max="1439" value="720" aria-valuetext="12:00">
+      <output id="view-clock" for="view-time" aria-hidden="true">12:00</output>
+    </div>
+    <div class="viewport"><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div></div>
+    <footer><span id="status" role="status"></span><span id="coords"></span></footer>
+  </section>
+  <aside class="inspector">
+    <div class="panel-title"><h2>Scene</h2><small id="count"></small></div>
+    <div id="objects"></div>
+    <section id="details"></section>
+  </aside>
+</main>
+<dialog id="pak-export-dialog" aria-labelledby="pak-export-heading">
+  <form method="dialog">
+    <h2 id="pak-export-heading">Export Playable PAK</h2>
+    <p>Exports a 45 × 60 m roadside POI with stock meshes. Combine projects into one PAK to keep them in the same save.</p>
+    <label><input id="pak-export-combine" type="checkbox"> Include other saved POI projects</label>
+    <div class="actions"><button value="cancel">Cancel</button><button value="export" class="accent">Export PAK</button></div>
+  </form>
+</dialog>
+<dialog id="plane">
+  <form id="plane-form">
+    <h2>New empty plane</h2>
+    <label>Project name<input id="project-name" required maxlength="100" value="Untitled POI"></label>
+    <label>Stock footprint<select id="preset"></select></label>
+    <div class="pair">
+      <label>Width / X (m)<input id="width" type="number" required min="0.1" max="100000" step="any"></label>
+      <label>Depth / Y (m)<input id="depth" type="number" required min="0.1" max="100000" step="any"></label>
+    </div>
+    <small id="preset-source"></small>
+    <div class="actions"><button id="cancel" type="button">Cancel</button><button class="accent">Create plane</button></div>
+  </form>
+</dialog>
+<dialog id="stock-dialog" aria-labelledby="stock-heading">
+  <h2 id="stock-heading">Stock tiles</h2>
+  <div class="tile-browser">
+    <div class="tile-filters">
+      <input id="stock-search" type="search" placeholder="Search stock tiles…" aria-label="Search stock tiles">
+      <div class="pair" id="stock-filters">
+        <label>Biome<select id="stock-biome"></select></label>
+        <label>Tile type<select id="stock-kind"></select></label>
+      </div>
+      <select id="stock-list" size="9" aria-label="Stock tile"></select>
+    </div>
+    <div class="tile-preview">
+      <canvas id="stock-preview" width="260" height="260" aria-label="Stock tile plan preview"></canvas>
+      <small id="stock-detail"></small>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="stock-cancel" type="button">Cancel</button>
+    <button id="stock-use" class="accent" type="button">Start from tile</button>
+  </div>
+</dialog>
+<dialog id="generate-dialog" aria-labelledby="generate-heading">
+  <form id="generate-form">
+    <h2 id="generate-heading">Generate a POI</h2>
+    <div class="generator-body">
+      <div class="generator-options">
+        <label>Scenario<select id="generate-theme"></select></label>
+        <small id="generate-description"></small>
+        <label>Density<select id="generate-density"><option value="dense" selected>Dense</option><option value="standard">Standard</option></select></label>
+        <fieldset id="nature-settings" hidden>
+          <div class="pair">
+            <label>Min scale (%)<input id="nature-min" type="number" min="10" max="300" value="50" step="any"></label>
+            <label>Max scale (%)<input id="nature-max" type="number" min="10" max="300" value="150" step="any"></label>
+          </div>
+          <label class="checkbox-label"><input id="nature-rotate" type="checkbox" checked> Random rotation</label>
+          <label class="checkbox-label"><input id="nature-avoid" type="checkbox" checked> Avoid roads and existing objects</label>
+        </fieldset>
+        <label>Seed<input id="generate-seed" maxlength="60" required spellcheck="false"></label>
+        <div class="actions">
+          <button id="generate-reroll" type="button">Reroll seed</button>
+          <button id="generate-fit" type="button">Roll seed to fit</button>
+        </div>
+        <small id="generate-fit-status" role="status" hidden></small>
+        <label class="checkbox-label"><input id="generate-interiors" type="checkbox" checked> Furnish building interiors</label>
+        <label class="checkbox-label"><input id="generate-clutter" type="checkbox"> Add clutter</label>
+        <label class="checkbox-label"><input id="generate-spawns" type="checkbox" checked> Add loot and vehicle spawn points</label>
+      </div>
+      <div class="generator-preview">
+        <label>Preview view<select id="generate-view"><option value="map">Whole map</option><option value="layout">Generated area</option></select></label>
+        <canvas id="generate-preview" width="320" height="250" aria-label="Generated POI plan preview"></canvas>
+        <small id="generate-report" role="status"></small>
+      </div>
+    </div>
+    <div class="actions"><button id="generate-cancel" type="button">Cancel</button><button id="generate-apply" class="accent">Place POI</button></div>
+  </form>
+</dialog>
+</body>
+</html>

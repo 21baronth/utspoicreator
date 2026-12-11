@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+/.venv/
+/Releases/
+*.pak
+*.uasset
+*.uexp
+*.umap
+*.sav
+*.uts-assets
+/catalog.js
+/asset-previews.js
+/asset-previews.webp
+/scene-meshes.js
+/scene-materials.js
+/stock-tiles.js
+/stock-pois.js

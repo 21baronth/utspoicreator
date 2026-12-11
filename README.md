@@ -1,2 +1,30 @@
-# utspoicreator
-Baron's Under the Sand POI Creator
+# Baron’s UNDER the SAND POI Creator
+
+A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
+
+## Download
+
+Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/tag/v0.5.2), extract the ZIP, and run `POI Creator.exe`. The editor needs a local copy of the game and the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2). The first launch builds its asset previews from the installed game. If Steam detection fails, select `UnderTheSandREDUX-WindowsNoEditor.pak` in the game’s `UnderTheSandREDUX/Content/Paks` folder.
+
+## Export a playable POI
+
+1. Create a new **45 × 60 m** plane and place stock mesh buildings or props. You can also open the [Windmill Yard example](examples/Windmill%20Yard.uts-poi.json).
+2. Choose **Export Playable PAK**. Select **Include other saved POI projects** to put several POIs in one PAK. The exporter assigns slots starting at `PLACE_23` and keeps the stock POIs in the world generator.
+3. Close the game and place `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Start a new world to roll a fresh POI list. Keep the projects in the same order when re-exporting for a save that already uses them.
+
+Playable export targets Steam build `24481784`. The exporter uses a flat desert template and supports stock static meshes. Procedural roads, Blueprint spawn points, edits to stock maps, and larger planes can be saved as projects and are outside the current playable export scope. Share projects so other players can export using their own installation.
+
+## Verification
+
+On Steam build `24481784`, an unmodified New Game autosave selected `PLACE_23` on `ROAD_Biom1_17` alongside five stock POIs. The isolated game had only its stock PAK and a locally exported POI PAK. A separate test streamed the custom POI and a stock POI with Tweaks and Fixes 1.23.2 and SIERRA 0.8.18 enabled. [Verification details](docs/verification.md)
+
+## Build from source
+
+Use 64-bit Python 3.13 on Windows. From the repository root, run:
+
+```powershell
+python -m pip install -r requirements-build.txt
+python Desktop/build_release.py
+```
+
+The Windows ZIP is written to `Releases/`. The build uses checked-in source and produces a package that reads game assets locally at runtime.

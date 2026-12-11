@@ -1,0 +1,29 @@
+{
+  "schema": "uts-poi",
+  "version": 1,
+  "name": "Windmill Yard",
+  "plane": {
+    "width": 45,
+    "depth": 60
+  },
+  "objects": [
+    {
+      "id": "windmill-01",
+      "asset": "/Game/_OBJECTS/Windmills/Meshes/SM_Windmill_1_Base.SM_Windmill_1_Base",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "yaw": 0,
+      "scale": 2.5
+    },
+    {
+      "id": "windmill-02",
+      "asset": "/Game/_OBJECTS/Windmills/Meshes/SM_Windmill_1_Base.SM_Windmill_1_Base",
+      "x": 15,
+      "y": 20,
+      "z": 0,
+      "yaw": 45,
+      "scale": 2
+    }
+  ]
+}

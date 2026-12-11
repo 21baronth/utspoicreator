@@ -1,0 +1,198 @@
+"""Windows launcher for the community build of POI Creator."""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+from threading import Lock
+
+from prepare_game_assets import PAK, find_pak
+
+VERSION = "0.5.2"
+ASSET_CACHE_VERSION = "0.5.0"
+DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
+              "scene-materials.js", "stock-tiles.js", "stock-pois.js")
+
+
+def prepare_editor(pak, data_dir, progress=lambda message: print(message, flush=True)):
+    import build_catalog
+
+    stat = pak.stat()
+    identity = f"{ASSET_CACHE_VERSION}|{pak.resolve()}|{stat.st_size}|{stat.st_mtime_ns}"
+    fingerprint = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
+    cache = data_dir / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    result = cache / fingerprint
+    entry = result / "index.html"
+    files = Path(__file__).resolve().parent / "editor"
+    if entry.is_file() and all((result / name).is_file() for name in DATA_FILES):
+        with tempfile.TemporaryDirectory(prefix="refresh-", dir=cache) as staging:
+            for file in files.iterdir():
+                target = result / file.name
+                if target.is_file() and target.read_bytes() == file.read_bytes():
+                    continue
+                replacement = Path(staging) / file.name
+                shutil.copyfile(file, replacement)
+                os.replace(replacement, target)
+        return entry
+
+    log = data_dir / "setup.log"
+    with tempfile.TemporaryDirectory(prefix="prepare-", dir=cache) as temp:
+        work = Path(temp) / "editor"
+        work.mkdir()
+        build_catalog.HERE = work
+        build_catalog.path = pak
+        import build_previews
+        import build_scene_meshes
+        import build_stock_tiles
+
+        with log.open("w", encoding="utf-8") as report:
+            report.write(f"POI Creator {VERSION}\nStock game archive: {pak}\n")
+            for stage, run in (
+                ("Indexing stock assets", build_catalog.generate),
+                ("Preparing 3D meshes and textures", build_scene_meshes.generate),
+                ("Preparing stock tiles and POIs", build_stock_tiles.generate),
+                ("Rendering library thumbnails", build_previews.generate),
+            ):
+                progress(stage + "…")
+                report.write(stage + "\n")
+                report.flush()
+                try:
+                    with redirect_stdout(report):
+                        run()
+                except Exception:
+                    import traceback
+                    traceback.print_exc(file=report)
+                    raise
+
+        if not all((work / name).is_file() for name in DATA_FILES):
+            raise RuntimeError("The editor cache is incomplete.")
+        for file in files.iterdir():
+            shutil.copyfile(file, work / file.name)
+        try:
+            work.rename(result)
+        except FileExistsError:
+            if not entry.is_file() or not all((result / name).is_file() for name in DATA_FILES):
+                raise RuntimeError(f"An incomplete cache exists at {result}.")
+    return entry
+
+
+SETUP_PAGE = """<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>POI Creator</title>
+<style>
+body{margin:0;background:#202522;color:#ece9dc;font:16px "Segoe UI",sans-serif}
+main{max-width:42rem;margin:12vh auto;padding:0 24px}
+h1{font-size:34px;margin:0 0 10px} p{color:#d5d3c4;line-height:1.5;overflow-wrap:anywhere}
+</style>
+<main><h1>POI Creator</h1><p id="status" role="status">Locating UNDER the SAND…</p></main>
+</html>"""
+
+
+class DesktopApi:
+    def __init__(self):
+        self._window = None
+        self._pak = None
+        self._lock = Lock()
+
+    def export_playable_pak(self, project, include_projects=False):
+        import webview
+        from playable_pak import OUTPUT, build_playable_pak
+
+        if not self._lock.acquire(blocking=False):
+            return {"error": "A playable PAK export is already running."}
+        try:
+            if not self._pak:
+                return {"error": "Open the editor against your installed game first."}
+            projects = [project]
+            if include_projects:
+                chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
+                                                        file_types=("POI projects (*.json)",))
+                if not chosen:
+                    return {"cancelled": True}
+                projects.extend(json.loads(Path(path).read_text(encoding="utf-8-sig")) for path in chosen)
+            destination = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=OUTPUT,
+                                                         file_types=("Unreal PAK (*.pak)",))
+            if not destination:
+                return {"cancelled": True}
+            path = destination if isinstance(destination, str) else destination[0]
+            return build_playable_pak(self._pak, projects, Path(path))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return {"error": str(error)}
+        finally:
+            self._lock.release()
+
+
+def start_window(pak, data_dir):
+    import webview
+
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    webview.settings["ALLOW_FILE_URLS"] = True
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
+    api = DesktopApi()
+    window = webview.create_window("UNDER the SAND · POI Creator", html=SETUP_PAGE, js_api=api,
+                                   width=1450, height=900, min_size=(720, 600))
+    api._window = window
+
+    def setup():
+        selected = pak
+        def status(message):
+            window.evaluate_js("document.getElementById('status').textContent=" + json.dumps(message))
+        try:
+            if window.gui.renderer != "edgechromium":
+                status("Install the Microsoft WebView2 Runtime, then reopen POI Creator.")
+                return
+            if not selected:
+                status("Choose the UNDER the SAND stock PAK.")
+                chosen = window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
+                                                   file_types=("Game archive (*.pak)",))
+                if not chosen:
+                    status("Setup cancelled. Close the window to exit.")
+                    return
+                selected = Path(chosen[0])
+            if selected.is_dir():
+                selected = selected / PAK
+            if not selected.is_file():
+                raise FileNotFoundError("UNDER the SAND stock PAK was not found.")
+            entry = prepare_editor(selected, data_dir, status)
+            api._pak = selected
+            window.load_url(entry.as_uri())
+        except Exception as error:
+            status(f"Could not open POI Creator. {error} Setup log: {data_dir / 'setup.log'}")
+
+    webview.start(setup, gui="edgechromium", private_mode=False,
+                  storage_path=str(data_dir / "WebView"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="UNDER the SAND POI Creator")
+    parser.add_argument("--game", type=Path, help="Path to the game folder or stock PAK")
+    parser.add_argument("--prepare-only", action="store_true", help="Build the editor files and print their location")
+    args = parser.parse_args()
+    data_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "UTS POI Creator"
+    try:
+        pak = args.game or find_pak()
+        if args.prepare_only:
+            if pak and pak.is_dir():
+                pak = pak / PAK
+            if not pak or not pak.is_file():
+                raise FileNotFoundError("UNDER the SAND stock PAK was not found.")
+            print(prepare_editor(pak, data_dir))
+        else:
+            start_window(pak, data_dir)
+        return 0
+    except Exception as error:
+        if args.prepare_only:
+            print(f"Could not prepare POI Creator: {error}", file=sys.stderr)
+        else:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(
+                None,f"Could not start POI Creator. {error}", "POI Creator", 0x10)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
