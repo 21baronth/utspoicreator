@@ -65,6 +65,7 @@
     const isRoad=o=>o.asset===poiProject.street;
     const ids=new Set(entries.map(o=>o.id));
     const tile=poiStock.get(scene.stockTile);
+    const openings=scene.holes ?? tile?.holes;
     const supports=[], elevated=[];
     const span=poly=>{
       const xs=poly.map(p=>p[0]), ys=poly.map(p=>p[1]);
@@ -82,7 +83,7 @@
       const polys=isRoad(o) ? poiGenerator.strips(o) : [poiGenerator.footprint(o,assets)];
       if (polys.some(poly=>poly.some(([x,y])=>Math.abs(x)>width/2+.01 || Math.abs(y)>depth/2+.01)))
         issue(o,"Extends beyond the plane");
-      if (a?.category==="Buildings" && a.bounds) {
+      if (a?.category==="Buildings" && a.bounds && !/SM_Bld_Bunker_(Wall|Concrete_Floor)/.test(o.asset)) {
         const [z0,z1]=poiProject.placementBounds(a.bounds,o)[2];
         buildings.push({o,...span(polys[0]),low:o.z+z0/100,high:o.z+z1/100});
       }
@@ -95,7 +96,8 @@
       }
       if (a?.category==="Props" && !o.owner && a.bounds) {
         const ground=poiStock.height(tile,o.x,o.y)??0;
-        if (o.z+bottom(o,assets)<ground-.6) issue(o,"Base below terrain");
+        if (!o.network && !(openings?.length && (o.layer==="basement" || o.stockRef || o.z<ground-1.25))
+            && o.z+bottom(o,assets)<ground-.6) issue(o,"Base below terrain");
       }
     }
     for (const item of elevated) {

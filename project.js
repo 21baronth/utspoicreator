@@ -141,6 +141,11 @@
         !Array.isArray(objects) ||
         (project.stockTile !== undefined && (typeof project.stockTile !== "string" || !project.stockTile.startsWith("/Game/_MAPS/"))))
       throw new Error("The project has an invalid name, plane or scene.");
+    if (project.holes !== undefined && (!Array.isArray(project.holes) ||
+        ![plane.width,plane.depth].every(n=>Number.isInteger(n) && n<=1024) ||
+        (project.stockTile && !isStockPoi(project.stockTile)) ||
+        project.holes.some((n,i,a)=>!Number.isInteger(n) || n<0 || n>=plane.width*plane.depth || (i && a[i-1]>=n))))
+      throw new Error("The terrain opening grid is invalid.");
     const ids = new Set();
     const xLimit = isStockPoi(project.stockTile) ? Math.max(1000,plane.width/2) : plane.width/2;
     const yLimit = isStockPoi(project.stockTile) ? Math.max(1000,plane.depth/2) : plane.depth/2;

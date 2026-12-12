@@ -34,7 +34,7 @@
   const primary=()=>scene.objects.find(o=>o.id===selected);
   const house=()=>scene.objects.find(o=>o.id===room);
   let room=null, walking=null, lineMode=null, stamp=null, box=null, surface=false;
-  let handleDrag=null;
+  let handleDrag=null, workZ=null;
   let heldYaw = 0;
   const nextYaw = yaw => (((yaw % 360) + 45 + 360) % 360);
   const history = [];
@@ -45,7 +45,16 @@
   try { view = window.createPoi3D(canvas3d, byId, () => { if (in3d) draw(); }); }
   catch (error) { console.warn("3D viewport unavailable", error); }
   let in3d = Boolean(view);
-  const viewAppearance = {cutaway:false, textures:true, minutes:720};
+  const viewAppearance = {cutaway:false, textures:true, minutes:720,mirror:false};
+  try { viewAppearance.mirror=localStorage.getItem("poi-mirror")==="1"; } catch {}
+  $("view-mirror").setAttribute("aria-pressed",String(viewAppearance.mirror));
+  $("view-mirror").onclick=()=>{
+    if(handleDrag || gesture3d) return;
+    viewAppearance.mirror=!viewAppearance.mirror;
+    $("view-mirror").setAttribute("aria-pressed",String(viewAppearance.mirror));
+    try { localStorage.setItem("poi-mirror",viewAppearance.mirror?"1":"0"); } catch {}
+    draw();
+  };
 
   function changeView(use3d) {
     in3d = use3d && Boolean(view);
@@ -127,10 +136,11 @@
   const toWorld = (x, y) => ({x: (x - cx) / zoom, y: (y - cy) / zoom});
   const position = e => [e.offsetX, e.offsetY];
   const stockTile = () => poiStock.get(scene.stockTile);
-  const terrainHeight = ({x,y}) => poiStock.height(stockTile(),x,y) ?? 0;
+  const terrainHeight = ({x,y}) => workZ<0 ? workZ : poiStock.height(stockTile(),x,y) ?? 0;
   function pickGround(x,y) {
     const tile = stockTile();
     if (room && house()) return view.pointOnPlane(x,y,house().z);
+    if (workZ<0) return view.pointOnPlane(x,y,workZ);
     return tile ? view.pointOnTerrain(tile,x,y) : view.pointOnPlane(x,y);
   }
   const titleOf = obj => obj.asset === STREET ? roadTypes[obj.roadType ?? "street"].name : byId.get(obj.asset)?.name || obj.asset.split(".").pop();
@@ -325,7 +335,7 @@
     const groupNames=new Map();
     const query=normalized($("scene-filter").value);
     for (const obj of scene.objects) {
-      if (room && !inRoom(obj)) continue;
+      if ((room && !inRoom(obj)) || !onFloor(obj)) continue;
       if (query && !normalized([titleOf(obj),obj.groupName,byId.get(obj.asset)?.category,
         obj.hidden?"hidden":"",obj.locked?"locked":""].join(" ")).includes(query)) continue;
       if (obj.group) groupNames.set(obj.group,"▣ "+(obj.groupName||"Group"));
@@ -679,7 +689,7 @@
   }
   function draw() {
     if (in3d) {
-      const visible={...scene,objects:scene.objects.filter(isVisible)};
+      const visible={...scene,workZ:workZ<0 ? workZ : null,objects:scene.objects.filter(isVisible)};
       if (handleDrag) visible.objects=visible.objects.map(o=>handleDrag.preview.get(o.id)??o);
       view.draw(visible,selection,(walking || handleDrag) ? null : previewItems(),{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
       window.poiHandleController?.sync?.();
@@ -699,7 +709,10 @@
     ctx.fillStyle = "#41392b";
     ctx.fillRect(x, y, width*zoom, depth*zoom);
     const tile = stockTile();
-    if (tile) poiStock.drawPlan(ctx,tile,x,y,width*zoom,depth*zoom);
+    if (!(workZ<0)) {
+      if (tile) poiStock.drawPlan(ctx,tile,x,y,width*zoom,depth*zoom);
+      poiTerrain.drawMask(ctx,scene,x,y,width*zoom,depth*zoom);
+    }
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, width*zoom, depth*zoom); ctx.clip();
     const grid = 10 ** Math.floor(Math.log10(55 / zoom));
@@ -867,6 +880,8 @@
     exitMode();
     sceneFolders.clear();
     $("scene-filter").value="";
+    workZ=null;
+    $("work-floor").value="";
     scene = project;
     clearTimeout(issueTimer); checkScene();
     history.length = 0;
@@ -1024,6 +1039,12 @@
   let generated=null, fitSearch=null, fitScene="";
   const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
   generatorTheme.add(new Option("Random scenario","random"));
+  const networkLights=$("generate-lights"), networkRail=$("generate-rail"), entrance=$("generate-entrance");
+  const specialty=node("optgroup");
+  specialty.label="Special sites and networks";
+  for(const [id,[title]] of Object.entries(poiInfrastructure.scenarios)) specialty.append(new Option(title,id));
+  generatorTheme.append(specialty);
+  for(const input of [networkLights,networkRail,entrance]) input.onchange=()=>previewGeneration();
   const scenarioGroups = {
     "Roadside and travel": ["diner","fuel","motel","coach","wayside","station"],
     "Towns and trade": ["hamlet","church","market","flea","caravan","parcel"],
@@ -1047,7 +1068,7 @@
     previewGeneration();
   }
   function paintGeneration(result) {
-    const w=previewCanvas.width, h=previewCanvas.height, tile=stockTile();
+    const w=previewCanvas.width, h=previewCanvas.height, tile=poiStock.get(result.stockTile || scene.stockTile);
     previewCtx.fillStyle="#1b211e";
     previewCtx.fillRect(0,0,w,h);
     if (result.error) return;
@@ -1064,6 +1085,7 @@
       previewCtx.fillStyle="#4d4131";
       previewCtx.fillRect(left,top,plane.width*scale,plane.depth*scale);
     }
+    poiTerrain.drawMask(previewCtx,scene,left,top,plane.width*scale,plane.depth*scale,scene.holes??tile?.holes??[]);
     const polygon=points=>{
       previewCtx.beginPath();
       points.forEach(([x,y],i)=>{
@@ -1077,7 +1099,12 @@
     for (const [objects, muted] of [[scene.objects,true],[result.objects,false]]) {
       for (const obj of objects) {
         const asset=byId.get(obj.asset);
-        if (obj.asset===STREET) {
+        if (obj.network==="lighting" || obj.network==="rail") {
+          previewCtx.fillStyle=muted ? "#696961" : obj.network==="rail" ? "#9dd1d9" : "#ffe26d";
+          if(obj.network==="lighting") {
+            previewCtx.beginPath();previewCtx.arc(cx+obj.x*scale,cy+obj.y*scale,2.2,0,Math.PI*2);previewCtx.fill();
+          } else polygon(poiGenerator.footprint(obj,byId));
+        } else if (obj.asset===STREET) {
           previewCtx.fillStyle=muted ? "#343936" : obj.roadType==="dirt" ? "#98734e" : "#555c58";
           const angle=obj.yaw*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
           for (const strip of poiRoads.strips(obj))
@@ -1148,7 +1175,7 @@
   const readRules=()=>Object.fromEntries(Object.entries(ruleInputs).map(([key,input])=>[key,
     input.type==="checkbox" ? input.checked : input.type==="range" ? input.valueAsNumber/100 : input.value]));
   function generationOptions(seed) {
-    return {scene,assets:byId,rules:readRules(),theme:generatorTheme.value,seed,spawns:generatorSpawns.checked,
+    return {scene,assets:byId,lights:networkLights.checked,rail:networkRail.checked,entrance:entrance.value,rules:readRules(),theme:generatorTheme.value,seed,spawns:generatorSpawns.checked,
       interiors:generatorInteriors.checked,clutter:generatorClutter.checked,density:generatorDensity.value,
       minScale:natureMin.valueAsNumber,maxScale:natureMax.valueAsNumber,rotate:natureRotate.checked,avoid:natureAvoid.checked};
   }
@@ -1156,7 +1183,7 @@
     fitStatus.textContent=message;
     fitStatus.hidden=!message;
   }
-  const fitKey=()=>JSON.stringify([generatorTheme.value,generatorDensity.value,readRules(),generatorSpawns.checked,generatorInteriors.checked,generatorClutter.checked,
+  const fitKey=()=>JSON.stringify([networkLights.checked,networkRail.checked,entrance.value,generatorTheme.value,generatorDensity.value,readRules(),generatorSpawns.checked,generatorInteriors.checked,generatorClutter.checked,
     ...(generatorTheme.value==="nature" ? [natureMin.value,natureMax.value,natureRotate.checked,natureAvoid.checked] : [])]);
   function updateFitAvailability(message="") {
     const layout=JSON.stringify(scene);
@@ -1212,23 +1239,28 @@
   function previewGeneration(result,fitMessage="") {
     fitSearch=null;
     const theme=generatorTheme.value, nature=theme==="nature", clutterOnly=theme==="clutter" || nature;
-    for (const control of [generatorSpawns,generatorInteriors,generatorClutter]) control.disabled=clutterOnly;
-    $("settlement-rules").hidden=$("find-best").hidden=clutterOnly;
-    generatorDensity.disabled=theme==="clutter";
+    const special=poiInfrastructure.scenarios[theme];
+    $("entrance-options").hidden=theme!=="underground";
+    for (const control of [generatorSpawns,generatorInteriors,generatorClutter]) {
+      control.disabled=clutterOnly || Boolean(special);
+      control.parentElement.hidden=Boolean(special);
+    }
+    $("settlement-rules").hidden=$("find-best").hidden=clutterOnly || Boolean(special);
+    generatorDensity.disabled=theme==="clutter" || (theme==="underground" && entrance.value!=="shelter" && !networkLights.checked && !networkRail.checked);
     generatorDensity.querySelector('option[value="standard"]').textContent=nature ? "Normal" : "Standard";
     $("nature-settings").hidden=!nature;
     for (const input of natureInputs) input.disabled=!nature;
-    $("generate-apply").textContent=nature ? "Place nature" : clutterOnly ? "Place clutter" : "Place POI";
+    $("generate-apply").textContent=theme==="networks" ? "Place network" : nature ? "Place nature" : clutterOnly ? "Place clutter" : "Place POI";
     const previousSeed=generated?.seed;
     generated=result ?? poiGenerator.generate(generationOptions(generatorSeed.value.trim()));
     if (!generated.error && generated.seed!==previousSeed) exhaustedScenarios.delete(fitKey());
     updateFitAvailability(fitMessage);
-    $("generate-description").textContent=(nature ? "Scatter grasses, shrubs, rocks, and dead trees across the current terrain." : clutterOnly ? "Scatter loose props across the current plane." : poiGenerator.themes[theme]?.description) ||
+    $("generate-description").textContent=special?.[1] || (nature ? "Scatter grasses, shrubs, rocks, and dead trees across the current terrain." : clutterOnly ? "Scatter loose props across the current plane." : poiGenerator.themes[theme]?.description) ||
       (generated.error ? "Choose a scenario from the seed." : generated.theme+" selected from the seed.");
     $("generate-apply").disabled=Boolean(generated.error);
     const details=generated.detail;
     const dimensions=scene.plane.width+" × "+scene.plane.depth+" m";
-    $("generate-report").textContent=generated.error || (clutterOnly
+    $("generate-report").textContent=generated.error || (special ? [dimensions,...generated.notes].join(" / ") : (clutterOnly
       ? [dimensions,generated.clutter.length+(nature ? " nature props" : " clutter props")].join(" · ")
       : [dimensions,generated.centers.length+" / "+generated.target+" sites",
         ...(generated.extended ? [generated.extended+" connected blocks"] : []),
@@ -1237,7 +1269,7 @@
         details.props+" props",
         ...(generatorClutter.checked ? [generated.clutter.length+" clutter props"] : []),
         ...(generatorInteriors.checked ? [generated.interiorObjects.length+" furnishings"] : []),details.spawns+" spawn points",
-        ...(generated.interiorSpawns.length ? [generated.interiorSpawns.length+" indoor loot points"] : [])].join(" · "));
+        ...(generated.interiorSpawns.length ? [generated.interiorSpawns.length+" indoor loot points"] : [])].join(" / "))+(generated.notes?.length ? " / "+generated.notes.join(" / ") : ""));
     $("quality").textContent=generated.score==null ? "" : [
       "Quality "+generated.score+"/100 · "+details.buildings+"/"+generated.goal+" buildings · "+generated.parking+(generated.parking===1 ? " parking bay" : " parking bays"),
       [...new Set(generated.blocks.map(b=>b.theme+" ("+ruleInputs.condition.querySelector('option[value="'+b.condition+'"]').textContent+")"))].join(" · "),
@@ -1266,7 +1298,12 @@
   };
   $("generate-cancel").onclick=()=>generateDialog.close();
   generateDialog.addEventListener("close",()=>{fitSearch=null;});
-  generatorTheme.onchange=generatorSeed.oninput=generatorSpawns.onchange=generatorInteriors.onchange=generatorClutter.onchange=generatorDensity.onchange=()=>previewGeneration();
+  generatorTheme.onchange=()=>{
+    if(generatorTheme.value==="networks" && !networkLights.checked && !networkRail.checked)
+      networkLights.checked=networkRail.checked=true;
+    previewGeneration();
+  };
+  generatorSeed.oninput=generatorSpawns.onchange=generatorInteriors.onchange=generatorClutter.onchange=generatorDensity.onchange=()=>previewGeneration();
   generatorDensity.onchange=()=>{
     ruleInputs.density.value=generatorDensity.value==="standard" ? 42 : 78;
     ruleInputs.density.oninput();
@@ -1281,7 +1318,14 @@
     if (fitSearch || !generated || generated.error) return;
     const objects=tagGeneration(generated);
     remember("generated "+generated.theme);
+    if (generated.stockTile) {
+      scene.stockTile=generated.stockTile;
+      delete scene.holes;
+    }
+    levelPicker.value="";
+    workZ=null;
     scene.objects.push(...objects);
+    $("scene-filter").value="";
     dirty=true;
     generateDialog.close();
     select(null);
@@ -1436,7 +1480,37 @@
     const floor=poiEdit.floor(b,byId.get(b.asset),o);
     return Number.isFinite(floor) && o.z>=floor-.5 && o.z<floor+3;
   };
-  const isVisible=o=>!o.hidden && inRoom(o);
+  const onFloor=o=>workZ===null ||
+    (workZ===0 ? o.z>=-1.25 : o.z>=workZ-1.25 && o.z<Math.min(-.2,workZ+1.75));
+  const isVisible=o=>!o.hidden && inRoom(o) && onFloor(o);
+  const levelPicker=$("work-floor");
+  levelPicker.onchange=()=>{
+    let value=levelPicker.value;
+    if(value==="custom") {
+      const input=prompt("Working elevation in metres (-500 to 0)", workZ ?? -3);
+      if (!input?.trim() || !Number.isFinite(Number(input)) || +input>0 || +input< -500) {
+        levelPicker.value=workZ===null ? "" : String(workZ);
+        return;
+      }
+      value=String(Number(input));
+      if (![...levelPicker.options].some(o=>o.value===value))
+        levelPicker.add(new Option(value+" m",value),levelPicker.options.length-1);
+      levelPicker.value=value;
+    }
+    if(room || walking) exitMode();
+    workZ=value==="" ? null : Number(value);
+    select(null);
+    status(workZ===null ? "Showing all levels" : "Working floor "+workZ+" m. Choose All levels to see the entire scene.");
+  };
+  $("terrain-open").onclick=()=>{
+    if (!poiTerrain.canPaint(scene))
+      return status("Cut terrain on whole-metre planes up to 1024 m or editable stock POIs. Stock world tiles are read-only.");
+    poiTerrain.editor(scene,byId,holes=>commit("Terrain openings",()=>{
+      if(holes===undefined) delete scene.holes;
+      else scene.holes=holes;
+    },[]));
+  };
+  $("terrain-cancel").onclick=()=>$("terrain-dialog").close();
   const pickable=o=>isVisible(o) && !o.locked && o.id!==room;
   const movable=items=>items.length>0 && items.every(pickable);
   function expandIds(items) {
@@ -1508,7 +1582,7 @@
       const plane=view.handleCenter(obj).z;
       const start=view.pointOnPlane(x,y,plane);
       if (key==="center" && !start) return false;
-      handleDrag={key,obj,items,plane,start,preview:new Map()};
+      handleDrag={key,obj,items,plane,start,axes:view.handleAxes(),preview:new Map()};
       return true;
     },
     move(x,y,amount,fine) {
@@ -1527,9 +1601,10 @@
       } else if (key==="scale") {
         next=[{...obj,scale:clamp(obj.scale+amount,.01,100)}];
       } else if (key==="yaw") {
-        next=poiEdit.relocate(items,obj,obj,amount);
+        next=poiEdit.relocate(items,obj,obj,amount*d.axes.yaw);
       } else {
-        next=items.map(o=>({...o,[key]:o[key]+amount}));
+        const [dx,dy,dz]=d.axes[key];
+        next=items.map(o=>({...o,x:o.x+dx*amount,y:o.y+dy*amount,z:o.z+dz*amount}));
       }
       if (!next.every(inside)) return;
       d.preview=new Map(next.map(o=>[o.id,o]));
@@ -1539,6 +1614,7 @@
         if (["x","y","z","scale","yaw"].includes(axis)) field.value=String(+activeObj[axis].toFixed(5));
       }
       draw();
+      if(key==="x" || key==="y") return (key==="x" ? "View X " : "View Y ")+amount.toFixed(2)+" m";
       return key==="center" ? "X "+activeObj.x.toFixed(2)+" · Y "+activeObj.y.toFixed(2)+" m" :
         key.toUpperCase()+" "+activeObj[key].toFixed(2)+(key==="yaw" ? "°" : key==="scale" ? "×" : " m");
     },
@@ -1801,7 +1877,7 @@
     bar.hidden=!name;
     bar.replaceChildren(node("strong",name||""),actionButton("Exit",exitMode));
     for (const [id,on] of [["interior",room],["walk",walking]]) $(id).setAttribute("aria-pressed",String(Boolean(on)));
-    for (const id of ["line","street","generate-open","view-toggle","cutaway","fit"]) $(id).disabled=Boolean(name) || (id==="view-toggle" && !view);
+    for (const id of ["terrain-open","work-floor","line","street","generate-open","view-toggle","cutaway","fit"]) $(id).disabled=Boolean(name) || (id==="view-toggle" && !view);
     document.body.classList.toggle("walking",Boolean(walking));
     hint();
   }
@@ -1846,7 +1922,7 @@
       if (keys.size && !document.querySelector("dialog[open]")) {
         const speed=dt*(keys.has("ShiftLeft")||keys.has("ShiftRight") ? 10 : 3);
         const f=Number(keys.has("KeyW"))-Number(keys.has("KeyS"));
-        const r=Number(keys.has("KeyD"))-Number(keys.has("KeyA"));
+        const r=(Number(keys.has("KeyD"))-Number(keys.has("KeyA")))*(viewAppearance.mirror?-1:1);
         eye[0]=clamp(eye[0]+speed*(r*Math.cos(heading)-f*Math.sin(heading)),-scene.plane.width/2,scene.plane.width/2);
         eye[1]=clamp(eye[1]+speed*(r*Math.sin(heading)+f*Math.cos(heading)),-scene.plane.depth/2,scene.plane.depth/2);
         current.height=clamp(current.height+dt*(Number(keys.has("KeyE"))-Number(keys.has("KeyQ"))),.4,8);
@@ -1867,8 +1943,8 @@
     const inside=new Set(result.interiorObjects), loot=new Set(result.interiorSpawns), scatter=new Set(result.clutter);
     return result.objects.map(obj=>{
       const owner=ids.get(result.owners?.get(obj));
-      const layer=theme==="nature" ? "nature" : scatter.has(obj) ? "clutter" :
-        inside.has(obj) ? "furniture" : loot.has(obj) ? "loot" : "layout";
+      const layer=obj.network ?? (theme==="nature" ? "nature" : scatter.has(obj) ? "clutter" :
+        inside.has(obj) ? "furniture" : loot.has(obj) ? "loot" : theme==="underground" ? "basement" : "layout");
       return {...obj,id:ids.get(obj),batch,layer,...(owner ? {owner} : {})};
     });
   }
@@ -1933,8 +2009,8 @@
       }
       let replacements;
       if (scatter || key==="layout") {
-        const theme=scatter ? key : ["nature","clutter"].includes(generatorTheme.value) ? "random" : generatorTheme.value;
-        const result=poiGenerator.generate({...generationOptions(seed),scene:{...scene,objects:kept},theme,avoid:true});
+        const theme=scatter ? key : ["nature","clutter","underground","networks"].includes(generatorTheme.value) ? "random" : generatorTheme.value;
+        const result=poiGenerator.generate({...generationOptions(seed),scene:{...scene,objects:kept},theme,avoid:true,...(scatter?{lights:false,rail:false}:{})});
         if (result.error) { report.textContent=result.error; return; }
         replacements=tagGeneration(result,theme);
       } else {
@@ -2002,13 +2078,14 @@
     try {
       surveyView ??=createPoi3D(preview,byId,renderSurvey);
       const objects=generated?.objects||[];
-      const data={...scene,objects:[...scene.objects.filter(isVisible),...objects.map((o,i)=>({...o,id:"preview-"+i}))]};
+      const data={...scene,stockTile:generated?.stockTile??scene.stockTile,objects:[...scene.objects.filter(isVisible),...objects.map((o,i)=>({...o,id:"preview-"+i}))]};
       if (objects.length && $("generate-view").value==="layout") {
         const {minX,maxX,minY,maxY}=poiGenerator.layoutBounds(objects,byId);
         const x=(minX+maxX)/2,y=(minY+maxY)/2;
         surveyView.fit({width:maxX-minX,depth:maxY-minY},[x,y,terrainHeight({x,y})]);
       } else surveyView.fit(scene.plane);
-      surveyView.zoom(-120);
+      if (generatorTheme.value==="nuclear") surveyView.zoom(65);
+      else surveyView.zoom(-120);
       surveyView.draw(data,null,null,viewAppearance);
     } catch { preview.hidden=true; }
   }

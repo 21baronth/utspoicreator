@@ -108,7 +108,10 @@ def read_tile(c, file, catalog, actors, editable=False):
         row = imports[-ref-1]
         name = c.names[row[5]]
         package = c.names[imports[-row[4]-1][5]] if row[4]<0 else ""
-        return names.get(package+"."+name) if package.startswith("/Game/") else None
+        if not package.startswith("/Game/"):
+            return None
+        key = package+"."+name
+        return key if names is None else names.get(key)
 
     landscape = next((r for r in rows.values() if cls(r) == "Landscape"), None)
     if not landscape:
@@ -137,7 +140,8 @@ def read_tile(c, file, catalog, actors, editable=False):
         return
     center = [origin[0]+(min_x+span_x/2)*scale[0],origin[1]+(min_y+span_y/2)*scale[1]]
     quads = collisions[0][2]
-    intervals = SAMPLES_PER_COMPONENT
+    intervals = quads if editable else SAMPLES_PER_COMPONENT
+    holes = []
     cols, nrows = span_x//quads*intervals+1, span_y//quads*intervals+1
     heights = [None]*(cols*nrows)
     for x,y,q,row in collisions:
@@ -151,6 +155,14 @@ def read_tile(c, file, catalog, actors, editable=False):
         sample = descriptor+16
         if nr != q+1 or nc != q+1 or descriptor < 0 or sample+4*nr*nc > end:
             raise ValueError("Unexpected PhysX heightfield dimensions")
+        if editable:
+            # Collision cells run backwards in X. Both triangle materials are
+            # PxHeightFieldMaterial.eHOLE for a complete opening.
+            for sx in range(q):
+                for sy in range(q):
+                    offset = sample + 4*((q-1-sx)*nc+sy)
+                    if all((v & 127) == 127 for v in c.exports[offset+2:offset+4]):
+                        holes.append((y-min_y+sy)*span_x + x-min_x+sx)
         col_off=(x-min_x)//quads*intervals
         row_off=(y-min_y)//quads*intervals
         for j in range(intervals+1):
@@ -216,7 +228,7 @@ def read_tile(c, file, catalog, actors, editable=False):
             if not asset:
                 continue
             if editable:
-                placements.append(placement(asset,row[0]))
+                placements.append(dict(placement(asset,row[0]), stockRef=row[6]))
                 continue
             x,y,z,yaw,pitch,roll,scales=scene_transform(row[0])
             static.append([asset,x,y,z,round(yaw,3),*[round(v,5) for v in scales],round(pitch,5),round(roll,5)])
@@ -226,7 +238,7 @@ def read_tile(c, file, catalog, actors, editable=False):
             if asset and row[6] in levels:
                 root = props(row[0]).get("RootComponent")
                 if root and root in rows:
-                    placements.append(placement(asset,root))
+                    placements.append(dict(placement(asset,root), stockRef=row[0]))
     relative=file[len(PREFIX):-5]
     name=PurePosixPath(relative).name
     family="Starting area" if "HeroHouse" in relative else "Biome "+relative.split("/")[1][-1]
@@ -237,7 +249,8 @@ def read_tile(c, file, catalog, actors, editable=False):
                 anchors=markers,meshes=static,origin=[round(v/100,3) for v in center])
 
     if editable:
-        result.update(kind="POI",biome="POIs",placements=placements)
+        result.update(kind="POI",biome="POIs",placements=placements,holes=sorted(holes))
+    props.cache_clear()  # Release property views before the exporter resizes the package.
     return result
 
 def generate(*, pois_only=False):

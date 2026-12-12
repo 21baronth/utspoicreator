@@ -22,13 +22,14 @@
     return dx+dy<=1 ? a+dx*(b-a)+dy*(c-a) : d+(1-dx)*(c-d)+(1-dy)*(b-d);
   }
   function mesh(tile) {
+    if (tile.flatMesh) return tile.flatMesh;
     if (geometry.has(tile)) return geometry.get(tile);
     const zs=heights(tile), points=[], faces=[], paths=[], roadFaces=[], uv=[];
     for (let y=0;y<tile.rows;y++) {
       for (let x=0;x<tile.cols;x++) {
         const i=y*tile.cols+x;
         points.push([(x/(tile.cols-1)-.5)*tile.width,(y/(tile.rows-1)-.5)*tile.depth,zs[i]]);
-        if (x<tile.cols-1 && y<tile.rows-1) faces.push([i,i+tile.cols,i+1],[i+1,i+tile.cols,i+tile.cols+1]);
+        if (x<tile.cols-1 && y<tile.rows-1 && !tile.mask?.has(y*(tile.cols-1)+x)) faces.push([i,i+tile.cols,i+1],[i+1,i+tile.cols,i+tile.cols+1]);
       }
     }
     for (const road of tile.roads) {

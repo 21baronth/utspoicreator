@@ -23,7 +23,7 @@ async function mount(files) {
   for (const path of ["/game", "/preview", "/export", "/save-input"]) fs.mkdir(path);
   fs.mount(fs.filesystems.WORKERFS, {blobs: files}, "/game");
   await Promise.all(pythonFiles.map(async name => {
-    const source = await fetch(new URL(`../Desktop/${name}`, self.location));
+    const source = await fetch(new URL(`../Desktop/${name}${self.location.search}`, self.location));
     if (!source.ok) throw new Error(`Could not load the game reader (${source.status}).`);
     fs.writeFile(name, await source.text());
   }));

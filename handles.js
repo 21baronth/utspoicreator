@@ -21,9 +21,9 @@
  const get=id=>root.getElementById(id),pivot=get('pivot'),status=get('status'),toggle=get('switch');
 
  const defs=[
-   ["x","X","#ff8077",62,0,"Move X"],
-   ["y","Y","#7ce3a2",-46,43,"Move Y"],
-   ["z","Z","#7dbaff",0,-62,"Elevation"],
+   ["x","X","#ff8077",62,0,"View X / right"],
+   ["y","Y","#7ce3a2",0,62,"View Y / toward camera"],
+   ["z","Z","#7dbaff",0,-62,"Z / elevation"],
    ["yaw","↻","#ffce66",-54,-31,"Rotate yaw"],
    ["scale","S","#fff",47,47,"Uniform scale"]
  ];

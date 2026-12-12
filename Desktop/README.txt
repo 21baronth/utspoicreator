@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.8.2
+UNDER the SAND POI Creator 0.9.0
 Community Windows release
 
 Requirements
@@ -24,7 +24,14 @@ Editing
   through a shell to select it. Position arrows use Snap (0.01 m if off).
 - Drag the center sphere to move a selection across the XY plane.
   Handles preview live. Hold Shift for precision or press Esc to cancel.
+- X moves screen-right, Y moves toward the camera and Z raises the selection.
+  Mirror view flips the 3D view horizontally. Saved coordinates stay unchanged.
 - Surface snap uses the highest overlapping visible support.
+- Generate POI offers Nuclear plant and Underground. Use Infrastructure only
+  to add streetlights or railway scenery to an existing map.
+- Choose a working elevation to build below ground. Return to All levels
+  to see the surface again. Terrain lets you preview custom cuts and save
+  them in projects. Restore original openings before PAK export.
 - Select a building and use Interior to isolate reachable rooms.
 - Regenerate previews changes to specific generated layers.
 - Walk uses WASD, drag to look, Q/E height, Shift for speed and Esc to exit.
@@ -44,7 +51,9 @@ place it beside the stock PAK in UnderTheSandREDUX\Content\Paks. Existing
 stock POIs remain eligible and new world generation can select the added POI.
 Use Include other saved POI projects to build one PAK with multiple POIs.
 Keep the same project order on re-export if a save already refers to those POIs.
-Road tools, the spawn-point palette, stock tile edits and larger planes
+Stock underground terrain 07, 10, 11 and 12 can also be used. Keep interactive
+actors at their original transforms. Traversal still needs in-game testing.
+Road tools, new Blueprint actors, stock world tile edits and larger planes
 need additional export support. The game archive and saves are read-only
 to the editor. Share JSON projects for others to build from their own game.
 

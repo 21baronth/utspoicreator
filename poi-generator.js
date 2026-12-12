@@ -361,6 +361,9 @@
 
   function fitBlockReason(scene,theme) {
     const {width,depth}=scene.plane;
+    if (theme==="networks") return "";
+    if (theme==="underground") return width===45 && depth===60 && !scene.stockTile && !scene.objects.length && !scene.holes?.length
+      ? "" : "Start with an empty 45 x 60 m plane.";
     if (theme!=="clutter" && theme!=="nature" && (Math.min(width,depth)<26 || Math.max(width,depth)<32))
       return "This scenario needs a plane at least 26 × 32 m.";
     return "";
@@ -1326,5 +1329,7 @@
       minY:Math.min(box.minY,y),maxY:Math.max(box.maxY,y)}),
       {minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
   }
-  window.poiGenerator={themes,random,overlaps,strips,generate,fitBlockReason,footprint,layoutBounds};
+  window.poiGenerator={themes,random,overlaps,strips,fitBlockReason,footprint,layoutBounds,
+    generate:options=>window.poiInfrastructure ? poiInfrastructure.generate(options,generate) : generate(options)};
+
 })();

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron’s POI Creator · UNDER the SAND</title>
-<link rel="stylesheet" href="style.css?rev=0.8.2">
+<link rel="stylesheet" href="style.css?rev=0.9.0">
 <template id="editor-scripts">
 <script defer src="catalog.js"></script>
 <script defer src="asset-previews.js"></script>
@@ -20,12 +20,14 @@
 <script defer src="viewport3d.js"></script>
 <script defer src="poi-interiors.js"></script>
 <script defer src="poi-generator.js"></script>
+<script defer src="terrain.js"></script>
+<script defer src="infrastructure.js"></script>
 <script defer src="edit-tools.js"></script>
 <script defer src="editor.js"></script>
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.8.2"></script>
+<script type="module" src="web/app.js?rev=0.9.0"></script>
 </head>
 <body>
 <header>
@@ -33,7 +35,7 @@
     <span class="mark" aria-hidden="true">B</span>
     <div>
       <small class="brand-series">Baron’s · Under the Sand</small>
-      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.8.2</span></div>
+      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.9.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -59,12 +61,20 @@
       <div class="view-tools"><label>Snap <select id="snap"><option value="0">Off</option><option value=".25">0.25 m</option><option value="1" selected>1 m</option><option value="5">5 m</option></select></label><span class="road-tools"><select id="road-type" aria-label="Road type"></select><select id="road-shape" aria-label="Road shape"></select><button id="street" type="button" aria-pressed="false">Draw road</button></span><button id="fit">Fit plane</button><button id="cutaway" type="button" aria-pressed="false">Cutaway</button><button id="view-toggle" type="button" aria-pressed="true">3D view</button></div>
     </div>
     <div id="view-appearance" class="view-appearance">
+      <button id="view-mirror" type="button" aria-pressed="false" title="Reflect the 3D view horizontally without changing the saved map">Mirror view</button>
       <button id="view-textures" type="button" aria-pressed="true" title="Toggle preview surface textures">Textures</button>
       <label for="view-time">Time of day</label>
       <input id="view-time" type="range" min="0" max="1439" value="720" aria-valuetext="12:00">
       <output id="view-clock" for="view-time" aria-hidden="true">12:00</output>
     </div>
     <div class="toolstrip">
+      <button id="terrain-open" title="Cut or restore terrain openings">Terrain</button>
+      <select id="work-floor" aria-label="Working floor" title="Isolate a level and place objects at its elevation">
+        <option value="">All levels</option><option value="0">Surface</option>
+        <option value="-3">B1 / -3 m</option><option value="-5">Stairs / -5 m</option>
+        <option value="-6">B2 / -6 m</option><option value="-9">B3 / -9 m</option>
+        <option value="custom">Custom depth...</option>
+      </select>
       <button id="surface" aria-pressed="false" title="Automatically rest placed or dragged objects on the highest surface">Surface snap</button>
       <button id="line" aria-pressed="false" title="Pick a prop, then mark two endpoints">Line</button>
       <button id="interior" aria-pressed="false">Interior</button>
@@ -146,7 +156,7 @@
 <dialog id="pak-export-dialog" aria-labelledby="pak-export-heading">
   <form method="dialog">
     <h2 id="pak-export-heading">Export Playable PAK</h2>
-    <p>Exports a 45 × 60 m roadside POI with stock meshes. Combine projects into one PAK to keep them in the same save.</p>
+    <p>Exports 45 x 60 m POIs with stock meshes on flat terrain or original underground terrain 07, 10, 11 and 12. Keep imported interactive actors in their original positions. Painted cuts are preview only. Combine projects into one PAK to keep them in the same save.</p>
     <small>Hidden and locked objects are still included. Visibility and locks only affect editing.</small>
     <label><input id="pak-export-combine" type="checkbox"> Include other saved POI projects</label>
     <div class="actions"><button value="cancel">Cancel</button><button value="export" class="accent">Export PAK</button></div>
@@ -186,6 +196,25 @@
     <button id="stock-use" class="accent" type="button">Start from tile</button>
   </div>
 </dialog>
+<dialog id="terrain-dialog" aria-labelledby="terrain-title">
+  <h2 id="terrain-title">Terrain &amp; underground</h2>
+  <div class="terrain-body">
+    <canvas id="terrain-plan" width="640" height="640" aria-label="Terrain openings. Drag to paint."></canvas>
+    <div class="terrain-controls">
+      <strong id="terrain-count"></strong>
+      <small>Drag to edit. Teal cells are open. Each cell measures one metre.</small>
+      <label>Action<select id="terrain-action"><option value="cut">Cut terrain</option><option value="fill">Fill opening</option></select></label>
+      <label>Brush<select id="terrain-shape"><option value="round">Round</option><option value="rect">Rectangle</option></select></label>
+      <label>Diameter<select id="terrain-size"><option value="0">1 m</option><option value="1">3 m</option><option value="2">5 m</option><option value="4">9 m</option></select></label>
+      <output id="terrain-xy">X 0 &nbsp; Y 0</output>
+      <button id="terrain-undo">Undo stroke</button>
+      <button id="terrain-reset">Restore original openings</button>
+      <small id="terrain-export"></small>
+      <small>For stock entrances, choose Generate POI and select Underground. Use the floor menu to work below ground.</small>
+    </div>
+  </div>
+  <div class="actions"><button id="terrain-cancel">Cancel</button><button class="accent" id="terrain-apply">Apply terrain</button></div>
+</dialog>
 <dialog id="generate-dialog" aria-labelledby="generate-heading">
   <form id="generate-form">
     <h2 id="generate-heading">Generate a POI</h2>
@@ -193,6 +222,18 @@
       <div class="generator-options">
         <label>Scenario<select id="generate-theme"></select></label>
         <small id="generate-description"></small>
+        <label id="entrance-options" hidden>Underground layout<select id="generate-entrance">
+          <option value="shelter">New shelter / stairs at -5 m</option>
+          <option value="PLACE_07">07 / Stair complex</option>
+          <option value="PLACE_10">10 / Ladder bunker</option>
+          <option value="PLACE_11">11 / Deep shaft</option>
+          <option value="PLACE_12">12 / Cellar</option>
+        </select></label>
+        <fieldset class="network-options">
+          <legend>Map infrastructure</legend>
+          <label class="checkbox-label"><input id="generate-lights" type="checkbox"> Light pole network</label>
+          <label class="checkbox-label"><input id="generate-rail" type="checkbox"> Train tracks &amp; sidings</label>
+        </fieldset>
         <label>Density<select id="generate-density"><option value="dense" selected>Dense</option><option value="standard">Standard</option></select></label>
         <fieldset id="nature-settings" hidden>
           <div class="pair">

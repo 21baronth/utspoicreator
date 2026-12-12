@@ -1,4 +1,4 @@
-import {accessCache, previewKey} from "./preview-cache.js";
+import {accessCache, previewKey} from "./preview-cache.js?terrain=2";
 import {setupSaveWorkflow} from "./save-workflow.js";
 import {readGameSource, storedGameSource} from "./game-source.js";
 
@@ -32,7 +32,7 @@ function stopWorker(error) {
 
 function request(action, parameters) {
   if (!worker) {
-    worker = new Worker(new URL("./game-worker.js", import.meta.url));
+    worker = new Worker(new URL("./game-worker.js"+new URL(import.meta.url).search, import.meta.url));
     worker.onmessage = ({data}) => {
       if (data.progress) {
         status.textContent = data.progress;
@@ -154,7 +154,7 @@ async function startEditor(files) {
       const tag = document.createElement("script");
       const url = new URL(src, document.baseURI);
       // An older cached page may still reference the unversioned bootstrap.
-      url.search = new URL(import.meta.url).search || "?rev=0.8.2";
+      url.search = new URL(import.meta.url).search || "?rev=0.9.0";
       tag.src = url;
       tag.onload = resolve;
       tag.onerror = () => reject(new Error(`Could not load ${src}.`));

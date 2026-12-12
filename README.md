@@ -20,7 +20,14 @@ Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/
 2. Choose **Export Playable PAK**. Select **Include other saved POI projects** to put several POIs in one PAK. The exporter assigns slots starting at `PLACE_23` and keeps the stock POIs in the world generator.
 3. Close the game and place `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Start a new world to roll a fresh POI list. Keep the projects in the same order when re-exporting for a save that already uses them.
 
-Playable export targets Steam build `24481784`. The exporter uses a flat desert template and supports stock static meshes. Procedural roads, Blueprint spawn points, edits to stock maps, and larger planes can be saved as projects and are outside the current playable export scope. Share projects so other players can export using their own installation.
+Playable export targets Steam build `24481784`. The exporter supports stock static meshes on flat desert or the original terrain of PLACE_07, PLACE_10, PLACE_11 and PLACE_12. Imported interactive actors on those four templates retain their original behavior data when kept in place. Moving or adding Blueprint actors, drawing procedural streets, editing other terrain or using larger planes requires project-only saving. The new underground templates have been checked by reading the exported data back. Player traversal still needs in-game testing. Share projects so other players can export using their own installation.
+
+## Underground and infrastructure
+
+- On an empty 45 x 60 m plane, open **Generate POI** and select **Underground**. Pick the procedural stair shelter or a stock underground section. Choose **Stairs / -5 m** in the floor picker to furnish the new shelter. Choose **All levels** to return to the surface view.
+- Use **Terrain** to inspect entrances, paint openings, fill cells or undo brush strokes. These edits are saved in the project and previewed in 2D and 3D. Freehand cuts cannot yet be cooked for the game. **Restore original openings** returns to the template mask. Stock world tiles remain read-only.
+- Choose **Nuclear plant** for an industrial site sized to the current map. The generator looks for a clear parcel and adjusts the tower count, service buildings and equipment. Dense sites include perimeter fences with access gates.
+- Select **Light pole network**, **Train tracks & sidings** or both alongside a scenario. Choose **Infrastructure only** to extend an existing map. Poles follow roads, the plant aisle, tracks or an empty map perimeter. Rail uses gently graded straight runs and adds passing loops where space allows. These are editable scenery meshes. They do not simulate train traffic or add dynamic lighting.
 
 ## Add custom POIs to an existing save
 
@@ -52,7 +59,7 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 | Selection | Shift/Ctrl-click or Shift-drag from empty space to select several objects. Drag to move them. R rotates about the active object. Ctrl+D duplicates and Ctrl+Z undoes a batch. |
 | 3D navigation | Right-drag to orbit the selected model. F centers it without changing zoom. Shift + right-drag pans. A direct mesh hit on an interior prop takes priority over the building shell. |
 | Coordinate arrows | X, Y and Z use the Snap distance, with a 0.01 m step when off. Each step preserves the current offset. You can still type precise coordinates. |
-| 3D handles | Drag the center sphere to move the selection across the XY plane. X, Y and Z constrain movement, the arrow rotates and S scales a single model. Hold Shift for fine control. All handles preview live. Release to commit, Esc to cancel, Ctrl+Z to undo. |
+| 3D handles | Drag the center sphere to move the selection across the XY plane. X moves screen-right, Y moves toward the camera along the ground and Z moves up. The arrow rotates and S scales a single model. **Mirror view** flips the 3D camera horizontally without changing saved coordinates. Hold Shift for fine control. All handles preview live. Release to commit, Esc to cancel, Ctrl+Z to undo. |
 | Groups | Ctrl+G creates a named group. Ctrl+Shift+G ungroups. Alt-click selects an individual member. Generated buildings also select their attached interiors by default. |
 | Surface snap | Places or drags a single object onto the highest overlapping visible mesh or terrain. Switch off for manual heights. |
 | Prefabs | Select objects, name a prefab, then use Place in any project in this browser. R rotates the preview. |

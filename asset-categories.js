@@ -154,6 +154,13 @@
 
   function describe(asset) {
     const name=asset.name.toLowerCase();
+    if (/bunker|holeborder|ladder|stairs_02|cellar|tunnel/i.test(asset.id.split(".").pop())) {
+      const group=asset.kind==="actor" ? "Interactive actors" :
+        /ladder|stair|entrance|hatch|hole/i.test(asset.id) ? "Entrances and access" :
+        rules(name,buildingParts,"Structures and equipment");
+      return {path:["Underground",group],aliases:"basement underground shelter bunker cellar"};
+    }
+    if (/cooling tower/i.test(name)) return {path:["Industrial","Cooling towers"],aliases:"nuclear plant"};
     const path=asset.category==="Buildings" ? buildings(name) :
       asset.category==="Props" ? props(asset,name) : [
         ["World generation","Starting positions"].includes(asset.group) ? "World layout" : "Gameplay spawners",

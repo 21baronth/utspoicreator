@@ -1,4 +1,4 @@
-const cacheVersion = 1;
+const cacheVersion = 2;
 
 export async function previewKey(file) {
   const footer = await file.slice(-221).arrayBuffer();

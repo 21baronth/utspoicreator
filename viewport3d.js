@@ -263,12 +263,12 @@
 
     let target = [0,0,0], azimuth = -.68, pitch = .67, distance = 100;
     const tan = Math.tan(radians(43) / 2);
-    let walker=null;
+    let walker=null, mirrorSign=1;
     function walk(position,dx=0,dy=0) {
       if (!position) { walker=null; return; }
       if (!walker) walker={heading:azimuth,tilt:.08};
       walker.eye=position;
-      walker.heading+=dx*.005;
+      walker.heading+=mirrorSign*dx*.005;
       walker.tilt=clamp(walker.tilt+dy*.005,-1.45,1.45);
       return walker.heading;
     }
@@ -277,7 +277,7 @@
         const {eye,heading,tilt}=walker;
         const forward=[-Math.sin(heading)*Math.cos(tilt),Math.cos(heading)*Math.cos(tilt),-Math.sin(tilt)];
         const right=unit(cross(forward,[0,0,1]));
-        return {eye,forward,right,up:cross(right,forward),aspect:canvas.clientWidth/Math.max(1,canvas.clientHeight)};
+        return {eye,forward,right:right.map(n=>n*mirrorSign),up:cross(right,forward),aspect:canvas.clientWidth/Math.max(1,canvas.clientHeight)};
       }
       const vertical = Math.sin(pitch), horizontal = Math.cos(pitch);
       const offset = [Math.sin(azimuth)*horizontal, -Math.cos(azimuth)*horizontal, vertical];
@@ -285,7 +285,13 @@
       const forward = offset.map(v => -v);
       const right = unit(cross(forward, [0,0,1])), up = cross(right, forward);
       const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
-      return {eye, forward, right, up, aspect};
+      return {eye, forward, right:right.map(n=>n*mirrorSign), up, aspect};
+    }
+    // Reflect the camera basis before both rasterization and ray casting.
+    // Projected handles and drag rays consequently share exactly the same view.
+    function handleAxes() {
+      const {right,forward}=camera();
+      return {x:right,y:unit([-forward[0],-forward[1],0]),z:[0,0,1],yaw:mirrorSign};
     }
     function fit(plane, center = [0,0,0]) {
       azimuth = -.68;
@@ -301,7 +307,7 @@
     }
     function orbit(dx, dy,focus) {
       if (focus) centerOn(focus);
-      azimuth -= dx * .008;
+      azimuth -= mirrorSign * dx * .008;
       pitch = clamp(pitch + dy * .007, .13, 1.51);
     }
     function pan(dx, dy) {
@@ -505,7 +511,7 @@
         stockBuffers={tile,terrain:upload(points,faces,[[.52,.42,.285]],null,true),
           road:roadFaces.length ? upload(paths,roadFaces,palette,uv,true) : null};
       }
-      renderMesh(stockBuffers.terrain,[0,0,0],[1,1,1],[1,0],9,1);
+      renderMesh(stockBuffers.terrain,[0,0,0],[1,1,1],[1,0],tile.flatMesh ? 1 : 9,1);
       if (stockBuffers.road) renderMesh(stockBuffers.road,[0,0,0],[1,1,1],[1,0],3,1);
       for (const [asset,x,y,z,yaw,sx,sy,sz,pitch,roll] of tile.meshes) {
         const mesh=meshFor(asset);
@@ -517,7 +523,8 @@
       for (const [x,y,z,yaw] of tile.anchors)
         renderMesh(anchorPin,[x,y,z],[size,size,size],yawOf({yaw}),11,1);
     }
-    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes}) {
+    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes, mirror}) {
+      mirrorSign=mirror ? -1 : 1;
       cutaway = showCutaway;
       if (!canvas.clientWidth || !canvas.clientHeight || gl.isContextLost()) return;
       const dpr = Math.min(devicePixelRatio, 2);
@@ -555,8 +562,9 @@
       const half = [scene.plane.width/2,scene.plane.depth/2];
       gl.uniform2fv(uniforms.halfPlane, half);
       gl.uniform1f(uniforms.stepSize, 10 ** Math.floor(Math.log10(distance / 7)));
-      if (tile) drawTile(tile);
-      else renderMesh(ground, [0,0,-.005], [...half,1], [1,0], 1, 1);
+      const surface=scene.workZ==null ? (window.poiTerrain ? poiTerrain.display(scene) : tile) : null;
+      if (surface) drawTile(surface);
+      else renderMesh(ground, [0,0,scene.workZ==null ? -.005 : scene.workZ-.06], [...half,1], [1,0], 1, 1);
       for (const object of scene.objects) drawObject(object, (selected instanceof Set ? selected.has(object.id) : object.id===selected) ? 2 : 0, 1);
       if (ghosts.length) {
         gl.enable(gl.BLEND);
@@ -591,7 +599,7 @@
       const z=dot(forward)*tan;
       return z>0 ? [(1+dot(right)/(aspect*z))*canvas.clientWidth/2,(1-dot(up)/z)*canvas.clientHeight/2] : null;
     }
-    return {draw,fit,centerOn,orbit,pan,zoom,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter};
+    return {draw,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter};
   }
 
   window.createPoi3D = create;

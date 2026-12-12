@@ -27,6 +27,19 @@ TEMPLATE_HASHES = {
     TEMPLATE + ".umap": "4a8f936c845075af23515e81e9be9b2319771e43bb15cb7fbff601946ebf5125",
     TEMPLATE + ".uexp": "6be90852ffcb6710c219e46679f1736718a57fa49fbf847cb67f216f82c5ab9e",
 }
+# Only known cooked entrances. The original material, PhysX data and any
+# retained interactive actors must all come from the same game package.
+UNDERGROUND = {
+    "PLACE_07": (328, "28242a3f5c71c768772a90ecd719ae87ce7702966c278dddeb0851604068315e",
+                 "56f9d06acb36800d41096131fd8288e51df9e020d4b41545110aebb881e0c71e"),
+    "PLACE_10": (386, "0f979681e007771f37e8196055fed1e1244698953c502ad265f3eae64d123509",
+                 "68275bfe2cd50115c77189ddefc6c2ea0b679b1d458e7b284514f9d8fa7f1345"),
+    "PLACE_11": (369, "791c0bd9f1ae129ffcab55a99185439f46ab2983661de4d71483725e48edef81",
+                 "43df893f67c87421706025ad0b41d3c20eb3cc77206d4c57f1e6c3cc0f7286c0"),
+    "PLACE_12": (184, "45e41f08be54c125d99b6dfd369b77fb94c16f962f32d315a6d3666da0aa4472",
+                 "80fa15160ac1d550ffb253075017f404b6729c72f94dc209158e72dfc00f56b8"),
+}
+TERRAINS = {"/Game/_MAPS/_PLACES/"+key: key for key in UNDERGROUND}
 CORE = "/Script/CoreUObject"
 ENGINE = "/Script/Engine"
 
@@ -156,7 +169,7 @@ def append_actors(c, level, keep, count_at, old_count, groups):
     old_exports = c.export_count
     level_record = c.export_offset + (level - 1) * EXPORT_RECORD_SIZE
     payload = payload_at(c, level)
-    actors = list(accumulate(map(len, groups[:-1]), initial=old_exports + 1))
+    actors = list(accumulate(map(len, groups[:-1]), initial=old_exports + 1)) if groups else []
     refs = keep + actors
     c.replace_export_at(level_record, payload[:count_at] + pack("i", len(refs))
                         + pack(f"{len(refs)}i", *refs) + payload[count_at + 4 + old_count * 4:])
@@ -206,12 +219,18 @@ def append_actors(c, level, keep, count_at, old_count, groups):
     c.exports[-4:-4] = payloads
 
 
-def rename_template(c, name):
+def rename_template(c, name, source):
+    if source in ("PLACE_10", "PLACE_11", "PLACE_12"):
+        # UE stores unpadded numeric suffixes as the second half of an FName.
+        world, = [row for row in exports(c) if row[1:3] == ("PLACE", int(source[-2:])+1)]
+        at = c.export_offset + (world[0]-1)*EXPORT_RECORD_SIZE
+        struct.pack_into("<i", c.header, at+20, int(name[-2:])+1)
+        return
     start = unpack("i", c.header, 45)[0]
     for i, old in enumerate(c.names):
         length = unpack("i", c.header, start)[0]
-        if old in ("PLACE_08", "/Game/_MAPS/_PLACES/PLACE_08"):
-            new = old.replace("PLACE_08", name)
+        if old in (source, "/Game/_MAPS/_PLACES/"+source):
+            new = old.replace(source, name)
             c.header[start + 4:start + 4 + length - 1] = new.encode("ascii")
             c.header[start + 4 + length:start + 8 + length] = name_hashes(new)
             c.names[i] = new
@@ -239,13 +258,24 @@ def cook_project(base, mesh_resolver, project, name):
     if not isinstance(project, dict) or project.get("schema") != "uts-poi" or project.get("version") != 1:
         raise ValueError("Choose a POI Creator version 1 project.")
     plane = project.get("plane", {})
-    if (plane.get("width"), plane.get("depth")) != (45, 60) or project.get("stockTile"):
-        raise ValueError("Playable export currently uses a new 45 × 60 m plane with flat desert terrain.")
+    tile = project.get("stockTile")
+    source = TERRAINS.get(tile, "PLACE_08")
+    if (plane.get("width"), plane.get("depth")) != (45, 60) or (tile and tile not in TERRAINS):
+        raise ValueError("Use a 45 x 60 m plane or stock underground terrain 07, 10, 11 or 12.")
     objects = project.get("objects")
     if not isinstance(objects, list) or not objects or len(objects) > 2000:
         raise ValueError("Playable export needs 1–2,000 placements.")
-    c = CookedBlueprint(base[TEMPLATE + ".umap"], base[TEMPLATE + ".uexp"])
-    rename_template(c, name)
+    stem = TEMPLATE.replace("PLACE_08", source)
+    c = CookedBlueprint(base[stem + ".umap"], base[stem + ".uexp"])
+    originals, holes, expected = {}, [], 95
+    if tile:
+        from build_stock_tiles import read_tile
+        terrain = read_tile(c, stem+".umap", None, None, True)
+        originals = {o["stockRef"]: o for o in terrain["placements"]}
+        holes, expected = terrain["holes"], UNDERGROUND[source][0]
+    if project.get("holes", holes) != holes:
+        raise ValueError("Painted cuts are preview only. Restore the original openings in Terrain before export.")
+    rename_template(c, name, source)
     c.append_names(["RelativeScale3D", "StaticMeshComponent0"] + [f"POI_Placement_{i}" for i in range(len(objects))])
     rows = {row[0]: row for row in exports(c)}
     def kind(i):
@@ -259,7 +289,7 @@ def cook_project(base, mesh_resolver, project, name):
     count_at = end + 12
     count = unpack("i", level_data, count_at)[0]
     old = unpack(f"{count}i", level_data, count_at + 4)
-    if count != 95 or any(i and rows[i][6] != level for i in old):
+    if count != expected or any(i and rows[i][6] != level for i in old):
         raise ValueError("Unexpected stock POI template actor list.")
     keep = [i for i in old if i and kind(i) in ("WorldSettings", "Landscape")]
     if len(keep) != 2:
@@ -271,13 +301,21 @@ def cook_project(base, mesh_resolver, project, name):
         raise ValueError("Unexpected POI landscape GUID.")
     terrain[guid.value:guid.end] = uuid5(NAMESPACE_URL, f"uts-poi-creator/{name}").bytes_le
     c.replace_export_at(c.export_offset + (landscape - 1) * EXPORT_RECORD_SIZE, terrain)
-    groups = []
+    groups, retained = [], set()
     for i, obj in enumerate(objects):
         if not isinstance(obj, dict):
             raise ValueError(f"Placement {i + 1} is not an object.")
         values = [obj.get(k, default) for k, default in
                   (("x", None), ("y", None), ("z", None), ("yaw", None), ("scale", None),
                    ("pitch", 0), ("roll", 0), ("scaleX", 1), ("scaleY", 1), ("scaleZ", 1))]
+        ref = obj.get("stockRef")
+        original = originals.get(ref) if type(ref) is int else None
+        if original and ref in old and ref not in retained and obj.get("asset") == original["asset"]:
+            defaults = {"pitch": 0, "roll": 0, "scaleX": 1, "scaleY": 1, "scaleZ": 1}
+            if all(obj.get(k, defaults.get(k)) == original.get(k, defaults.get(k))
+                   for k in ("x", "y", "z", "yaw", "scale", *defaults)):
+                retained.add(ref)
+                continue
         if (not all(type(n) in (int, float) and math.isfinite(n) and abs(n) <= 100000 for n in values)
                 or abs(values[0]) > 22.5 or abs(values[1]) > 30 or not 0 < values[4] <= 100
                 or any(not 0 < abs(n) <= 100 for n in values[7:])):
@@ -288,7 +326,8 @@ def cook_project(base, mesh_resolver, project, name):
             raise ValueError(f"Placement {i + 1} cannot be exported as a stock mesh: {asset}")
         mesh = mesh_import(c, *reference)
         groups.append(mesh_group(c, level, donor, component, f"POI_Placement_{i}", obj, mesh,
-                                 c.export_count + i * 2 + 1))
+                                 c.export_count + len(groups) * 2 + 1))
+    keep = [ref for ref in old if ref in keep or ref in retained]
     append_actors(c, level, keep, count_at, count, groups)
     return bytes(c.header), bytes(c.exports)
 
@@ -298,7 +337,13 @@ def build_playable_pak(pak, projects, output):
         raise ValueError("Choose 1–77 projects for the same PAK.")
     if output.name != OUTPUT or output.resolve() == pak.resolve():
         raise ValueError(f"Export using the fixed filename {OUTPUT}.")
-    base = read_base_assets(pak, {**dict.fromkeys(CONTROLLER_FILES), **TEMPLATE_HASHES})
+    required = {**dict.fromkeys(CONTROLLER_FILES), **TEMPLATE_HASHES}
+    for project in projects:
+        source = TERRAINS.get(project.get("stockTile")) if isinstance(project, dict) else None
+        if source:
+            stem = TEMPLATE.replace("PLACE_08", source)
+            required[stem+".umap"], required[stem+".uexp"] = UNDERGROUND[source][1:]
+    base = read_base_assets(pak, required)
     with pak.open("rb") as stream:
         encoded, entries = index(stream)
         checked = {}
