@@ -175,6 +175,18 @@
       return preview;
     }
 
+    if (window.poiThumbnail) {
+      const src = window.poiThumbnail(index);
+      if (src) {
+        const image = node("img");
+        image.src = src;
+        image.alt = "";
+        image.loading = "lazy";
+        preview.replaceChildren(image);
+      }
+      return preview;
+    }
+
     const col = index % atlas.columns;
     const row = Math.floor(index / atlas.columns);
     preview.textContent = "";

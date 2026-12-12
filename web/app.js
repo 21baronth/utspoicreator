@@ -94,6 +94,41 @@ function downloadBinary(bytes, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+async function prepareThumbnails(files, {columns, rows}) {
+  const png = files.has("asset-previews.png");
+  const bytes = files.get(png ? "asset-previews.png" : "asset-previews.webp");
+  if (!bytes?.length || !columns || !rows) return () => null;
+  const url = URL.createObjectURL(new Blob([bytes], {type: png ? "image/png" : "image/webp"}));
+  const atlas = new Image();
+  atlas.src = url;
+  try {
+    await atlas.decode();
+  } catch {
+    return () => null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const width = atlas.naturalWidth / columns;
+  const height = atlas.naturalHeight / rows;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) return () => null;
+  const cell = document.createElement("canvas");
+  cell.width = width;
+  cell.height = height;
+  const ctx = cell.getContext("2d");
+  if (!ctx) return () => null;
+  const thumbnails = new Map();
+  return index => {
+    if (!Number.isInteger(index) || index < 0 || index >= columns * rows) return null;
+    if (!thumbnails.has(index)) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(atlas, (index % columns) * width, Math.floor(index / columns) * height,
+        width, height, 0, 0, width, height);
+      thumbnails.set(index, cell.toDataURL("image/png"));
+    }
+    return thumbnails.get(index);
+  };
+}
+
 async function startEditor(files) {
   const byName = new Map(files.map(file => [file.name, file.bytes]));
   const decode = new TextDecoder();
@@ -103,17 +138,16 @@ async function startEditor(files) {
     if (!source.startsWith(prefix) || !source.endsWith(";")) throw new Error(`Invalid generated ${name}.`);
     window[binding] = JSON.parse(source.slice(prefix.length, -1));
   }
-  const png = byName.has("asset-previews.png");
-  const atlas = byName.get(png ? "asset-previews.png" : "asset-previews.webp");
-  const url = URL.createObjectURL(new Blob([atlas], {type: png ? "image/png" : "image/webp"}));
-  document.documentElement.style.setProperty("--asset-preview-atlas", `url("${url}")`);
+  window.poiThumbnail = await prepareThumbnails(byName, window.assetPreviews);
   window.poiBrowserExport = exportPak;
   for (const script of $("editor-scripts").content.querySelectorAll("script[src]")) {
     const src = script.getAttribute("src");
     if (variables.has(src)) continue;
     await new Promise((resolve, reject) => {
       const tag = document.createElement("script");
-      tag.src = src;
+      const url = new URL(src, document.baseURI);
+      url.search = new URL(import.meta.url).search;
+      tag.src = url;
       tag.onload = resolve;
       tag.onerror = () => reject(new Error(`Could not load ${src}.`));
       document.head.append(tag);

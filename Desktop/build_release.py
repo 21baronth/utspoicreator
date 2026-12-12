@@ -54,7 +54,7 @@ def build():
         if not re.search(r'class="app-version"[^>]*>v' + re.escape(VERSION) + r'</span>', page):
             raise ValueError("The editor header must display the current desktop release version.")
         page = page.replace('<template id="editor-scripts">\n', "")
-        page = page.replace('</template>\n<script type="module" src="web/app.js"></script>\n', "")
+        page = re.sub(r'</template>\n<script type="module" src="web/app\.js(?:\?[^"]*)?"></script>\n', "", page, count=1)
         index.write_text(page, encoding="utf-8")
         for filename in DESKTOP_FILES:
             shutil.copyfile(DESKTOP / filename, stage / filename)
