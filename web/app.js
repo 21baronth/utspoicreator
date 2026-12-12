@@ -146,7 +146,8 @@ async function startEditor(files) {
     await new Promise((resolve, reject) => {
       const tag = document.createElement("script");
       const url = new URL(src, document.baseURI);
-      url.search = new URL(import.meta.url).search;
+      // An older cached page may still reference the unversioned bootstrap.
+      url.search = new URL(import.meta.url).search || "?rev=20261212";
       tag.src = url;
       tag.onload = resolve;
       tag.onerror = () => reject(new Error(`Could not load ${src}.`));
