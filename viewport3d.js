@@ -521,6 +521,25 @@
         gl.disable(gl.BLEND);
       }
     }
+    // The UE origin is often on the floor or at one end of the model.
+    // Use the same local bounds, tilt and scale as the displayed geometry.
+    function handleCenter(obj) {
+      if (obj.asset===poiProject.street) {
+        const tile=obj.drape && terrainTile;
+        const z=tile ? (poiStock.height(tile,obj.x,obj.y) ?? 0)+.17 : 0;
+        return {x:obj.x,y:obj.y,z:obj.z+z+.025};
+      }
+      const {bounds:[min,max]}=describe(obj);
+      const scales=poiProject.scaleOf(obj);
+      const middle=min.map((lo,i)=>{
+        const a=lo*scales[i], b=max[i]*scales[i];
+        const hi=i===2 ? Math.min(Math.max(a,b),cutHeight(obj)) : Math.max(a,b);
+        return (Math.min(a,b)+hi)/2;
+      });
+      const [dx,dy,dz]=poiProject.transform(poiProject.tiltMatrix(obj.pitch,obj.roll),middle);
+      const [c,s]=yawOf(obj);
+      return {x:obj.x+c*dx-s*dy,y:obj.y+s*dx+c*dy,z:obj.z+dz};
+    }
     function project(obj) {
       const {eye,forward,right,up,aspect}=camera();
       const delta=sub([obj.x,obj.y,obj.z],eye);
@@ -528,7 +547,7 @@
       const z=dot(forward)*tan;
       return z>0 ? [(1+dot(right)/(aspect*z))*canvas.clientWidth/2,(1-dot(up)/z)*canvas.clientHeight/2] : null;
     }
-    return {draw,fit,orbit,pan,zoom,pointOnPlane,pointOnTerrain,pick,walk,project};
+    return {draw,fit,orbit,pan,zoom,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter};
   }
 
   window.createPoi3D = create;

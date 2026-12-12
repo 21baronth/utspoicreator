@@ -1,6 +1,7 @@
 (()=>{
  const q=s=>document.querySelector(s),map=q('#map3d');
- if(!map||q('#bcNative3D'))return;
+ const controls=window.poiHandleController;
+ if(!map||!controls||q('#bcNative3D'))return;
  const host=document.createElement('div');host.id='bcNative3D';
  host.style.cssText='position:fixed;pointer-events:none;z-index:1000;overflow:hidden';
  const root=host.attachShadow({mode:'open'});document.body.append(host);
@@ -13,103 +14,117 @@
  #status{color:#fff;background:#111d20e8;padding:6px 9px;border-radius:5px;font:12px system-ui;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #pivot{position:absolute;width:0;height:0}
  .arm{position:absolute;height:3px;transform-origin:left center;box-shadow:0 0 2px #000;top:-1.5px}
- #center{width:18px;height:18px;border-radius:50%;cursor:move;background:#16282bee;color:white;border:2px solid white}
+ #center{width:22px;height:22px;border-radius:50%;cursor:move;background:radial-gradient(circle at 35% 30%,#fff,#bbd9d5 36%,#4d7077 72%,#142428);border:2px solid white;box-shadow:0 0 0 2px #172127,0 2px 6px #0009}
+ #center:active{cursor:grabbing;outline:3px solid #ffbe60}
  [hidden]{display:none!important}
- </style><div id="tool"><button id="switch" aria-pressed="true">3D handles</button><span id="status"></span></div><div id="pivot" hidden><button id="center" title="Reposition handles only" aria-label="Move handle pad">·</button></div>`;
+ </style><div id="tool"><button id="switch" aria-pressed="true">3D handles</button><span id="status"></span></div><div id="pivot" hidden><button id="center" title="Drag selection on the XY plane · Shift for fine movement" aria-label="Move selection on XY plane"></button></div>`;
  const get=id=>root.getElementById(id),pivot=get('pivot'),status=get('status'),toggle=get('switch');
+
  const defs=[
- ['x','X','#ff8077',62,0,/^x\s*\(m\)/i,'Move X'],
- ['y','Y','#7ce3a2',-46,43,/^y\s*\(m\)/i,'Move Y'],
- ['z','Z','#7dbaff',0,-62,/^z\s*\(m\)/i,'Elevation'],
- ['yaw','↻','#ffce66',-54,-31,/^yaw\b/i,'Rotate yaw'],
- ['scale','S','#fff',47,47,/^scale$/i,'Uniform scale']];
- let enabled=true,pos=null,drag=null,rect,fields={},lastClick=null;
- const selected=()=>q('button.object[aria-pressed="true"]');
- const label=()=>q('#details h2')?.textContent||'Selection';
- function find(){
- const found={};
- for(let i of document.querySelectorAll('#details label input[type=number]')){
- if(i.disabled||i.readOnly||!Number.isFinite(i.valueAsNumber))continue;
- const d=defs.find(a=>a[5].test(i.closest('label').textContent.trim()));
- if(d)found[d[0]]=i
- }
- return found
- }
- function locate(x,y){
- if(!rect)return;
- pos=[Math.max(76,Math.min(rect.width-82,x)),Math.max(126,Math.min(rect.height-92,y))];
- pivot.style.left=pos[0]+'px';pivot.style.top=pos[1]+'px'
- }
+   ["x","X","#ff8077",62,0,"Move X"],
+   ["y","Y","#7ce3a2",-46,43,"Move Y"],
+   ["z","Z","#7dbaff",0,-62,"Elevation"],
+   ["yaw","↻","#ffce66",-54,-31,"Rotate yaw"],
+   ["scale","S","#fff",47,47,"Uniform scale"]
+ ];
+ let enabled=true,drag=null;
  function sync(){
- let r=map.getBoundingClientRect();
- host.hidden=document.body.classList.contains("walking")||map.hidden||!r.width||!r.height||q('#view-toggle')?.getAttribute('aria-pressed')==='false'||!!q('dialog[open]');
- if(host.hidden)return;
- rect=r;
- get("tool").style.left=document.body.dataset.layout==="canvas"?"120px":"12px";
- Object.assign(host.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
- if(drag)return;
- fields=find();let valid=!!(fields.x&&fields.y);
- pivot.hidden=!enabled||!valid;status.hidden=!enabled;
- status.textContent=valid?label()+' · Drag an axis · Shift for fine movement':'Select an object';
- for(let [k] of defs){get(k).hidden=get('arm'+k).hidden=!fields[k]}
- locate(...(pos||[r.width-105,r.height/2]))
+   const r=map.getBoundingClientRect();
+   host.hidden=map.hidden || !r.width || !r.height || document.body.classList.contains("walking") ||
+     !!q("dialog[open]") || !!q("#bcWorkshop")?.shadowRoot?.querySelector("dialog[open]");
+   if(host.hidden)return;
+   Object.assign(host.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
+   const anchor=enabled && controls.anchor();
+   const [x,y]=anchor ? anchor.screen : [-1,-1];
+   const visible=anchor && x>=0 && x<=r.width && y>=0 && y<=r.height;
+   pivot.hidden=!visible && !drag;
+   status.hidden=!enabled;
+   if(!drag) status.textContent=visible ? anchor.name+" · Drag sphere to move · Shift for fine control" : "Select an object";
+   const tool=get("tool");
+   tool.style.left=document.body.dataset.layout==="canvas" ? "120px" : "12px";
+   tool.style.top=visible && y<120 && x<tool.offsetLeft+tool.offsetWidth+80 ? "auto" : "12px";
+   tool.style.bottom=tool.style.top==="auto" ? "42px" : "auto";
+   if(!anchor)return;
+   pivot.style.left=x+"px";
+   pivot.style.top=y+"px";
+   get("scale").hidden=get("armscale").hidden=!anchor.scale;
  }
- toggle.onclick=()=>{enabled=!enabled;toggle.setAttribute('aria-pressed',enabled);sync()};
+ controls.sync=sync;
+ toggle.onclick=()=>{
+   enabled=!enabled;
+   toggle.setAttribute("aria-pressed",String(enabled));
+   sync();
+ };
  function begin(e,key,ux,uy){
- if(e.button!==0||drag)return;
- e.preventDefault();e.stopPropagation();
- let i=find()[key];if(key!=='center'&&!i)return;
- const b=e.currentTarget;b.setPointerCapture(e.pointerId);
- drag={id:e.pointerId,key,i,b,ux,uy,x:e.clientX,y:e.clientY,pos,initial:i?.valueAsNumber,value:i?.valueAsNumber,sel:selected(),name:label()};
+   if(e.button!==0 || drag)return;
+   e.preventDefault();
+   e.stopPropagation();
+   const r=map.getBoundingClientRect();
+   if(!controls.begin(key,e.clientX-r.left,e.clientY-r.top))return;
+   drag={id:e.pointerId,key,button:e.currentTarget,ux,uy,x:e.clientX,y:e.clientY};
+   drag.button.setPointerCapture(e.pointerId);
  }
  function move(e){
- if(!drag||drag.id!==e.pointerId)return;
- let t=drag,dx=e.clientX-t.x,dy=e.clientY-t.y;
- if(t.key==='center'){locate(t.pos[0]+dx,t.pos[1]+dy);return}
- let dist=dx*t.ux+dy*t.uy;
- let fine=e.shiftKey,grid=Number(q('#snap')?.value)||0;
- let unit=fine?.01:grid||.01,delta=Math.round(dist*(fine?.0025:.04)/unit)*unit;
- if(t.key==='yaw')delta=Math.round(dx*(fine?.1:1)/(e.ctrlKey?15:1))*(e.ctrlKey?15:1);
- if(t.key==='scale')delta=dist*(fine?.001:.01);
- const min=t.i.min===''?-Infinity:+t.i.min,max=t.i.max===''?Infinity:+t.i.max;
- t.value=Math.max(min,Math.min(max,+(t.initial+delta).toFixed(5)));
- status.textContent=t.key.toUpperCase()+'  '+t.value+(t.key==='yaw'?'°':t.key==='scale'?'×':' m')+' · Release to apply · Esc cancels';
+   const t=drag;
+   if(!t || e.pointerId!==t.id)return;
+   const dx=e.clientX-t.x,dy=e.clientY-t.y;
+   if(!t.started && Math.hypot(dx,dy)<2)return;
+   t.started=true;
+   const fine=e.shiftKey,dist=dx*t.ux+dy*t.uy;
+   const step=fine ? .01 : Number(q("#snap").value)||.01;
+   let delta=Math.round(dist*(fine ? .0025 : .04)/step)*step;
+   if(t.key==="yaw"){
+     const angle=e.ctrlKey ? 15 : 1;
+     delta=Math.round(dx*(fine ? .1 : 1)/angle)*angle;
+   }
+   if(t.key==="scale")delta=dist*(fine ? .001 : .01);
+   const r=map.getBoundingClientRect();
+   const label=controls.move(e.clientX-r.left,e.clientY-r.top,delta,fine);
+   if(label)status.textContent=label+" · Esc cancels";
  }
  function end(cancel){
- const t=drag;if(!t)return;drag=null;
- if(t.b.hasPointerCapture(t.id))t.b.releasePointerCapture(t.id);
- if(t.key==='center'){if(cancel)locate(...t.pos);return}
- if(!cancel&&t.value!==t.initial&&t.sel===selected()&&t.i===find()[t.key]&&t.i.valueAsNumber===t.initial&&label()===t.name){
- t.i.value=String(t.value);
- t.i.dispatchEvent(new Event('input',{bubbles:true}));
- if(t.i.isConnected)t.i.dispatchEvent(new Event('change',{bubbles:true}));
+   const t=drag;
+   if(!t)return;
+   drag=null;
+   if(t.button.hasPointerCapture(t.id))t.button.releasePointerCapture(t.id);
+   controls.end(cancel);
+   sync();
  }
- sync()
+ function bind(button,key,x=0,y=0){
+   button.onpointerdown=e=>begin(e,key,x,y);
+   button.onpointermove=move;
+   button.onpointerup=e=>{if(drag?.id===e.pointerId){move(e);end(false)}};
+   button.onpointercancel=button.onlostpointercapture=e=>{if(drag?.id===e.pointerId)end(true)};
  }
- function bind(b,k,x=0,y=0){
- b.onpointerdown=e=>begin(e,k,x,y);b.onpointermove=move;
- b.onpointerup=e=>{if(drag?.id===e.pointerId){move(e);end(false)}};
- b.onpointercancel=b.onlostpointercapture=()=>{if(drag?.b===b)end(true)}
+ for(const [key,label,color,x,y,name] of defs){
+   const len=Math.hypot(x,y),line=document.createElement("span"),b=document.createElement("button");
+   line.className="arm";
+   line.id="arm"+key;
+   line.style.cssText="background:"+color+";width:"+len+"px;transform:rotate("+Math.atan2(y,x)+"rad)";
+   b.id=key;b.textContent=label;
+   b.style.cssText="--c:"+color+";left:"+x+"px;top:"+y+"px";
+   b.title=name+(key==="yaw" ? " · Drag horizontally · Ctrl snaps to 15°" : " · Drag along the arm");
+   b.setAttribute("aria-label",name);
+   pivot.insertBefore(line,get("center"));
+   pivot.append(b);
+   bind(b,key,x/len,y/len);
  }
- for(let [k,s,c,x,y,re,name] of defs){
- const len=Math.hypot(x,y),line=document.createElement('span'),b=document.createElement('button');
- line.className='arm';line.id='arm'+k;line.style.cssText='background:'+c+';width:'+len+'px;transform:rotate('+Math.atan2(y,x)+'rad)';
- b.id=k;b.textContent=s;b.style.cssText='--c:'+c+';left:'+x+'px;top:'+y+'px';
- b.title=name+(k==='yaw'?' · Drag horizontally · Ctrl snaps to 15°':' · Drag along the arm');b.setAttribute('aria-label',name);
- pivot.insertBefore(line,get('center'));pivot.append(b);bind(b,k,x/len,y/len)
- }
- bind(get('center'),'center');
- map.addEventListener('pointerdown',e=>{lastClick=e.button===0?[e.clientX,e.clientY]:null},true);
- map.addEventListener('pointerup',e=>{
- if(lastClick&&Math.hypot(e.clientX-lastClick[0],e.clientY-lastClick[1])<5){
- const r=map.getBoundingClientRect();sync();locate(e.clientX-r.left,e.clientY-r.top);requestAnimationFrame(sync)}
- lastClick=null
+ bind(get("center"),"center");
+ window.addEventListener("keydown",e=>{
+   if(drag && e.key==="Escape"){
+     e.preventDefault();
+     e.stopImmediatePropagation();
+     end(true);
+   }
  },true);
- window.addEventListener('keydown',e=>{if(drag&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();end(true)}},true);
- window.addEventListener('blur',()=>end(true));
+ window.addEventListener("blur",()=>end(true));
+ map.addEventListener("webglcontextlost",()=>end(true));
  new ResizeObserver(sync).observe(map);
- const observer=new MutationObserver(()=>requestAnimationFrame(sync));
- observer.observe(q('#details')?.parentElement||map.parentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed','disabled']});
- observer.observe(map,{attributes:true,attributeFilter:['hidden','style','class']});
- document.addEventListener('scroll',sync,true);window.addEventListener('resize',sync);setInterval(sync,500);sync();
+ const observer=new MutationObserver(sync);
+ observer.observe(map,{attributes:true,attributeFilter:["hidden"]});
+ for (const dialog of [...document.querySelectorAll("dialog"),q("#bcWorkshop")?.shadowRoot?.querySelector("dialog")])
+   if(dialog)observer.observe(dialog,{attributes:true,attributeFilter:["open"]});
+ document.addEventListener("scroll",sync,true);
+ window.addEventListener("resize",sync);
+ sync();
 })();

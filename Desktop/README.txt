@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.8.0
+UNDER the SAND POI Creator 0.8.1
 Community Windows release
 
 Requirements
@@ -20,6 +20,8 @@ Editing
 - Ctrl+G groups, Ctrl+Shift+G ungroups and Alt-click selects one member.
 - Save a selection under Prefabs. Choose Place, rotate with R and click.
 - Pick a fence or pole, choose Line and mark the start and end.
+- Drag the center sphere to move a selection across the XY plane.
+  Handles preview live. Hold Shift for precision or press Esc to cancel.
 - Surface snap uses the highest overlapping visible support.
 - Select a building and use Interior to isolate reachable rooms.
 - Regenerate previews changes to specific generated layers.

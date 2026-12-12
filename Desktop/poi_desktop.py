@@ -12,7 +12,7 @@ from threading import Lock
 
 from prepare_game_assets import PAK, find_pak
 
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 ASSET_CACHE_VERSION = "0.5.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")

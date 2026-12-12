@@ -34,6 +34,7 @@
   const primary=()=>scene.objects.find(o=>o.id===selected);
   const house=()=>scene.objects.find(o=>o.id===room);
   let room=null, walking=null, lineMode=null, stamp=null, box=null, surface=false;
+  let handleDrag=null;
   let heldYaw = 0;
   const nextYaw = yaw => (((yaw % 360) + 45 + 360) % 360);
   const history = [];
@@ -80,7 +81,7 @@
     updateUndo();
   }
   function undo() {
-    if (gesture?.obj || gesture3d?.obj || walking) return;
+    if (gesture?.obj || gesture3d?.obj || walking || handleDrag) return;
     if (lineMode?.start) { lineMode.start=null; hint(); draw(); return; }
     if (streetStart) {
       streetStart = null;
@@ -656,7 +657,9 @@
   function draw() {
     if (in3d) {
       const visible={...scene,objects:scene.objects.filter(isVisible)};
-      view.draw(visible,selection,walking ? null : previewItems(),{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
+      if (handleDrag) visible.objects=visible.objects.map(o=>handleDrag.preview.get(o.id)??o);
+      view.draw(visible,selection,(walking || handleDrag) ? null : previewItems(),{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
+      window.poiHandleController?.sync?.();
       return;
     }
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio;
@@ -769,7 +772,7 @@
     $("coords").textContent = hover ? "X " + hover.x.toFixed(2) + " m  ·  Y " + hover.y.toFixed(2) + " m" : "";
   }
   canvas3d.onpointerdown = e => {
-    if (![0, 1, 2].includes(e.button) || gesture3d) return;
+    if (![0, 1, 2].includes(e.button) || gesture3d || handleDrag) return;
     const [x,y] = position(e);
     if (walking) { walking.drag=true; canvas3d.setPointerCapture(e.pointerId); return; }
     if (e.button === 0 && (active || stamp || lineMode)) {
@@ -817,7 +820,7 @@
   canvas3d.oncontextmenu = e => e.preventDefault();
   canvas3d.addEventListener("wheel", e => {
     e.preventDefault();
-    if (gesture3d || walking) return;
+    if (gesture3d || walking || handleDrag) return;
     view.zoom(e.deltaY);
     update3dHover(...position(e));
     draw();
@@ -1320,6 +1323,7 @@
   $("search").oninput = () => { $("assets").scrollTop = 0; library(); };
   document.addEventListener("keydown", e => {
     if (document.querySelector("dialog[open]") || $("bcWorkshop")?.shadowRoot?.querySelector("dialog[open]")) return;
+    if (handleDrag) { e.preventDefault(); return; }
     if (menu.open && e.key==="Escape") { menu.open=false; return; }
     if (walking) {
       if (e.target.closest("input,textarea,[contenteditable=true]")) return;
@@ -1450,6 +1454,74 @@
       select(ids.at(-1),ids);
     });
   }
+  // A handle drag renders transient transforms. Save, history and recovery
+  // continue to see the last committed scene until the pointer is released.
+  window.poiHandleController={
+    anchor() {
+      if (!in3d || !view || walking || !selected) return null;
+      const obj=handleDrag?.preview.get(selected) ?? primary();
+      if (!obj || !movable(chosen())) return null;
+      const screen=view.project(view.handleCenter(obj));
+      if (!screen) return null;
+      return {screen,name:selection.size>1 ? selection.size+" selected" : titleOf(obj),
+        scale:selection.size===1 && obj.asset!==STREET};
+    },
+    begin(key,x,y) {
+      if (!view || gesture3d || handleDrag || walking || !selected) return false;
+      const items=chosen(), obj=primary();
+      if (!obj || !movable(items) || (key==="scale" && (items.length>1 || obj.asset===STREET))) return false;
+      const plane=view.handleCenter(obj).z;
+      const start=view.pointOnPlane(x,y,plane);
+      if (key==="center" && !start) return false;
+      handleDrag={key,obj,items,plane,start,preview:new Map()};
+      return true;
+    },
+    move(x,y,amount,fine) {
+      const d=handleDrag;
+      if (!d || !view) return;
+      const {key,obj,items}=d;
+      let next;
+      if (key==="center") {
+        const p=view.pointOnPlane(x,y,d.plane);
+        if (!p) return;
+        const dx=p.x-d.start.x, dy=p.y-d.start.y;
+        const point=fine ? {x:obj.x+dx*.1,y:obj.y+dy*.1} : snap({x:obj.x+dx,y:obj.y+dy});
+        const z=items.length===1 ? snappedZ({...obj,...point}) : obj.z;
+        if (!Number.isFinite(z)) return;
+        next=poiEdit.relocate(items,obj,{...point,z});
+      } else if (key==="scale") {
+        next=[{...obj,scale:clamp(obj.scale+amount,.01,100)}];
+      } else if (key==="yaw") {
+        next=poiEdit.relocate(items,obj,obj,amount);
+      } else {
+        next=items.map(o=>({...o,[key]:o[key]+amount}));
+      }
+      if (!next.every(inside)) return;
+      d.preview=new Map(next.map(o=>[o.id,o]));
+      const activeObj=d.preview.get(obj.id);
+      for (const field of $("details").querySelectorAll("label[data-axis] input")) {
+        const axis=field.parentElement.dataset.axis;
+        if (["x","y","z","scale","yaw"].includes(axis)) field.value=String(+activeObj[axis].toFixed(5));
+      }
+      draw();
+      return key==="center" ? "X "+activeObj.x.toFixed(2)+" · Y "+activeObj.y.toFixed(2)+" m" :
+        key.toUpperCase()+" "+activeObj[key].toFixed(2)+(key==="yaw" ? "°" : key==="scale" ? "×" : " m");
+    },
+    end(cancel) {
+      const d=handleDrag;
+      if (!d) return;
+      handleDrag=null;
+      if (!cancel && d.preview.size && primary()===d.obj && movable(d.items) &&
+          d.items.every(o=>selection.has(o.id)) && d.items.some(o=>
+            ["x","y","z","yaw","scale"].some(k=>Math.abs(o[k]-d.preview.get(o.id)[k])>1e-8))) {
+        remember(d.key==="center" ? "move" : d.key+" adjustment");
+        for (const o of d.items) Object.assign(o,d.preview.get(o.id));
+        dirty=true;
+      }
+      properties();
+      draw();
+    }
+  };
   function rotateSelection() {
     const items=chosen();
     if (!movable(items)) return;
