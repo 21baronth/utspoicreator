@@ -310,5 +310,13 @@
     }
     return placed;
   }
-  window.poiInteriors = {populate, entrance};
+  function floorAt(asset,x,y) {
+    const grid=meshGrid(asset);
+    if (!grid) return;
+    const [x0,y0]=grid.point(0);
+    const col=Math.round((x-x0)/step), row=Math.round((y-y0)/step);
+    const i=row*grid.width+col;
+    if (col>=0 && col<grid.width && row>=0 && row<grid.depth && grid.accessible[i]) return grid.floor[i];
+  }
+  window.poiInteriors = {populate, entrance, floorAt, canEnter:asset=>Boolean(meshGrid(asset)?.cells.length)};
 })();

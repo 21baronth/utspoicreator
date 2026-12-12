@@ -1,10 +1,10 @@
-UNDER the SAND POI Creator 0.5.2
+UNDER the SAND POI Creator 0.8.0
 Community Windows release
 
 Requirements
 - Windows 10 or 11 x64 with the Microsoft WebView2 Runtime installed.
 - A local copy of UNDER the SAND for the stock asset catalog and maps.
-- Verified with Steam build 24481784.
+- The stock asset pipeline targets Steam build 24481784.
 
 Getting started
 1. Extract the ZIP and run POI Creator.exe.
@@ -13,6 +13,20 @@ Getting started
 3. Wait for first-run setup to finish. The editor opens in its own window.
    Later launches use the local cache. The editor works offline after setup.
 4. Use Open project and Save project for .uts-poi.json files.
+
+Editing
+- Layout switches between Classic (default), Studio, Canvas and Survey.
+- Shift-click adds objects. Shift-drag empty space to box-select.
+- Ctrl+G groups, Ctrl+Shift+G ungroups and Alt-click selects one member.
+- Save a selection under Prefabs. Choose Place, rotate with R and click.
+- Pick a fence or pole, choose Line and mark the start and end.
+- Surface snap uses the highest overlapping visible support.
+- Select a building and use Interior to isolate reachable rooms.
+- Regenerate previews changes to specific generated layers.
+- Walk uses WASD, drag to look, Q/E height, Shift for speed and Esc to exit.
+- Review opens estimated project checks. Hidden items still export.
+- Recovery keeps eight recent editing sessions in local storage.
+  Download projects separately before clearing application data.
 
 This release includes the POI generator, terrain clutter, 3D handles and
 Workshop. Stock meshes, textures, 258 stock tiles and 22 stock POIs are read

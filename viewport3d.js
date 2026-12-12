@@ -245,7 +245,22 @@
 
     let target = [0,0,0], azimuth = -.68, pitch = .67, distance = 100;
     const tan = Math.tan(radians(43) / 2);
+    let walker=null;
+    function walk(position,dx=0,dy=0) {
+      if (!position) { walker=null; return; }
+      if (!walker) walker={heading:azimuth,tilt:.08};
+      walker.eye=position;
+      walker.heading+=dx*.005;
+      walker.tilt=clamp(walker.tilt+dy*.005,-1.45,1.45);
+      return walker.heading;
+    }
     function camera() {
+      if (walker) {
+        const {eye,heading,tilt}=walker;
+        const forward=[-Math.sin(heading)*Math.cos(tilt),Math.cos(heading)*Math.cos(tilt),-Math.sin(tilt)];
+        const right=unit(cross(forward,[0,0,1]));
+        return {eye,forward,right,up:cross(right,forward),aspect:canvas.clientWidth/Math.max(1,canvas.clientHeight)};
+      }
       const vertical = Math.sin(pitch), horizontal = Math.cos(pitch);
       const offset = [Math.sin(azimuth)*horizontal, -Math.cos(azimuth)*horizontal, vertical];
       const eye = target.map((v, i) => v + offset[i] * distance);
@@ -468,7 +483,8 @@
         canvas.height = height;
       }
       const roadKeys = new Set(scene.objects.filter(obj => obj.asset === poiProject.street).map(obj => obj.id));
-      if (ghost?.asset === poiProject.street) roadKeys.add(previewKey);
+      const ghosts=Array.isArray(ghost) ? ghost : ghost ? [ghost] : [];
+      for (const item of ghosts) if (item.asset===poiProject.street) roadKeys.add(item.id || previewKey);
       for (const [key, entry] of roadBuffers) {
         if (!roadKeys.has(key)) {
           gl.deleteBuffer(entry.mesh.buffer);
@@ -486,7 +502,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const {eye, right, up, forward, aspect} = camera();
       for (const [key,value] of Object.entries({eye,right,up,forward})) gl.uniform3fv(uniforms[key],value);
-      const near = Math.max(.012, distance * .0003);
+      const near = walker ? .025 : Math.max(.012, distance * .0003);
       const tile=poiStock.get(scene.stockTile);
       terrainTile=tile;
       const far = Math.max(250, distance * 12, Math.max(scene.plane.width,scene.plane.depth)*3);
@@ -497,15 +513,22 @@
       gl.uniform1f(uniforms.stepSize, 10 ** Math.floor(Math.log10(distance / 7)));
       if (tile) drawTile(tile);
       else renderMesh(ground, [0,0,-.005], [...half,1], [1,0], 1, 1);
-      for (const object of scene.objects) drawObject(object, object.id === selected ? 2 : 0, 1);
-      if (ghost) {
+      for (const object of scene.objects) drawObject(object, (selected instanceof Set ? selected.has(object.id) : object.id===selected) ? 2 : 0, 1);
+      if (ghosts.length) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-        drawObject(ghost, 2, .56);
+        for (const item of ghosts) drawObject(item,2,.56);
         gl.disable(gl.BLEND);
       }
     }
-    return {draw,fit,orbit,pan,zoom,pointOnPlane,pointOnTerrain,pick};
+    function project(obj) {
+      const {eye,forward,right,up,aspect}=camera();
+      const delta=sub([obj.x,obj.y,obj.z],eye);
+      const dot=v=>v.reduce((sum,n,i)=>sum+n*delta[i],0);
+      const z=dot(forward)*tan;
+      return z>0 ? [(1+dot(right)/(aspect*z))*canvas.clientWidth/2,(1-dot(up)/z)*canvas.clientHeight/2] : null;
+    }
+    return {draw,fit,orbit,pan,zoom,pointOnPlane,pointOnTerrain,pick,walk,project};
   }
 
   window.createPoi3D = create;

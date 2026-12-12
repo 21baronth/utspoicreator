@@ -119,3 +119,134 @@ button:disabled{cursor:default;opacity:.5}
 #objects .object{padding:5px 6px;margin:1px 0;font-size:12px}
 #objects .asset-submenu .object{padding-left:10px}
 #objects details:has(.object[aria-pressed=true])>summary{color:var(--gold)}
+
+/* Shared controls keep the same DOM and shortcuts in every workspace. */
+.layout-choice{flex:none;display:flex;align-items:center;gap:6px;font-size:11px}
+.layout-choice select{width:auto;margin:0;font-size:12px}
+header>.actions{gap:5px}
+header>.actions button{font-size:12px;padding:6px 8px}
+.toolbar,.view-tools,.toolstrip,.selection-bar{flex-wrap:wrap;gap:5px}
+.view-tools{flex:1 1 auto}
+.toolbar{min-height:0;flex:none}
+.toolstrip,.selection-bar,.tool-head,.tool-row,#mode-bar:not([hidden]){display:flex;align-items:center}
+.toolstrip,.selection-bar{padding:6px 10px;border-bottom:1px solid var(--line)}
+.toolstrip button,.selection-bar button{font-size:11px;padding:4px 7px}
+.selection-bar button{flex:1;white-space:nowrap}
+.selection-bar{gap:4px}
+#objects .object small{margin-left:auto;font-size:10px}
+#objects{min-height:70px}
+.inspector{overflow:auto}
+#mode-bar{position:absolute;z-index:3;top:8px;right:8px;background:var(--panel);padding:5px 8px;border:1px solid var(--line);border-radius:6px;gap:10px;font-size:12px}
+#mode-bar button{padding:3px 7px}
+#marquee{position:absolute;border:1px solid #ffc269;background:#ffbe6129;pointer-events:none}
+#tool-dialog{width:min(465px,94vw)}
+.tool-head,.tool-row{justify-content:space-between;gap:9px}
+.tool-row{border-top:1px solid var(--line);padding:10px 0 0}
+.tool-row>span{flex:1;overflow-wrap:anywhere}
+.tool-row small{display:block}
+#tool-body{display:grid;gap:12px;margin:16px 0;max-height:65vh;overflow:auto}
+#tool-body p{color:var(--muted);font-size:13px}
+#tool-message{color:var(--gold)}
+#regen-preview{height:auto;background:#202523}
+#issues.warning,#recover.failed{color:var(--gold);border-color:var(--gold)}
+#survey-model{display:none}
+body.scene-closed main{grid-template-columns:minmax(210px,265px) minmax(0,1fr)}
+.scene-closed .inspector{display:none}
+.walking :is(.library,.inspector,.toolstrip button:not(#walk)){pointer-events:none;opacity:.5}
+#status,#coords{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#coords{flex:none;max-width:40%}
+body:not([data-layout="classic"]){font:13px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--bg)}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) :is(header,dialog,aside){background:var(--panel)}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) :is(button:not(.accent),input,select){background:var(--field);border-color:var(--line)}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) button:not(.accent):is(:hover,[aria-pressed=true]){
+  color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--field));border-color:var(--gold)}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) .mark{border:0;background:none;font:italic 900 35px/1 Georgia}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) :is(.asset,.object){border-radius:5px}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) #export-pak{background:var(--gold);font-weight:650;color:var(--bg)}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) .asset-submenu>summary{color:var(--text)}
+body:is([data-layout=studio],[data-layout=canvas],[data-layout=survey]) button.accent{background:var(--field);color:var(--gold)}
+body[data-layout=studio]{--bg:#161618;--panel:#202022;--field:#29292c;--line:#434348;--gold:#ffba52;--muted:#adaeb4;--green:#ffc56e;--text:#f4f2ed}
+body[data-layout=studio] main{gap:4px}
+body[data-layout=studio] .asset-group,.asset-submenu{border-color:var(--line)}
+body[data-layout=studio] .asset-submenu{margin-left:4px}
+body[data-layout=studio] button.asset,body[data-layout=canvas] button.asset{
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:start;
+  width:calc(50% - 4px);margin:2px;vertical-align:top;text-align:center;font-size:11px;padding:5px;gap:6px}
+body[data-layout=studio] .asset-preview,body[data-layout=canvas] .asset-preview{
+  width:100%;height:68px;flex:none;background-color:var(--bg);box-shadow:none;overflow:hidden}
+body[data-layout=studio] .asset small,body[data-layout=canvas] .asset small{display:none}
+body[data-layout=studio] .asset span:nth-child(2){min-height:30px}
+
+body[data-layout=canvas]{--bg:#101920;--panel:#18242e;--field:#1e303c;--line:#354858;--gold:#6af4be;--green:#6af4be;--muted:#a3b8c6;--text:#e8f1f5}
+body[data-layout=canvas] main{position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) clamp(145px,24vh,192px)}
+body[data-layout=canvas] .workspace{grid-row:1;position:relative}
+#dock-filter{display:none}
+body[data-layout=canvas] #dock-filter{display:block;font-size:12px;min-width:0}
+body[data-layout=canvas] .library{grid-row:2;display:grid;grid-template-columns:auto auto minmax(108px,15%) minmax(108px,1fr) auto;grid-template-rows:42px 1fr;align-items:center;border-top:1px solid var(--line)}
+body[data-layout=canvas] .library .panel-title{min-height:0;gap:6px}
+body[data-layout=canvas] #tabs,body[data-layout=canvas] #search{margin-block:0}
+body[data-layout=canvas] #assets{display:flex;grid-column:1/-1;overflow:auto;align-self:stretch;padding-bottom:4px;scrollbar-color:var(--line) var(--bg)}
+body[data-layout=canvas] #assets button.asset{width:126px!important;min-height:0!important;flex:0 0 126px;overflow:hidden;line-height:1.15}
+body[data-layout=canvas] #assets .asset-preview{height:clamp(40px,10vh,77px)!important}
+body[data-layout=canvas] .inspector{position:absolute;z-index:4;top:92px;bottom:calc(clamp(145px,24vh,192px) + 38px);right:12px;width:250px;background:#18242ef5;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 34px #0004}
+body[data-layout=canvas] .panel-title{min-height:34px}
+body[data-layout=canvas] .toolstrip{position:absolute;left:12px;top:88px;max-height:calc(100% - 150px);overflow:auto;z-index:4;flex-direction:column;flex-wrap:nowrap;align-items:stretch;border-radius:10px;background:var(--panel);padding:6px;box-shadow:0 4px 18px #0003}
+body[data-layout=canvas] .toolstrip button{min-height:29px;flex:none}
+body[data-layout=canvas] .view-appearance{justify-content:center}
+body[data-layout=canvas] #mode-bar{right:50%;transform:translateX(50%)}
+body[data-layout=canvas].walking .inspector{display:none}
+body[data-layout=canvas] #bcWorkshop{padding-right:10px}
+@media(max-width:1060px){body[data-layout=canvas] .library .panel-title{display:none}body[data-layout=canvas] .library{grid-template-columns:auto minmax(90px,16%) 1fr auto}}
+
+body[data-layout=survey]{color-scheme:light;--bg:#eee8de;--panel:#faf6ee;--field:#fffdf7;--line:#cec6b9;--text:#242722;--muted:#65645f;--gold:#bc420f;--green:#995321}
+body[data-layout=survey] .asset-preview{background-color:#e7dfd1;box-shadow:none}
+body[data-layout=survey] .workspace{grid-column:2;grid-row:1}
+body[data-layout=survey] .inspector{grid-column:1;grid-row:1;border-right:1px solid var(--line)}
+body[data-layout=survey] .library{grid-column:3;grid-row:1;border-left:1px solid var(--line)}
+body[data-layout=survey].scene-closed main{grid-template-columns:0 minmax(0,1fr) 245px}
+body[data-layout=survey] #generate-open,body[data-layout=survey] #generate-apply{background:#c84512;color:white}
+body[data-layout=survey] #generate-dialog{width:96vw;max-width:1700px}
+body[data-layout=survey] .generator-body{grid-template-columns:minmax(215px,24%) minmax(0,1fr) minmax(210px,24%);height:69vh}
+body[data-layout=survey] #survey-model:not([hidden]){display:block;border-radius:5px;min-width:0}
+body[data-layout=survey] .generator-body:has(#survey-model[hidden]){grid-template-columns:1fr 1fr}
+body[data-layout=survey] :is(.generator-options,.generator-preview){max-height:69vh}
+body[data-layout=survey] #quality{color:var(--gold)}
+body[data-layout=survey] #hint{color:#ece7de}
+@media(max-height:760px){
+  header{min-height:56px;padding:5px 10px}
+  .panel-title{min-height:34px}
+  #details{max-height:48%}
+  .toolbar{padding:4px 8px}
+  .toolstrip{padding:4px 6px}
+}
+body[data-layout=survey] summary{color:var(--text)}
+body[data-layout=survey] #settlement-rules summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+body[data-layout=survey] input{accent-color:var(--gold)}
+body[data-layout=canvas] .toolstrip{top:100px}
+body[data-layout=canvas] .inspector{top:100px}
+body[data-layout=canvas] .toolstrip button{min-height:26px}
+body[data-layout=canvas] #hint{left:112px;max-width:calc(100% - 375px)}
+body[data-layout=canvas].scene-closed #hint{max-width:calc(100% - 125px)}
+body[data-layout=canvas] #assets .asset span:nth-child(2){line-height:1.14;overflow:hidden}
+@media(max-height:680px){body[data-layout=canvas] .inspector{top:86px}}
+
+#project-menu{position:relative;border:none;z-index:1100}
+#project-menu summary{color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:6px 12px}
+#project-menu>div{position:absolute;top:calc(100% + 6px);left:0;width:210px;background:var(--panel);box-shadow:0 12px 30px #0004;border:1px solid var(--line);border-radius:8px;padding:6px}
+#project-menu button{width:100%;text-align:left;margin-block:2px}
+#scene-filter{margin:0 10px 4px;padding:6px 9px;min-width:0;font-size:12px}
+body:not([data-layout=classic]) #details .pair{gap:5px}
+body:not([data-layout=classic]) #details .pair label{font-size:10px;white-space:nowrap}
+body:not([data-layout=classic]) #details .pair input{font:12px/1.3 Consolas,monospace;padding:5px 3px}
+body:is([data-layout=studio],[data-layout=canvas]) #details :is([data-axis=x],[data-axis=roll]){color:#ff9684}
+body:is([data-layout=studio],[data-layout=canvas]) #details :is([data-axis=y],[data-axis=pitch]){color:#86dcac}
+body:is([data-layout=studio],[data-layout=canvas]) #details :is([data-axis=z],[data-axis=yaw]){color:#84c6ff}
+body:not([data-layout=classic]) #details input{color:var(--text)}
+body[data-layout=canvas] .inspector{top:96px}
+body[data-layout=canvas] .inspector .panel-title{min-height:34px}
+body[data-layout=canvas] .inspector #details{flex-shrink:0}
+@media(max-height:740px){
+  .inspector .selection-bar{padding:3px 6px}
+  .inspector .selection-bar button{padding:3px 4px}
+  body[data-layout=canvas] .inspector{bottom:12px}
+}

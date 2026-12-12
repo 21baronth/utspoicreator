@@ -42,9 +42,10 @@
  }
  function sync(){
  let r=map.getBoundingClientRect();
- host.hidden=map.hidden||!r.width||!r.height||q('#view-toggle')?.getAttribute('aria-pressed')==='false'||!!q('dialog[open]');
+ host.hidden=document.body.classList.contains("walking")||map.hidden||!r.width||!r.height||q('#view-toggle')?.getAttribute('aria-pressed')==='false'||!!q('dialog[open]');
  if(host.hidden)return;
  rect=r;
+ get("tool").style.left=document.body.dataset.layout==="canvas"?"120px":"12px";
  Object.assign(host.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
  if(drag)return;
  fields=find();let valid=!!(fields.x&&fields.y);

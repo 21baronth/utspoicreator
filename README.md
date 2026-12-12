@@ -43,6 +43,26 @@ python Desktop/build_release.py
 
 The Windows ZIP is written to `Releases/`. The build uses checked-in source and produces a package that reads game assets locally at runtime.
 
+## Workspaces and editing
+
+**Classic** is the default. The Layout menu remembers your choice locally. **Studio** uses a two-column library and an amber inspector. **Canvas** moves the library to a horizontal dock with a category filter. Toggle Scene to free up the right side. **Survey** has a light interface and shows the 3D generator preview beside the map when WebGL 2 is available. In the new layouts the Project menu holds New, Open and stock imports.
+
+| Tool | How to use it |
+| --- | --- |
+| Selection | Shift/Ctrl-click or Shift-drag from empty space to select several objects. Drag to move them. R rotates about the active object. Ctrl+D duplicates and Ctrl+Z undoes a batch. |
+| Groups | Ctrl+G creates a named group. Ctrl+Shift+G ungroups. Alt-click selects an individual member. Generated buildings also select their attached interiors by default. |
+| Surface snap | Places or drags a single object onto the highest overlapping visible mesh or terrain. Switch off for manual heights. |
+| Prefabs | Select objects, name a prefab, then use Place in any project in this browser. R rotates the preview. |
+| Line | Choose a prop and mark two endpoints. Use zero spacing for contiguous panels or a positive distance for poles. Maximum 500 objects per operation. |
+| Interior | Select a building with reachable mesh floors. The editor isolates it and uses a cutaway in 3D. Choose a fine grid for furniture. Esc exits. |
+| Regenerate | Preview generated furniture, indoor loot, clutter, nature or a generated batch. Preview points show replacements in green and removals in coral. Room generation needs upright, unscaled buildings. Earlier project versions have no generation tags, so their objects are treated as manual. |
+| Scene | Search by name, group, locked or hidden. Hide and lock affect editing only. Both remain in saved projects and exports. |
+| Walk | WASD moves, drag looks around, Shift increases speed, Q/E changes eye height and Esc restores editing. This camera follows terrain without simulating player collisions. |
+| Validate | Automatic checks after edits flag missing references, duplicates, boundary and footprint issues. Select an issue to focus it. These estimates do not guarantee in-game compatibility. |
+| Recovery | The eight most recent editing sessions are stored locally in IndexedDB when available. Restore a copy from Recovery. Download projects for durable backups. Clearing site data removes local prefabs and recovery copies. |
+
+Run `node tests/edit-tools.cjs` for placement and validation checks.
+
 ## Settlement generation
 
 Open **Generate POI** and expand **Advanced generation rules**. Pick the lead scenario, settlement size, street layout and condition. Dense and Standard set an initial building density. Adjust the sliders after selecting the preset. Use the same seed, settings, map, assets and existing objects to reproduce a layout.

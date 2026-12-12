@@ -29,6 +29,11 @@
   const defaultSize = catalog.presets.find(p => p.name.includes("POI")) || catalog.presets[0];
   let scene = poiProject.create("Untitled POI", defaultSize.width, defaultSize.depth);
   let category = categories[0], active = null, selected = null, dirty = false;
+  const selection=new Set();
+  const chosen=()=>scene.objects.filter(o=>selection.has(o.id));
+  const primary=()=>scene.objects.find(o=>o.id===selected);
+  const house=()=>scene.objects.find(o=>o.id===room);
+  let room=null, walking=null, lineMode=null, stamp=null, box=null, surface=false;
   let heldYaw = 0;
   const nextYaw = yaw => (((yaw % 360) + 45 + 360) % 360);
   const history = [];
@@ -66,15 +71,17 @@
   }
   const status = message => { $("status").textContent = message; };
   function updateUndo() {
-    $("undo").disabled = !history.length && !streetStart;
+    $("undo").disabled = !history.length && !streetStart && !lineMode?.start;
   }
   function remember(action) {
-    history.push({scene: structuredClone(scene), selected, action});
+    queueSave();
+    history.push({scene: structuredClone(scene), selection:[...selection], selected, action});
     if (history.length > 100) history.shift();
     updateUndo();
   }
   function undo() {
-    if (gesture?.obj || gesture3d?.obj) return;
+    if (gesture?.obj || gesture3d?.obj || walking) return;
+    if (lineMode?.start) { lineMode.start=null; hint(); draw(); return; }
     if (streetStart) {
       streetStart = null;
       hint();
@@ -85,7 +92,9 @@
     const previous = history.pop();
     if (!previous) return;
     scene = previous.scene;
-    selected = previous.selected;
+    queueSave();
+    setIds(previous.selection,previous.selected);
+    if (room && (!house() || house().hidden)) leaveRoom();
     dirty = JSON.stringify(scene) !== savedScene;
     updateUndo();
     scenePanel();
@@ -94,9 +103,15 @@
   }
   function movePlacement(drag, point) {
     if (point.x === drag.obj.x && point.y === drag.obj.y) return;
+    const moving=chosen();
+    if (!movable(moving)) return;
+    const z=moving.length===1 ? snappedZ({...drag.obj,...point}) : drag.obj.z;
+    if (!Number.isFinite(z)) return;
+    const next=poiEdit.relocate(moving,drag.obj,{...point,z});
+    if (!next.every(inside)) return;
     if (!drag.moved) remember("move");
     drag.moved = true;
-    Object.assign(drag.obj, point);
+    moving.forEach((o,i)=>Object.assign(o,next[i]));
     dirty = true;
   }
   const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
@@ -114,6 +129,7 @@
   const terrainHeight = ({x,y}) => poiStock.height(stockTile(),x,y) ?? 0;
   function pickGround(x,y) {
     const tile = stockTile();
+    if (room && house()) return view.pointOnPlane(x,y,house().z);
     return tile ? view.pointOnTerrain(tile,x,y) : view.pointOnPlane(x,y);
   }
   const titleOf = obj => obj.asset === STREET ? roadTypes[obj.roadType ?? "street"].name : byId.get(obj.asset)?.name || obj.asset.split(".").pop();
@@ -126,7 +142,11 @@
   function previewPlacement() {
     if (!active || !hover || !inside(hover)) return null;
     const point = snap(hover);
-    if (active !== STREET) return {asset: active, ...point, z: terrainHeight(point), yaw: heldYaw, scale: 1};
+    if (active !== STREET) {
+      const ghost={asset:active,...point,z:terrainHeight(point),yaw:heldYaw,scale:1};
+      ghost.z=snappedZ(ghost);
+      return Number.isFinite(ghost.z) ? ghost : null;
+    }
     const road = streetBetween(streetStart || point, point);
     return road.length >= .1 ? road : {...road, length: .25, width: .25, roadShape: "straight"};
   }
@@ -134,7 +154,10 @@
     if (!point || !inside(point)) return;
     const snapped = snap(point);
     if (active !== STREET) {
-      add(active, snapped, {z: terrainHeight(snapped), yaw: heldYaw, scale: 1});
+      if (room && byId.get(active)?.category==="Buildings") return status("Exit Interior to place buildings");
+      const z=snappedZ({asset:active,...snapped,z:terrainHeight(snapped),yaw:heldYaw,scale:1});
+      if (!Number.isFinite(z)) return status("Choose a reachable interior floor");
+      add(active, snapped, {z, yaw: heldYaw, scale: 1});
       return;
     }
     if (!streetStart) {
@@ -208,7 +231,8 @@
       streetStart = null;
       heldYaw = 0;
       active = active === asset.id ? null : asset.id;
-      selected = null;
+      setIds([]);
+      cancelPlacement();
       library();
       scenePanel();
       hint();
@@ -222,6 +246,8 @@
       button.setAttribute("aria-pressed", String(name === category));
       button.onclick = () => {
         if (category === name) return;
+        $("dock-filter").value="";
+        $("assets").scrollLeft=0;
         category = name;
         if (active !== STREET) active = null;
         $("assets").scrollTop = 0;
@@ -259,6 +285,20 @@
       });
       return [...rows,...branch.assets.sort((a,b)=>a.name.localeCompare(b.name) || a.source.localeCompare(b.source)).map(assetButton)];
     }
+    function flatCards(branch) {
+      return [...branch.assets,...[...branch.groups.values()].flatMap(flatCards)];
+    }
+    if (document.body.dataset.layout==="canvas") {
+      const filter=$("dock-filter"), old=filter.value;
+      filter.replaceChildren(new Option("All groups",""));
+      for (const [key,group] of [...root.groups].sort(([a],[b])=>a.localeCompare(b)))
+        filter.add(new Option(key+" ("+group.count+")",key));
+      if (root.groups.has(old)) filter.value=old;
+      if (!root.count) { list.replaceChildren(node("p","No matching assets.","empty")); return; }
+      const subset=root.groups.get(filter.value)||root;
+      list.replaceChildren(...flatCards(subset).sort((a,b)=>a.name.localeCompare(b.name)).map(assetButton));
+      return;
+    }
     list.replaceChildren(...(root.count ? render(root) : [node("p", "No matching assets in " + category.toLowerCase() + ".", "empty")]));
     list.scrollTop = scrollTop;
   }
@@ -267,12 +307,28 @@
     $("title").textContent = scene.name;
     const tile = stockTile();
     $("size").textContent = scene.plane.width + " × " + scene.plane.depth + " m" + (tile ? " · " + tile.name : "");
-    $("count").textContent = scene.objects.length + " placed";
+    const picked=chosen();
+    $("count").textContent=selection.size ? selection.size+" / "+scene.objects.length : scene.objects.length+" placed";
+    $("group").disabled=selection.size<2 || !movable(picked);
+    $("ungroup").disabled=!picked.some(o=>o.group) || picked.some(o=>o.locked);
+    $("hide").disabled=$("lock").disabled=!selection.size;
+    $("hide").textContent=picked.some(o=>o.hidden) ? "Show" : "Hide";
+    $("lock").textContent=picked.some(o=>o.locked) ? "Unlock" : "Lock";
+    $("reveal").disabled=!scene.objects.some(o=>o.hidden);
+    $("interior").disabled=!room && byId.get(primary()?.asset)?.category!=="Buildings";
+    $("interior").title="Select a building to isolate it";
+    $("line").title="Pick a prop in the library or scene, then mark two endpoints";
     const list=$("objects");
     const scrollTop=list.scrollTop;
     const groups=new Map([...categories,"Roads"].map(label=>[label,new Map()]));
+    const groupNames=new Map();
+    const query=normalized($("scene-filter").value);
     for (const obj of scene.objects) {
-      const category=obj.asset===STREET ? "Roads" : byId.get(obj.asset)?.category || "Other";
+      if (room && !inRoom(obj)) continue;
+      if (query && !normalized([titleOf(obj),obj.groupName,byId.get(obj.asset)?.category,
+        obj.hidden?"hidden":"",obj.locked?"locked":""].join(" ")).includes(query)) continue;
+      if (obj.group) groupNames.set(obj.group,"▣ "+(obj.groupName||"Group"));
+      const category=obj.group || (obj.asset===STREET ? "Roads" : byId.get(obj.asset)?.category || "Other");
       if (!groups.has(category)) groups.set(category,new Map());
       const models=groups.get(category);
       const name=titleOf(obj);
@@ -286,7 +342,7 @@
       const summary=node("summary",label);
       summary.append(node("small",String(count)));
       group.append(summary);
-      group.open=sceneFolders.get(key) ?? (!nested && scene.objects.length<=12);
+      group.open=Boolean(query) || (sceneFolders.get(key) ?? (!nested && scene.objects.length<=12));
       summary.onclick=()=>sceneFolders.set(key,!group.open);
       return group;
     }
@@ -294,7 +350,7 @@
     for (const [category,models] of groups) {
       if (!models.size) continue;
       const count=[...models.values()].reduce((n,items)=>n+items.length,0);
-      const section=folder(category,category,count);
+      const section=folder(groupNames.get(category) || category,category,count);
       sections.push(section);
       for (const [name,items] of [...models].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}))) {
         const repeated=items.length>1;
@@ -303,11 +359,12 @@
         if (repeated) section.append(parent);
         items.forEach((obj,index)=>{
           const button=node("button",undefined,"object");
-          button.setAttribute("aria-pressed",String(obj.id===selected));
+          button.setAttribute("aria-pressed",String(selection.has(obj.id)));
           button.append(node("span",obj.asset===STREET ? "═" : glyphs[category] || "?","glyph"),
             node("span",repeated ? name+" #"+(index+1) : name));
           button.onmouseenter=()=>{button.title="X "+obj.x.toFixed(2)+" · Y "+obj.y.toFixed(2)+" · Z "+obj.z.toFixed(2);};
-          button.onclick=()=>select(obj.id);
+          if (obj.locked || obj.hidden) button.append(node("small",[obj.hidden?"Hidden":"",obj.locked?"Locked":""].join(" ")));
+          button.onclick=e=>pickSelection(obj,e);
           parent.append(button);
           if (obj.id===selected) {
             section.open=parent.open=true;
@@ -318,7 +375,7 @@
         });
       }
     }
-    list.replaceChildren(...(sections.length ? sections : [node("p","Select an asset and click the plane.","empty")]));
+    list.replaceChildren(...(sections.length ? sections : [node("p",query?"No matching placements.":"Select an asset and click the plane.","empty")]));
     list.scrollTop=scrollTop;
     properties();
     if (current) {
@@ -331,7 +388,18 @@
     const panel = $("details");
     const obj = scene.objects.find(item => item.id === selected);
     if (!obj) {
-      panel.replaceChildren(node("p", "Select a placement to edit its transform."));
+      panel.replaceChildren(node("p", "Click to select · Shift-click to add · Shift-drag a box · Alt-click for one group member."));
+      return;
+    }
+    if (selection.size>1 || obj.locked || obj.hidden || room===obj.id) {
+      panel.replaceChildren(node("h2",selection.size>1 ? selection.size+" selected" : titleOf(obj)));
+      if (!movable(chosen())) {
+        panel.append(node("small",room===obj.id ? "Building isolated. Select its contents or exit Interior." : "Show and unlock the selection to edit it."));
+        return;
+      }
+      const actions=node("div",undefined,"actions");
+      actions.append(actionButton("Rotate 45°",rotateSelection),actionButton("Duplicate",duplicateSelection),actionButton("Delete",removeSelection));
+      panel.append(node("small","Drag to move · R rotates around "+titleOf(obj)),actions);
       return;
     }
     panel.replaceChildren(node("h2", titleOf(obj)), node("small", obj.asset === STREET ? "Road segment" : obj.asset, "path"));
@@ -348,10 +416,16 @@
     fields.push(...dimensions);
     if (obj.asset !== STREET && poiProject.isStockPoi(scene.stockTile))
       fields.push(...["X","Y","Z"].map(axis=>["scale"+axis,"Scale "+axis,-100,100]));
-    for (let i = 0; i < fields.length; i += 2) {
+    const columns=document.body.dataset.layout==="classic" ? 2 : 3;
+    if (columns===3 && obj.asset!==STREET) {
+      const order=["x","y","z","roll","pitch","yaw","scaleX","scaleY","scaleZ","scale"];
+      fields.sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0]));
+    }
+    for (let i = 0; i < fields.length; i += columns) {
       const row = node("div", undefined, "pair");
-      for (const [key, title, min, max] of fields.slice(i, i + 2)) {
+      for (const [key, title, min, max] of fields.slice(i, i + columns)) {
         const label = node("label", title), input = node("input");
+        label.dataset.axis=key;
         input.type = "number";
         input.step = "any";
         input.required = true;
@@ -393,7 +467,7 @@
     }
     const actions = node("div", undefined, "actions");
     const copy = node("button", "Duplicate"), remove = node("button", "Delete");
-    copy.onclick = () => add(obj.asset, snap({x: obj.x + 1, y: obj.y + 1}), obj, "duplication");
+    copy.onclick = duplicateSelection;
     remove.onclick = removeSelection;
     if (obj.asset !== STREET && byId.get(obj.asset)?.bounds) {
       const ground=node("button","Rest on ground"), rest=node("button","Rest on");
@@ -424,9 +498,15 @@
     actions.append(copy, remove);
     panel.append(actions);
   }
-  function select(id) {
+  function setIds(ids,focus=ids.at(-1)) {
+    selection.clear();
+    for (const id of ids) selection.add(id);
+    selected=focus??null;
+  }
+  function select(id,ids=id ? [id] : []) {
     if (active) { active = null; streetStart = null; library(); }
-    selected = id;
+    cancelPlacement();
+    setIds(ids,id);
     scenePanel();
     hint();
     draw();
@@ -441,16 +521,18 @@
     }
     remember(action);
     scene.objects.push(obj);
-    selected = obj.id;
+    if (room) obj.owner=room;
+    setIds([obj.id]);
     dirty = true;
     status(titleOf(obj) + " placed");
     scenePanel();
     draw();
   }
   function removeSelection() {
-    if (!selected) return;
+    if (!selected || !movable(chosen())) return;
     remember("deletion");
-    scene.objects = scene.objects.filter(obj => obj.id !== selected);
+    scene.objects=scene.objects.filter(obj=>!selection.has(obj.id));
+    for (const obj of scene.objects) if (selection.has(obj.owner)) delete obj.owner;
     dirty = true;
     select(null);
     status("Placement deleted");
@@ -461,7 +543,10 @@
       "Drag placements to move · Right-drag to pan · Wheel to zoom";
     updateUndo();
     $("street").setAttribute("aria-pressed", String(active === STREET));
-    if (active === STREET) {
+    if (walking) $("hint").textContent="WASD move · Drag to look · Q/E height · Shift faster · Esc to exit";
+    else if (stamp) $("hint").textContent="Click to place "+stamp.name+" · R to rotate · Esc to cancel";
+    else if (lineMode) $("hint").textContent=(lineMode.start ? "Click the end of the line" : "Click the start of the line")+" · R to rotate · Esc to cancel";
+    else if (active === STREET) {
       $("hint").textContent = (streetStart ? "Click the end of the road" : "Click the start of the road") + " · Esc to cancel";
     } else {
       $("hint").textContent = active ? "Click to place " + byId.get(active).name + " · R to rotate (" + heldYaw + "°) · Esc to stop" :
@@ -471,6 +556,7 @@
   function fit() {
     if (in3d) {
       view.fit(scene.plane);
+      if (["studio","canvas"].includes(document.body.dataset.layout)) view.zoom(-165);
       fitted3d = true;
       draw();
       return;
@@ -525,7 +611,7 @@
   function paintPlacement(obj, ghost = false) {
     const asset = byId.get(obj.asset);
     const color = {Buildings: "#c69b68", Props: "#91baa4", "Spawn points": "#8dd3e3"}[asset?.category] || "#c7abce";
-    const chosen = obj.id === selected;
+    const chosen = selection.has(obj.id);
     ctx.save();
     ctx.translate(...toScreen(obj.x, obj.y));
     ctx.rotate(obj.yaw * Math.PI / 180);
@@ -569,7 +655,8 @@
   }
   function draw() {
     if (in3d) {
-      view.draw(scene, selected, previewPlacement(), viewAppearance);
+      const visible={...scene,objects:scene.objects.filter(isVisible)};
+      view.draw(visible,selection,walking ? null : previewItems(),{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
       return;
     }
     const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio;
@@ -609,12 +696,11 @@
     ctx.restore();
     ctx.strokeStyle = "#a88b62";
     ctx.strokeRect(x, y, width*zoom, depth*zoom);
-    for (const obj of scene.objects) if (obj.asset === STREET) paintPlacement(obj);
-    for (const obj of scene.objects) if (obj.asset !== STREET && obj.id !== selected) paintPlacement(obj);
+    for (const obj of scene.objects) if (isVisible(obj) && obj.asset === STREET) paintPlacement(obj);
+    for (const obj of scene.objects) if (isVisible(obj) && obj.asset !== STREET && obj.id !== selected) paintPlacement(obj);
     const picked = scene.objects.find(obj => obj.id === selected && obj.asset !== STREET);
-    if (picked) paintPlacement(picked);
-    const ghost = previewPlacement();
-    if (ghost) paintPlacement(ghost, true);
+    if (picked && isVisible(picked)) paintPlacement(picked);
+    for (const ghost of previewItems()) paintPlacement(ghost,true);
     ctx.fillStyle = "#acb6a6";
     ctx.font = "12px Segoe UI";
     ctx.fillText("+X →   +Y ↓", 12, 21);
@@ -622,7 +708,7 @@
   }
   function hit(x, y) {
     const priority = obj => obj.id === selected ? 2 : obj.asset === STREET ? 0 : 1;
-    return scene.objects.slice().reverse().sort((a, b) => priority(b) - priority(a)).find(obj => {
+    return scene.objects.filter(pickable).reverse().sort((a, b) => priority(b) - priority(a)).find(obj => {
       const [sx, sy] = toScreen(obj.x, obj.y), dx = x-sx, dy = y-sy;
       const angle = obj.yaw * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
       const localX = dx*cos + dy*sin, localY = -dx*sin + dy*cos;
@@ -637,13 +723,14 @@
     if (![0, 1, 2].includes(e.button)) return;
     const [x, y] = position(e), point = toWorld(x, y);
     if (e.button !== 0) gesture = {x, y, cx, cy};
-    else if (active) {
-      placeAt(point);
+    else if (active || stamp || lineMode) {
+      placeTool(point);
       return;
     } else {
       const obj = hit(x, y);
-      select(obj?.id || null);
-      if (!obj) return;
+      if ((!obj && e.shiftKey) || (e.shiftKey && obj?.asset===STREET && !e.ctrlKey)) return beginBox(e);
+      pickSelection(obj,e,true);
+      if (!obj || !selection.has(obj.id) || !movable(chosen())) return;
       gesture = {obj, x, y, origin: {x: obj.x, y: obj.y}};
     }
     canvas.setPointerCapture(e.pointerId);
@@ -662,7 +749,7 @@
     draw();
   };
   canvas.onlostpointercapture = () => {
-    if (gesture?.moved) properties();
+    if (gesture?.moved) { properties(); queueSave(); }
     gesture = null;
   };
   canvas.onpointerleave = () => { hover = null; $("coords").textContent = ""; draw(); };
@@ -684,14 +771,16 @@
   canvas3d.onpointerdown = e => {
     if (![0, 1, 2].includes(e.button) || gesture3d) return;
     const [x,y] = position(e);
-    if (e.button === 0 && active) {
-      placeAt(pickGround(x,y));
+    if (walking) { walking.drag=true; canvas3d.setPointerCapture(e.pointerId); return; }
+    if (e.button === 0 && (active || stamp || lineMode)) {
+      placeTool(pickGround(x,y));
       return;
     }
     if (e.button === 0) {
-      const obj = view.pick(x,y,scene.objects);
-      select(obj?.id || null);
-      if (!obj) return;
+      const obj = view.pick(x,y,scene.objects.filter(pickable));
+      if ((!obj && e.shiftKey) || (e.shiftKey && obj?.asset===STREET && !e.ctrlKey)) return beginBox(e);
+      pickSelection(obj,e,true);
+      if (!obj || !selection.has(obj.id) || !movable(chosen())) return;
       const anchor = view.pointOnPlane(x,y,obj.z);
       if (!anchor) return;
       gesture3d = {mode: "move", obj, x, y, anchor, origin: {x: obj.x, y: obj.y}};
@@ -702,6 +791,10 @@
   };
   canvas3d.onpointermove = e => {
     const [x,y] = position(e);
+    if (walking) {
+      if (walking.drag) { walking.heading=view.walk(walking.eye,e.movementX,e.movementY); draw(); }
+      return;
+    }
     const g = gesture3d;
     if (g?.mode === "move") {
       const point = view.pointOnPlane(x,y,g.obj.z);
@@ -716,20 +809,23 @@
     draw();
   };
   canvas3d.onlostpointercapture = () => {
-    if (gesture3d?.moved) properties();
+    if (walking) walking.drag=false;
+    if (gesture3d?.moved) { properties(); queueSave(); }
     gesture3d = null;
   };
   canvas3d.onpointerleave = () => { hover = null; $("coords").textContent = ""; draw(); };
   canvas3d.oncontextmenu = e => e.preventDefault();
   canvas3d.addEventListener("wheel", e => {
     e.preventDefault();
-    if (gesture3d) return;
+    if (gesture3d || walking) return;
     view.zoom(e.deltaY);
     update3dHover(...position(e));
     draw();
   }, {passive: false});
   canvas3d.addEventListener("webglcontextlost", () => {
     view = null;
+    if (walking) { walking=null; showMode(null); }
+    $("walk").disabled=true;
     changeView(false);
     status("3D context lost. Reload the editor to restore 3D.");
   });
@@ -738,8 +834,13 @@
   resize.observe(canvas3d);
 
   function reset(project) {
+    flushSave();
+    session=crypto.randomUUID();
+    exitMode();
     sceneFolders.clear();
+    $("scene-filter").value="";
     scene = project;
+    clearTimeout(issueTimer); checkScene();
     history.length = 0;
     savedScene = JSON.stringify(scene);
     fitted2d = fitted3d = false;
@@ -775,6 +876,7 @@
     reset(poiProject.create(name, $("width").valueAsNumber, $("depth").valueAsNumber));
     savedScene = null;
     dirty = true;
+    queueSave();
     $("plane").close();
     status("Empty plane created");
   };
@@ -799,6 +901,9 @@
     apply:(draft,base)=>{
       if (JSON.stringify(scene)!==base) throw new Error("The main project changed. Export the Workshop copy to keep both versions.");
       const project=poiProject.parse(JSON.stringify(draft));
+
+      if (scene.objects.some(o=>o.locked && !project.objects.some(v=>v.id===o.id && JSON.stringify(v)===JSON.stringify(o))))
+        throw Error("Unlock affected items in Scene first.");
       remember("Workshop edits");
       scene.objects=project.objects;
       dirty=true;
@@ -876,6 +981,7 @@
     reset(project);
     savedScene=null;
     dirty=true;
+    queueSave();
     $("stock-dialog").close();
     status(tile.placements ? "Editable POI copy loaded" : "Stock tile loaded · reference layer");
   }
@@ -1110,6 +1216,7 @@
       generated.events.length ? "Scenes · "+[...new Set(generated.events)].slice(0,4).join(", ") : "",
       generated.warnings.join(" · ")].filter(Boolean).join("\n");
     paintGeneration(generated);
+    renderSurvey();
   }
   function focusPlacements(objects) {
     const {minX,maxX,minY,maxY}=poiGenerator.layoutBounds(objects,byId);
@@ -1127,6 +1234,7 @@
   $("generate-open").onclick=()=>{
     rerollSeed();
     generateDialog.showModal();
+    renderSurvey();
   };
   $("generate-cancel").onclick=()=>generateDialog.close();
   generateDialog.addEventListener("close",()=>{fitSearch=null;});
@@ -1139,11 +1247,11 @@
   fitButton.onclick=()=>rollSeedToFit();
   $("find-best").onclick=()=>rollSeedToFit(true);
   $("generate-reroll").onclick=rerollSeed;
-  $("generate-view").onchange=()=>{if (generated) paintGeneration(generated);};
+  $("generate-view").onchange=()=>{if (generated) paintGeneration(generated); renderSurvey();};
   $("generate-form").onsubmit=e=>{
     e.preventDefault();
     if (fitSearch || !generated || generated.error) return;
-    const objects=generated.objects.map(obj=>({...obj,id:crypto.randomUUID()}));
+    const objects=tagGeneration(generated);
     remember("generated "+generated.theme);
     scene.objects.push(...objects);
     dirty=true;
@@ -1211,9 +1319,18 @@
   $("view-toggle").onclick = () => changeView(!in3d);
   $("search").oninput = () => { $("assets").scrollTop = 0; library(); };
   document.addEventListener("keydown", e => {
-    if ($("plane").open || $("stock-dialog").open || generateDialog.open) return;
+    if (document.querySelector("dialog[open]") || $("bcWorkshop")?.shadowRoot?.querySelector("dialog[open]")) return;
+    if (menu.open && e.key==="Escape") { menu.open=false; return; }
+    if (walking) {
+      if (e.target.closest("input,textarea,[contenteditable=true]")) return;
+      if (e.key==="Escape") exitMode();
+      else if (["KeyW","KeyS","KeyA","KeyD","KeyE","KeyQ","ShiftLeft","ShiftRight"].includes(e.code)) {
+        e.preventDefault(); walking.keys.add(e.code);
+      }
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
-    if (e.key === "Escape") { select(null); return; }
+    if (e.key === "Escape") { if (room && !active) exitMode(); select(null); return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
       if (e.target.closest("input:not([type=number]),textarea,[contenteditable=true]")) return;
       e.preventDefault();
@@ -1221,10 +1338,16 @@
       return;
     }
     if (e.target.closest("input,select,textarea,[contenteditable=true]")) return;
+    if ((e.ctrlKey || e.metaKey) && ["g","d"].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      if (e.key.toLowerCase()==="g") (e.shiftKey ? $("ungroup") : $("group")).click();
+      else duplicateSelection();
+      return;
+    }
     if (e.key === "Delete") removeSelection();
     if (e.key.toLowerCase() !== "r" || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
         gesture?.obj || gesture3d?.obj) return;
-    if (active && active !== STREET) {
+    if (stamp || lineMode || (active && active !== STREET)) {
       e.preventDefault();
       heldYaw = nextYaw(heldYaw);
       hint();
@@ -1234,16 +1357,569 @@
     const obj = scene.objects.find(item => item.id === selected);
     if (!active && obj) {
       e.preventDefault();
-      remember("rotation");
-      obj.yaw = nextYaw(obj.yaw);
-      dirty = true;
-      properties();
-      draw();
+      rotateSelection();
     }
   });
   window.addEventListener("beforeunload", e => {
     if (dirty) { e.preventDefault(); e.returnValue = ""; }
   });
+  // Workspace commands share the editor's project, selection and undo stack.
+  const tool=$("tool-dialog"), body=$("tool-body");
+  function actionButton(label,fn,accent=false) {
+    const button=node("button",label,accent?"accent":"");
+    button.type="button";
+    button.onclick=fn;
+    return button;
+  }
+  function dialog(title,...children) {
+    $("tool-title").textContent=title;
+    $("tool-message").textContent="";
+    body.replaceChildren(...children);
+    if (!tool.open) tool.showModal();
+  }
+  $("tool-close").onclick=()=>tool.close();
+  const message=text=>$("tool-message").textContent=text;
+  function textField(title,initial,type="text") {
+    const row=node("label",title), input=node("input");
+    input.type=type;
+    input.value=initial;
+    row.append(input);
+    return {row,input};
+  }
+  function commit(action,apply,ids=[...selection],focus=ids.at(-1)) {
+    remember(action);
+    apply();
+    dirty=true;
+    tool.close();
+    select(focus,ids);
+    status(action+" · Ctrl+Z to undo");
+  }
+  const inRoom=o=>{
+    if (!room || o.id===room || o.owner===room) return true;
+    const b=house();
+    if (!b || o.asset===STREET || byId.get(o.asset)?.category==="Buildings") return false;
+    const floor=poiEdit.floor(b,byId.get(b.asset),o);
+    return Number.isFinite(floor) && o.z>=floor-.5 && o.z<floor+3;
+  };
+  const isVisible=o=>!o.hidden && inRoom(o);
+  const pickable=o=>isVisible(o) && !o.locked && o.id!==room;
+  const movable=items=>items.length>0 && items.every(pickable);
+  function expandIds(items) {
+    const groups=new Set(items.map(o=>o.group).filter(Boolean));
+    const ids=new Set(items.map(o=>o.id));
+    for (const o of scene.objects) if (groups.has(o.group) && inRoom(o)) ids.add(o.id);
+    if (!room) for (const o of scene.objects) if (ids.has(o.owner)) ids.add(o.id);
+    return [...ids];
+  }
+  function pickSelection(obj,e,viewport=false) {
+    const append=e.ctrlKey || e.metaKey || e.shiftKey;
+    if (!obj) { if (!append) select(null); return; }
+    const ids=e.altKey ? [obj.id] : expandIds([obj]);
+    if (append) {
+      const remove=selection.has(obj.id);
+      for (const id of ids) remove ? selection.delete(id) : selection.add(id);
+      select(remove ? [...selection].at(-1) : obj.id,[...selection]);
+    } else if (viewport && !e.altKey && selection.has(obj.id)) {
+      select(obj.id,[...selection]);
+    } else select(obj.id,ids);
+  }
+  function beginBox(e) {
+    box={canvas:e.currentTarget,x:e.offsetX,y:e.offsetY};
+    e.currentTarget.setPointerCapture(e.pointerId);
+    $("marquee").hidden=false;
+    boxMove(e);
+  }
+  function boxMove(e) {
+    if (!box) return;
+    const x=e.offsetX,y=e.offsetY;
+    Object.assign(box,{left:Math.min(x,box.x),top:Math.min(y,box.y),width:Math.abs(x-box.x),height:Math.abs(y-box.y)});
+    for (const key of ["left","top","width","height"]) $("marquee").style[key]=box[key]+"px";
+  }
+  for (const el of [canvas,canvas3d]) {
+    el.addEventListener("pointermove",boxMove);
+    el.addEventListener("lostpointercapture",()=>{
+      if (!box) return;
+      $("marquee").hidden=true;
+      const items=scene.objects.filter(o=>{
+        if (!pickable(o)) return false;
+        const p=in3d ? view.project(o) : toScreen(o.x,o.y);
+        return p && p[0]>=box.left && p[0]<=box.left+box.width && p[1]>=box.top && p[1]<=box.top+box.height;
+      });
+      box=null;
+      const ids=[...new Set([...selection,...expandIds(items)])];
+      select(ids.at(-1),ids);
+    });
+  }
+  function rotateSelection() {
+    const items=chosen();
+    if (!movable(items)) return;
+    const rotated=poiEdit.relocate(items,primary(),primary(),45);
+    if (!rotated.every(inside)) return status("Rotation would leave the plane");
+    commit("Rotation",()=>items.forEach((o,i)=>Object.assign(o,rotated[i])),[...selection],selected);
+  }
+  function insert(items,action) {
+    if (!items.length || !items.every(inside)) return status("Placement outside the plane");
+    const ids=items.map(o=>o.id);
+    commit(action,()=>scene.objects.push(...items),ids,ids[0]);
+  }
+  function duplicateSelection() {
+    const items=chosen();
+    if (!movable(items)) return;
+    const pivot=primary(), offset=Math.max(1,+$("snap").value);
+    const dest=snap({x:pivot.x+(pivot.x+offset>scene.plane.width/2 ? -offset : offset),
+      y:pivot.y+(pivot.y+offset>scene.plane.depth/2 ? -offset : offset)});
+    const clones=poiEdit.clone(poiEdit.relocate(items,pivot,dest));
+    if (room) for (const item of clones) {
+      item.owner=room;
+      item.z=snappedZ(item);
+      if (!Number.isFinite(item.z)) return status("No reachable floor at the duplicate position");
+    }
+    insert(clones,"Duplicate");
+  }
+  $("all").onclick=()=>{
+    const ids=scene.objects.filter(pickable).map(o=>o.id);
+    select(ids.at(-1),ids);
+  };
+  $("group").onclick=()=>{
+    const items=chosen(), group=crypto.randomUUID();
+    const {row,input}=textField("Group name","Group "+(new Set(scene.objects.map(o=>o.group).filter(Boolean)).size+1));
+    input.maxLength=60;
+    dialog("Group "+items.length+" objects",row,actionButton("Create group",()=>{
+      if (!input.value.trim()) return message("Enter a group name.");
+      commit("Group objects",()=>items.forEach(o=>Object.assign(o,{group,groupName:input.value.trim()})));
+    },true));
+  };
+  $("ungroup").onclick=()=>commit("Ungroup",()=>chosen().forEach(o=>{delete o.group; delete o.groupName;}),[]);
+  for (const [key,flag] of [["hide","hidden"],["lock","locked"]]) $(key).onclick=()=>{
+    const items=chosen(), value=!items.some(o=>o[flag]);
+    if (room && items.some(o=>o.id===room)) return status("Exit Interior before changing the building");
+    commit($(key).textContent,()=>items.forEach(o=>{o[flag]=value;}));
+  };
+  $("reveal").onclick=()=>commit("Show all",()=>scene.objects.forEach(o=>{delete o.hidden;}));
+  $("surface").onclick=()=>{
+    surface=!surface;
+    $("surface").setAttribute("aria-pressed",String(surface));
+    draw();
+  };
+  function snappedZ(obj) {
+    const building=house();
+    const floor=building ? poiEdit.floor(building,byId.get(building.asset),obj) : terrainHeight(obj);
+    if (building && !Number.isFinite(floor)) return;
+    if (!surface && !building) return obj.z;
+    if (obj.asset===STREET) return obj.z;
+    const z=floor-poiEdit.bottom(obj,byId);
+    const support=surface && poiProject.restOn(obj,scene.objects.filter(pickableSurface),byId);
+    return Math.max(z,support?.z??z);
+  }
+  const pickableSurface=o=>isVisible(o) && o.id!==room;
+  function cancelPlacement() {
+    lineMode=stamp=null;
+    $("line").setAttribute("aria-pressed","false");
+  }
+  function batchAt(point) {
+    if (stamp) return poiEdit.relocate(stamp.items,stamp.anchor,{...point,z:terrainHeight(point)},heldYaw);
+    if (lineMode?.start) return poiEdit.line(lineMode.asset,lineMode.start,point,lineMode.spacing,heldYaw,terrainHeight);
+    return [];
+  }
+  function previewItems() {
+    if ((stamp || lineMode?.start) && hover && inside(hover)) {
+      try { return batchAt(snap(hover)); } catch { return []; }
+    }
+    const ghost=previewPlacement();
+    return ghost ? [ghost] : [];
+  }
+  function placeTool(point) {
+    if (!point || !inside(point)) return;
+    if (!stamp && !lineMode) return placeAt(point);
+    if (lineMode && !lineMode.start) {
+      lineMode.start=snap(point); hint(); draw(); return;
+    }
+    try {
+      const items=batchAt(snap(point));
+      if (!items.length) return status("Choose a different endpoint");
+      const name=stamp?.name || lineMode.asset.name+" line";
+      insert(poiEdit.clone(items,name),"Place "+name);
+    } catch (error) { status(error.message); }
+  }
+  $("line").onclick=()=>{
+    if (lineMode) {select(null);return;}
+    const asset=byId.get(active || primary()?.asset);
+    if (!asset?.bounds || asset.category!=="Props") return status("Select a fence, utility pole or other prop first");
+    const {row,input}=textField("Spacing in metres · 0 joins panels edge to edge",/fence|wall|barrier/i.test(asset.name)?0:6,"number");
+    input.step=".01"; input.min=0;
+    dialog("Line · "+asset.name,row,node("small","Mark two ends on the map. R adjusts the heading. The preview follows terrain."),
+      actionButton("Mark endpoints",()=>{
+        if (!Number.isFinite(input.valueAsNumber) || input.valueAsNumber<0) return message("Enter a nonnegative spacing.");
+        tool.close(); select(null); active=asset.id; heldYaw=0;
+        lineMode={asset,spacing:input.valueAsNumber};
+        $("line").setAttribute("aria-pressed","true");
+        hint(); draw();
+      },true));
+  };
+
+  // Recovery slots are separate for every editing session. Never overwrite a
+  // previous file or store archive data in this database.
+  let saveTimer, issueTimer, session=crypto.randomUUID(), database;
+  function storage() {
+    if (!database) database=new Promise((resolve,reject)=>{
+      const request=indexedDB.open("barons-poi-editor",1);
+      request.onupgradeneeded=()=>{
+        for (const name of ["prefabs","recovery"]) request.result.createObjectStore(name,{keyPath:"id"});
+      };
+      request.onerror=()=>reject(request.error);
+      request.onsuccess=()=>resolve(request.result);
+    });
+    return database;
+  }
+  async function storeData(store,command,...args) {
+    const db=await storage();
+    return new Promise((resolve,reject)=>{
+      const transaction=db.transaction(store,command==="getAll" ? "readonly" : "readwrite");
+      const request=transaction.objectStore(store)[command](...args);
+      transaction.oncomplete=()=>resolve(request.result);
+      transaction.onabort=()=>reject(transaction.error);
+    });
+  }
+  function queueSave() {
+    clearTimeout(saveTimer);
+    clearTimeout(issueTimer);
+    saveTimer=setTimeout(flushSave,650);
+    issueTimer=setTimeout(checkScene,350);
+  }
+  async function flushSave() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer); saveTimer=null;
+    const data={id:session,at:Date.now(),scene:structuredClone(scene)};
+    try {
+      await storeData("recovery","put",data);
+      const slots=await storeData("recovery","getAll");
+      for (const old of slots.sort((a,b)=>b.at-a.at).slice(8)) await storeData("recovery","delete",old.id);
+      $("recover").title="Locally saved "+new Date(data.at).toLocaleTimeString();
+      $("recover").textContent="Recovery · "+Math.min(8,slots.length);
+      $("recover").classList.remove("failed");
+    } catch {
+      $("recover").classList.add("failed");
+      status("Autosave unavailable. Save a project file.");
+    }
+  }
+  document.addEventListener("visibilitychange",()=>{ if (document.hidden) flushSave(); });
+  window.addEventListener("pagehide",flushSave);
+  $("recover").onclick=async()=>{
+    dialog("Recovery",node("p","Eight recent sessions are kept in this browser. Save a project file for a permanent copy."));
+    try {
+      await flushSave();
+      const records=await storeData("recovery","getAll");
+      if (!records.length) return message("No local copies yet.");
+      for (const record of records.sort((a,b)=>b.at-a.at)) {
+        const row=node("div",undefined,"tool-row");
+        const description=node("span",record.scene.name);
+        description.append(node("small",new Date(record.at).toLocaleString()+" · "+record.scene.objects.length+" objects"));
+        row.append(description,actionButton("Restore",()=>{
+          try {
+            const project=poiProject.parse(JSON.stringify(record.scene));
+            if (!canReplace()) return;
+            tool.close(); reset(project); savedScene=null; dirty=true;
+            status("Recovered local copy · Save project to keep it");
+          } catch (error) { message(error.message); }
+        }));
+        body.append(row);
+      }
+    } catch { message("Local storage unavailable."); }
+  };
+  $("prefabs").onclick=async()=>{
+    const items=chosen();
+    dialog("Prefab library",node("small","Reusable selections are stored in this browser. Place a copy and rotate it with R."));
+    if (items.length) {
+      const {input,row}=textField("Save selection · "+items.length+" objects",primary().groupName||titleOf(primary()));
+      input.maxLength=60;
+      const anchor={x:primary().x,y:primary().y,z:terrainHeight(primary())};
+      body.append(row,actionButton("Save prefab",async()=>{
+        if (!input.value.trim()) return message("Name your prefab first.");
+        try {
+          await storeData("prefabs","put",{id:crypto.randomUUID(),name:input.value.trim(),anchor,items});
+          $("prefabs").click();
+        } catch {message("Could not store this prefab.");}
+      },true));
+    }
+    try {
+      const library=await storeData("prefabs","getAll");
+      if (!library.length) return message("Select objects in Scene to create your first prefab.");
+      for (const entry of library.sort((a,b)=>a.name.localeCompare(b.name))) {
+        const row=node("div",undefined,"tool-row");
+        row.append(node("span",entry.name+" · "+entry.items.length),actionButton("Place",()=>{
+          if (entry.items.some(o=>o.asset!==STREET && !byId.has(o.asset))) return message("Some assets are missing from your PAK.");
+          tool.close(); exitMode(); select(null);
+          stamp={...entry,items:poiEdit.clone(entry.items)};
+          heldYaw=0; hint(); draw();
+        }),actionButton("Remove",async()=>{
+          if (!confirm("Remove "+entry.name+" from this library?")) return;
+          await storeData("prefabs","delete",entry.id); row.remove();
+        }));
+        body.append(row);
+      }
+    } catch {message("Local storage unavailable.");}
+  };
+  function checkScene() {
+    const issues=poiEdit.validate(scene,byId);
+    $("issues").textContent=issues.length ? "Review · "+issues.length : "Validate";
+    $("issues").title=issues.length+" potential issues";
+    $("issues").classList.toggle("warning",issues.length>0);
+    return issues;
+  }
+  function focusItem(o) {
+    const [w,d]=byId.get(o.asset)?.bounds?.map(([a,b])=>(b-a)/100) || [o.length||3,o.width||3];
+    const span=Math.max(6,w,d)*1.25;
+    if (in3d) view.fit({width:span,depth:span},[o.x,o.y,o.z]);
+    else {
+      zoom=Math.min(canvas.clientWidth,canvas.clientHeight)/span;
+      cx=canvas.clientWidth/2-o.x*zoom; cy=canvas.clientHeight/2-o.y*zoom;
+    }
+    draw();
+  }
+  $("issues").onclick=()=>{
+    const issues=checkScene();
+    dialog("Project checks · "+issues.length,node("p","Checks include missing assets, duplicates, boundaries, buried props and building overlaps. Flat maps also check elevated props and isolated roads. Footprint checks are estimates."));
+    if (!issues.length) return message("No problems found in these checks.");
+    for (const issue of issues) {
+      const o=scene.objects.find(item=>item.id===issue.id);
+      const button=actionButton(issue.level+" · "+titleOf(o)+" — "+issue.message,()=>{
+        tool.close(); exitMode(); select(o.id); focusItem(o);
+      });
+      body.append(button);
+    }
+  };
+
+  function showMode(name) {
+    const bar=$("mode-bar");
+    bar.hidden=!name;
+    bar.replaceChildren(node("strong",name||""),actionButton("Exit",exitMode));
+    for (const [id,on] of [["interior",room],["walk",walking]]) $(id).setAttribute("aria-pressed",String(Boolean(on)));
+    for (const id of ["line","street","generate-open","view-toggle","cutaway","fit"]) $(id).disabled=Boolean(name) || (id==="view-toggle" && !view);
+    document.body.classList.toggle("walking",Boolean(walking));
+    hint();
+  }
+  function leaveRoom() {
+    room=null;
+    showMode(null);
+  }
+  function exitMode() {
+    if (!walking && !room) return;
+    if (walking) { view?.walk(null); walking=null; }
+    leaveRoom();
+    select(null);
+    fit();
+  }
+  $("interior").onclick=()=>{
+    if (room) return exitMode();
+    const obj=primary(), asset=byId.get(obj?.asset);
+    if (asset?.category!=="Buildings" || obj.hidden) return status("Select a visible building");
+    if (!poiInteriors.canEnter(asset) || obj.pitch || obj.roll) return status("No reachable floor found for this building");
+    room=obj.id;
+    if (in3d) changeView(true);
+    select(null);
+    showMode("Interior · "+asset.name);
+    focusItem(obj);
+    status("Interior isolated · place props on reachable floors · use 0.25 m snap for fine placement");
+  };
+  $("walk").onclick=()=>{
+    if (walking) return exitMode();
+    if (!view) return status("Walk requires WebGL 2");
+    const start=primary() || {x:0,y:0};
+    exitMode(); changeView(true); select(null);
+    const eye=[start.x,start.y,terrainHeight(start)+1.7];
+    walking={eye,keys:new Set(),heading:view.walk(eye),height:1.7};
+    showMode("Walk · 1.7 m"); draw();
+    let last=performance.now();
+    const current=walking;
+    function tick(now) {
+      if (current!==walking) return;
+      const {eye,keys,heading}=current;
+      const dt=Math.min(.05,(now-last)/1000);
+      last=now;
+      if (keys.size && !document.querySelector("dialog[open]")) {
+        const speed=dt*(keys.has("ShiftLeft")||keys.has("ShiftRight") ? 10 : 3);
+        const f=Number(keys.has("KeyW"))-Number(keys.has("KeyS"));
+        const r=Number(keys.has("KeyD"))-Number(keys.has("KeyA"));
+        eye[0]=clamp(eye[0]+speed*(r*Math.cos(heading)-f*Math.sin(heading)),-scene.plane.width/2,scene.plane.width/2);
+        eye[1]=clamp(eye[1]+speed*(r*Math.sin(heading)+f*Math.cos(heading)),-scene.plane.depth/2,scene.plane.depth/2);
+        current.height=clamp(current.height+dt*(Number(keys.has("KeyE"))-Number(keys.has("KeyQ"))),.4,8);
+        eye[2]=terrainHeight({x:eye[0],y:eye[1]})+current.height;
+        $("mode-bar").firstChild.textContent="Walk · "+current.height.toFixed(1)+" m";
+        draw();
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  };
+  window.addEventListener("keyup",e=>walking?.keys.delete(e.code));
+  window.addEventListener("blur",()=>walking?.keys.clear());
+
+  function tagGeneration(result,theme=generatorTheme.value) {
+    const ids=new Map(result.objects.map(o=>[o,crypto.randomUUID()]));
+    const batch=crypto.randomUUID();
+    const inside=new Set(result.interiorObjects), loot=new Set(result.interiorSpawns), scatter=new Set(result.clutter);
+    return result.objects.map(obj=>{
+      const owner=ids.get(result.owners?.get(obj));
+      const layer=theme==="nature" ? "nature" : scatter.has(obj) ? "clutter" :
+        inside.has(obj) ? "furniture" : loot.has(obj) ? "loot" : "layout";
+      return {...obj,id:ids.get(obj),batch,layer,...(owner ? {owner} : {})};
+    });
+  }
+  function refreshRooms(buildings,layer,kept,seed) {
+    const props=new Map();
+    let lootAsset;
+    for (const a of byId.values()) {
+      if (a.category==="Props" && a.bounds && !props.has(a.name)) props.set(a.name,a);
+      if (a.name==="Item spawner") lootAsset=a;
+    }
+    const output=[], next=poiGenerator.random(seed);
+    const occupied=kept.filter(o=>o.asset!==STREET && byId.get(o.asset)?.category!=="Buildings")
+      .map(o=>poiGenerator.footprint(o,byId));
+    for (const building of buildings) {
+      if (building.locked || building.pitch || building.roll || poiProject.scaleOf(building).some(v=>v!==1)) continue;
+      const contents=poiInteriors.populate(building,byId.get(building.asset),props,"random",{
+        furnishings:layer!=="loot",lootAsset:layer==="furniture" ? null : lootAsset,disorder:.5,next});
+      for (const o of contents) {
+        const poly=poiGenerator.footprint(o,byId);
+        if (!inside(o) || occupied.some(p=>poiGenerator.overlaps(poly,p))) continue;
+        occupied.push(poly);
+        output.push({...o,id:crypto.randomUUID(),owner:building.id,batch:building.batch||building.id,
+          layer:o.asset===lootAsset?.id ? "loot" : "furniture"});
+      }
+    }
+    return output;
+  }
+  $("regen").onclick=()=>{
+    const houses=scene.objects.filter(o=>byId.get(o.asset)?.category==="Buildings" && !o.locked && !o.hidden);
+    const targets=room ? houses.filter(o=>o.id===room) :
+      selection.size ? houses.filter(o=>selection.has(o.id)) : houses;
+    const layer=node("select");
+    layer.id="regen-layer";
+    if (targets.length) for (const [id,title] of [["rooms","Furniture + indoor loot"],["furniture","Furniture only"],["loot","Indoor loot only"]])
+      layer.add(new Option(title+" · "+targets.length+" building(s)",id));
+    if (!room) {
+      layer.add(new Option("Clutter · entire plane","clutter"));
+      layer.add(new Option("Nature · entire plane","nature"));
+      const batches=new Set(scene.objects.filter(o=>o.layer==="layout" && o.batch && (!selection.size || selection.has(o.id))).map(o=>o.batch));
+      if (batches.size && (!selection.size || batches.size===1)) layer.add(new Option("Replace "+(selection.size?"selected":"latest")+" generated layout","layout"));
+    }
+    const {row,input}=textField("Seed",randomSeed());
+    const report=node("p"), preview=node("canvas");
+    preview.width=420; preview.height=230;
+    preview.id="regen-preview";
+    const apply=actionButton("Apply changes",()=>{},true);
+    const run=()=>{
+      apply.disabled=true;
+      preview.hidden=true;
+      report.textContent="";
+      if (!input.value.trim()) { report.textContent="Enter a seed."; return; }
+      const seed=input.value.trim(), key=layer.value;
+      const scatter=key==="clutter" || key==="nature";
+      const batch=scene.objects.findLast(o=>o.batch && o.layer==="layout" && (!selection.size || selection.has(o.id)))?.batch;
+      const targetIds=new Set(targets.map(o=>o.id));
+      const remove=new Set(scene.objects.filter(o=>!o.locked && !o.hidden && o.batch &&
+        (key==="layout" ? o.batch===batch : scatter ? o.layer===key :
+        targetIds.has(o.owner) && (key==="rooms" ? ["loot","furniture"].includes(o.layer) : o.layer===key))).map(o=>o.id));
+      const kept=scene.objects.filter(o=>!remove.has(o.id));
+      if (key==="layout" && kept.some(o=>remove.has(o.owner) || o.batch===batch)) {
+        report.textContent="This batch contains protected objects or attached manual items. Choose a smaller layer."; return;
+      }
+      let replacements;
+      if (scatter || key==="layout") {
+        const theme=scatter ? key : ["nature","clutter"].includes(generatorTheme.value) ? "random" : generatorTheme.value;
+        const result=poiGenerator.generate({...generationOptions(seed),scene:{...scene,objects:kept},theme,avoid:true});
+        if (result.error) { report.textContent=result.error; return; }
+        replacements=tagGeneration(result,theme);
+      } else {
+        replacements=refreshRooms(targets,key,kept,seed);
+        // Never empty a room for which the mesh has no supported replacement.
+        const replaced=new Set(replacements.map(o=>o.owner+"/"+o.layer));
+        for (const o of scene.objects) if (remove.has(o.id) && !replaced.has(o.owner+"/"+o.layer)) {
+          remove.delete(o.id); kept.push(o);
+        }
+      }
+      if (!replacements.length) { report.textContent="No suitable space or accessible unscaled rooms. Existing items kept."; return; }
+      report.textContent=remove.size+" removed · "+replacements.length+" proposed · "+kept.length+" unchanged";
+      preview.hidden=false;
+      const ctx=preview.getContext("2d");
+      const bounds=poiGenerator.layoutBounds([...scene.objects.filter(o=>remove.has(o.id)),...replacements],byId);
+      const scale=Math.min(398/Math.max(1,bounds.maxX-bounds.minX),210/Math.max(1,bounds.maxY-bounds.minY));
+      ctx.clearRect(0,0,420,230);
+      for (const [items,color] of [[kept,"#657078"],[scene.objects.filter(o=>remove.has(o.id)),"#ef876b"],[replacements,"#80e3ac"]]) {
+        ctx.fillStyle=color;
+        for (const item of items) ctx.fillRect(208+(item.x-(bounds.minX+bounds.maxX)/2)*scale,113+(item.y-(bounds.minY+bounds.maxY)/2)*scale,4,4);
+      }
+      apply.disabled=false;
+      apply.onclick=()=>commit("Regenerate "+key,()=>{scene.objects=[...kept,...replacements];},[]);
+    };
+    layer.onchange=run;
+    input.oninput=()=>{apply.disabled=true; preview.hidden=true; report.textContent="Preview the new seed before applying.";};
+    dialog("Selective regeneration",layer,node("small","Only generated items in this layer are replaced. Hidden, locked and manual items stay. Layout uses the current generator settings and may move the whole batch."),row,
+      actionButton("Preview seed",run),preview,node("small","Grey · kept     Coral · removed     Green · proposed"),report,apply);
+    run();
+  };
+
+  $("scene-filter").oninput=scenePanel;
+  const projectActions=[...$("project-actions").children];
+  const menu=$("project-menu");
+  document.addEventListener("click",e=>{
+    if (!menu.contains(e.target) || e.target.closest("button")) menu.open=false;
+  });
+  function switchLayout(name) {
+    const layout=["studio","canvas","survey"].includes(name) ? name : "classic";
+    menu.hidden=layout==="classic";
+    menu.open=false;
+    $("project-actions").replaceChildren(...projectActions);
+    if (!menu.hidden) for (const id of ["new","open","stock-open","poi-open","save-pois-open","forget-game-current"])
+      menu.querySelector("div").append($(id));
+    document.body.dataset.layout=layout;
+    document.body.classList.remove("scene-closed");
+    $("layout").value=layout;
+    $("toggle-scene").setAttribute("aria-pressed","true");
+    try { localStorage.setItem("poi-layout",layout); } catch {}
+    library();
+    properties();
+    requestAnimationFrame(()=>{ if (room && house()) focusItem(house()); else if (!walking) fit(); });
+  }
+  $("layout").onchange=e=>switchLayout(e.target.value);
+  $("toggle-scene").onclick=()=>{
+    const closed=document.body.classList.toggle("scene-closed");
+    $("toggle-scene").setAttribute("aria-pressed",String(!closed));
+    requestAnimationFrame(draw);
+  };
+  let surveyView;
+  function renderSurvey() {
+    if (document.body.dataset.layout!=="survey" || !generateDialog.open || !view) return;
+    const preview=$("survey-model");
+    if (!preview.clientWidth) return;
+    try {
+      surveyView ??=createPoi3D(preview,byId,renderSurvey);
+      const objects=generated?.objects||[];
+      const data={...scene,objects:[...scene.objects.filter(isVisible),...objects.map((o,i)=>({...o,id:"preview-"+i}))]};
+      if (objects.length && $("generate-view").value==="layout") {
+        const {minX,maxX,minY,maxY}=poiGenerator.layoutBounds(objects,byId);
+        const x=(minX+maxX)/2,y=(minY+maxY)/2;
+        surveyView.fit({width:maxX-minX,depth:maxY-minY},[x,y,terrainHeight({x,y})]);
+      } else surveyView.fit(scene.plane);
+      surveyView.zoom(-120);
+      surveyView.draw(data,null,null,viewAppearance);
+    } catch { preview.hidden=true; }
+  }
+  try { switchLayout(localStorage.getItem("poi-layout")); } catch { switchLayout("classic"); }
+  $("dock-filter").onchange=()=>{$("assets").scrollLeft=0; library();};
+  $("assets").addEventListener("wheel",e=>{
+    if (document.body.dataset.layout==="canvas" && !e.deltaX && e.deltaY) {
+      $("assets").scrollLeft+=e.deltaY;
+      e.preventDefault();
+    }
+  },{passive:false});
+  $("walk").disabled=!view;
+  $("walk").title="WASD · drag to look · Q/E height · Esc to exit";
+  $("survey-model").hidden=!view;
+  storage().then(()=>storeData("recovery","getAll")).then(rows=>{
+    if (rows.length) $("recover").textContent="Recovery · "+rows.length;
+  }).catch(()=>{$("recover").title="Local storage unavailable";});
+
   $("catalog-count").textContent = catalog.assets.length.toLocaleString() + " assets";
   library();
   scenePanel();

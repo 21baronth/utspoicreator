@@ -1290,14 +1290,17 @@
         propsByName.set(asset.name,asset);
       if (options.spawns && asset.name==="Item spawner") lootAsset=asset;
     }
+    const owners=new Map();
     const indoor=window.poiInteriors && (furnishings || lootAsset)
       ? objects.flatMap(obj=>{
         const asset=options.assets.get(obj.asset);
         const p=properties.get(obj);
         if (!p) return [];
         const [disorder,rate]=conditionSettings(p.condition,rules);
-        return poiInteriors.populate(obj,asset,propsByName,p.actual,{furnishings,
+        const contents=poiInteriors.populate(obj,asset,propsByName,p.actual,{furnishings,
           lootAsset:plan()<rate*rules.loot ? lootAsset : null,density:rules.interior,disorder,next:plan});
+        for (const item of contents) owners.set(item,obj);
+        return contents;
       })
       : [];
     const lootId=lootAsset?.id;
@@ -1313,7 +1316,7 @@
     const all=[...objects,...interiorObjects,...interiorSpawns,...clutter];
     const review=clutterOnly ? {} : evaluate(scene,options.assets,tile,all,properties,goal,events,rules);
     if (review.error) return review;
-    return {objects:all,interiorObjects,interiorSpawns,clutter,blocks,events,goal,...review,
+    return {objects:all,owners,interiorObjects,interiorSpawns,clutter,blocks,events,goal,...review,
       detail,theme,seed,centers,target,offHighway,extended,peakBuildings};
   }
 
@@ -1323,5 +1326,5 @@
       minY:Math.min(box.minY,y),maxY:Math.max(box.maxY,y)}),
       {minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
   }
-  window.poiGenerator={themes,generate,fitBlockReason,footprint,layoutBounds};
+  window.poiGenerator={themes,random,overlaps,strips,generate,fitBlockReason,footprint,layoutBounds};
 })();

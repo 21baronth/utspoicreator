@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron’s POI Creator · UNDER the SAND</title>
-<link rel="stylesheet" href="style.css?rev=0.7.0">
+<link rel="stylesheet" href="style.css?rev=0.8.0">
 <template id="editor-scripts">
 <script defer src="catalog.js"></script>
 <script defer src="asset-previews.js"></script>
@@ -20,11 +20,12 @@
 <script defer src="viewport3d.js"></script>
 <script defer src="poi-interiors.js"></script>
 <script defer src="poi-generator.js"></script>
+<script defer src="edit-tools.js"></script>
 <script defer src="editor.js"></script>
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.7.0"></script>
+<script type="module" src="web/app.js?rev=0.8.0"></script>
 </head>
 <body>
 <header>
@@ -32,15 +33,23 @@
     <span class="mark" aria-hidden="true">B</span>
     <div>
       <small class="brand-series">Baron’s · Under the Sand</small>
-      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.7.0</span></div>
+      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.8.0</span></div>
     </div>
   </div>
-  <div class="actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button><button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="export-pak" type="button" hidden>Export Playable PAK</button><button id="save-pois-open" type="button" hidden>Add POIs to a Save</button><button id="forget-game-current" type="button" hidden>Forget saved PAK</button><input id="file" type="file" accept=".json" hidden></div>
+  <label class="layout-choice">Layout
+    <select id="layout" aria-label="Editor layout">
+      <option value="classic">Classic</option><option value="studio">Studio</option>
+      <option value="canvas">Canvas</option><option value="survey">Survey</option>
+    </select>
+  </label>
+  <details id="project-menu" hidden><summary>Project</summary><div></div></details>
+  <div class="actions" id="project-actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button><button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="export-pak" type="button" hidden>Export Playable PAK</button><button id="save-pois-open" type="button" hidden>Add POIs to a Save</button><button id="forget-game-current" type="button" hidden>Forget saved PAK</button><input id="file" type="file" accept=".json" hidden></div>
 </header>
 <main>
   <aside class="library">
     <div class="panel-title"><h2>Asset library</h2><small id="catalog-count"></small></div>
     <nav id="tabs" aria-label="Asset categories"></nav>
+    <select id="dock-filter" aria-label="Asset group"></select>
     <input id="search" type="search" placeholder="Search assets, groups or packs…" aria-label="Search assets">
     <div id="assets"></div>
   </aside>
@@ -55,15 +64,39 @@
       <input id="view-time" type="range" min="0" max="1439" value="720" aria-valuetext="12:00">
       <output id="view-clock" for="view-time" aria-hidden="true">12:00</output>
     </div>
-    <div class="viewport"><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div></div>
+    <div class="toolstrip">
+      <button id="surface" aria-pressed="false" title="Automatically rest placed or dragged objects on the highest surface">Surface snap</button>
+      <button id="line" aria-pressed="false" title="Pick a prop, then mark two endpoints">Line</button>
+      <button id="interior" aria-pressed="false">Interior</button>
+      <button id="walk" aria-pressed="false">Walk</button>
+      <button id="prefabs">Prefabs</button>
+      <button id="regen">Regenerate</button>
+      <button id="issues">Validate</button>
+      <button id="recover" title="Open local recovery copies">Recovery</button>
+      <button id="toggle-scene">Scene</button>
+    </div>
+    <div class="viewport"><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div>
+      <div id="mode-bar" hidden></div>
+      <div id="marquee" hidden></div></div>
     <footer><span id="status" role="status"></span><span id="coords"></span></footer>
   </section>
   <aside class="inspector">
     <div class="panel-title"><h2>Scene</h2><small id="count"></small></div>
+    <input type="search" id="scene-filter" aria-label="Search scene" placeholder="Search scene or group…">
+    <div class="selection-bar">
+      <button id="all" title="Select all visible objects">All</button>
+      <button id="group" title="Group selection (Ctrl+G)">Group</button><button id="ungroup">Ungroup</button>
+      <button id="hide">Hide</button><button id="reveal">Show all</button><button id="lock">Lock</button>
+    </div>
     <div id="objects"></div>
     <section id="details"></section>
   </aside>
 </main>
+<dialog id="tool-dialog" aria-labelledby="tool-title">
+  <div class="tool-head"><h2 id="tool-title"></h2><button id="tool-close">Close</button></div>
+  <div id="tool-body"></div>
+  <small role="status" id="tool-message"></small>
+</dialog>
 <dialog id="save-pois-dialog" aria-labelledby="save-pois-heading">
   <div class="game-setup">
     <h2 id="save-pois-heading">Add POIs to a Save</h2>
@@ -114,6 +147,7 @@
   <form method="dialog">
     <h2 id="pak-export-heading">Export Playable PAK</h2>
     <p>Exports a 45 × 60 m roadside POI with stock meshes. Combine projects into one PAK to keep them in the same save.</p>
+    <small>Hidden and locked objects are still included. Visibility and locks only affect editing.</small>
     <label><input id="pak-export-combine" type="checkbox"> Include other saved POI projects</label>
     <div class="actions"><button value="cancel">Cancel</button><button value="export" class="accent">Export PAK</button></div>
   </form>
@@ -183,6 +217,7 @@
           <div id="rule-fields"></div>
         </details>
       </div>
+      <canvas id="survey-model" aria-label="3D preview of proposed layout"></canvas>
       <div class="generator-preview">
         <label>Preview view<select id="generate-view"><option value="map">Whole map</option><option value="layout">Generated area</option></select></label>
         <canvas id="generate-preview" width="320" height="250" aria-label="Generated POI plan preview"></canvas>
