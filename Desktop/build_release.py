@@ -51,6 +51,8 @@ def build():
             shutil.copyfile(ROOT / filename, editor / filename)
         index = editor / "index.html"
         page = index.read_text(encoding="utf-8")
+        if not re.search(r'class="app-version"[^>]*>v' + re.escape(VERSION) + r'</span>', page):
+            raise ValueError("The editor header must display the current desktop release version.")
         page = page.replace('<template id="editor-scripts">\n', "")
         page = page.replace('</template>\n<script type="module" src="web/app.js"></script>\n', "")
         index.write_text(page, encoding="utf-8")

@@ -2,9 +2,13 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column;min-width:720px}
 header,.toolbar,footer,.panel-title,.actions,.view-tools,.pair{display:flex;align-items:center;gap:9px}
-header{height:71px;flex:none;padding:0 22px;justify-content:space-between;border-bottom:1px solid var(--line);background:#1c211e}
-.brand{display:flex;align-items:center;gap:13px}
-.mark{font-size:32px;color:var(--gold)}
+header{min-height:71px;flex:none;padding:9px 22px;justify-content:space-between;border-bottom:1px solid var(--line);background:#1c211e}
+header>.actions{justify-content:flex-end;flex-wrap:wrap}
+.brand{display:flex;flex:none;align-items:center;gap:11px}
+.mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #b68e57;border-radius:8px;color:var(--gold);background:#30291f;font:800 23px/1 "Segoe UI",sans-serif}
+.brand-title{display:flex;align-items:baseline;gap:8px}
+.brand-series{display:block;text-transform:uppercase}
+.app-version{padding:1px 5px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font:11px/1.4 Consolas,monospace}
 h1,h2,p{margin:0}h1{font-size:22px;line-height:1.15}h2{font-size:15px}
 small{color:var(--muted);font-size:11px}.brand small{color:var(--gold);letter-spacing:.18em}
 main{min-height:0;flex:1;display:grid;grid-template-columns:minmax(235px,275px) minmax(260px,1fr) minmax(192px,235px)}

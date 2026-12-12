@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>UNDER the SAND · POI Creator</title>
+<title>Baron’s POI Creator · UNDER the SAND</title>
 <link rel="stylesheet" href="style.css">
 <template id="editor-scripts">
 <script defer src="catalog.js"></script>
@@ -28,7 +28,13 @@
 </head>
 <body>
 <header>
-  <div class="brand"><span class="mark">◈</span><div><small>UNDER THE SAND</small><h1>POI Creator</h1></div></div>
+  <div class="brand">
+    <span class="mark" aria-hidden="true">B</span>
+    <div>
+      <small class="brand-series">Baron’s · Under the Sand</small>
+      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.5.2</span></div>
+    </div>
+  </div>
   <div class="actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button><button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="export-pak" type="button" hidden>Export Playable PAK</button><input id="file" type="file" accept=".json" hidden></div>
 </header>
 <main>
