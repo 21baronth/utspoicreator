@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.8.1
+UNDER the SAND POI Creator 0.8.2
 Community Windows release
 
 Requirements
@@ -20,6 +20,8 @@ Editing
 - Ctrl+G groups, Ctrl+Shift+G ungroups and Alt-click selects one member.
 - Save a selection under Prefabs. Choose Place, rotate with R and click.
 - Pick a fence or pole, choose Line and mark the start and end.
+- Right-drag orbits the selection. F centers it. Click an interior prop
+  through a shell to select it. Position arrows use Snap (0.01 m if off).
 - Drag the center sphere to move a selection across the XY plane.
   Handles preview live. Hold Shift for precision or press Esc to cancel.
 - Surface snap uses the highest overlapping visible support.

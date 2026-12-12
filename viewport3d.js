@@ -30,6 +30,24 @@
     faces: [[0,1,5],[1,2,5],[2,3,5],[3,0,5],[1,0,4],[2,1,4],[3,2,4],[0,3,4]]
   };
 
+  // Two-sided Möller–Trumbore test, called only after the bounds test.
+  function meshHit({points,triangles},origin,dir,exit,limit,scaleZ) {
+    let best=Infinity;
+    for (const [ia,ib,ic] of triangles) {
+      const a=points[ia],edge1=sub(points[ib],a),edge2=sub(points[ic],a);
+      const normal=cross(dir,edge2);
+      const det=dot(edge1,normal);
+      if (Math.abs(det)<1e-10) continue;
+      const offset=sub(origin,a),u=dot(offset,normal)/det;
+      if (u<0 || u>1) continue;
+      const q=cross(offset,edge1),v=dot(dir,q)/det;
+      if (v<0 || u+v>1) continue;
+      const t=dot(edge2,q)/det;
+      if (t>0 && t<=exit+1e-6 && t<best && (origin[2]+t*dir[2])*scaleZ<=limit) best=t;
+    }
+    return best;
+  }
+
   function create(canvas, assets, redraw) {
     const gl = canvas.getContext("webgl2", {antialias: true});
     if (!gl) return null;
@@ -277,7 +295,12 @@
       const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
       distance = radius * 1.15 / Math.sin(Math.atan(tan * Math.min(1, aspect || 1)));
     }
-    function orbit(dx, dy) {
+    function centerOn(obj) {
+      const {x,y,z}=handleCenter(obj);
+      target=[x,y,z];
+    }
+    function orbit(dx, dy,focus) {
+      if (focus) centerOn(focus);
       azimuth -= dx * .008;
       pitch = clamp(pitch + dy * .007, .13, 1.51);
     }
@@ -374,7 +397,7 @@
     }
     function pick(x, y, objects) {
       const {origin, direction} = ray(x,y);
-      let best = null, distance = Infinity;
+      const hits=[];
       for (const obj of objects) {
         const [c,s] = yawOf(obj);
         const tilt=poiProject.tiltMatrix(obj.pitch,obj.roll);
@@ -389,15 +412,14 @@
           const hit=obj.drape && terrainTile ? pointOnTerrain(terrainTile,x,y) : null;
           const at=hit ? ((hit.x-origin[0])*direction[0]+(hit.y-origin[1])*direction[1])/
             (direction[0]**2+direction[1]**2 || 1) : (.025-start[2])/step[2];
-          if (at >= 0 && at < distance && poiRoads.contains(obj,start[0]+at*step[0],start[1]+at*step[1])) {
-            best = obj;
-            distance = at;
+          if (at >= 0 && Number.isFinite(at) && poiRoads.contains(obj,start[0]+at*step[0],start[1]+at*step[1])) {
+            hits.push({obj,at});
           }
           continue;
         }
         const {bounds} = describe(obj);
         const scales = poiProject.scaleOf(obj);
-        let enter = 0, exit = distance;
+        let enter = 0, exit = Infinity;
         for (let i = 0; i < 3; i++) {
           const [lo, top] = [bounds[0][i]*scales[i],bounds[1][i]*scales[i]].sort((a,b)=>a-b);
           const hi = Math.min(top, i === 2 ? cutHeight(obj) : Infinity);
@@ -413,12 +435,34 @@
           enter = Math.max(enter, Math.min(a,b));
           exit = Math.min(exit, Math.max(a,b));
         }
-        if (enter <= exit && enter < distance) {
-          best = obj;
-          distance = enter;
+        if (enter>exit) continue;
+        // Intersect both faces of the actual preview mesh. Keep the ray parameter
+        // in world metres even on non-uniformly scaled and mirrored instances.
+        const geometry=poiProject.previewGeometry(obj.asset);
+        const localStart=start.map((v,i)=>v/scales[i]);
+        const localStep=step.map((v,i)=>v/scales[i]);
+        const at=geometry ? meshHit(geometry,localStart,localStep,exit,cutHeight(obj),scales[2]) : enter;
+        if (!Number.isFinite(at)) continue;
+        const contains=point=>{
+          const relative=inverse([point.x-obj.x,point.y-obj.y,point.z-obj.z]);
+          return relative.every((v,i)=>v/scales[i]>=bounds[0][i]-.02 && v/scales[i]<=bounds[1][i]+.02);
+        };
+        hits.push({obj,at,contains,exit});
+      }
+      hits.sort((a,b)=>a.at-b.at);
+      const first=hits[0];
+      if (!first) return null;
+      if (assets.get(first.obj.asset)?.category==="Buildings") {
+        // Only look through the shell for an actual hit inside its volume.
+        // The owner tag also covers generated interiors with unusual mesh pivots.
+        for (const hit of hits.slice(1)) {
+          if (hit.obj.asset===poiProject.street) continue;
+          if (hit.obj.owner===first.obj.id) return hit.obj;
+          if (hit.at<=first.exit+.02 && assets.get(hit.obj.asset)?.category!=="Buildings" &&
+              first.contains(handleCenter(hit.obj))) return hit.obj;
         }
       }
-      return best;
+      return first.obj;
     }
 
     function renderMesh(mesh, translation, scale, rotation, mode, opacity, tilt = identity, height = 1e6) {
@@ -547,7 +591,7 @@
       const z=dot(forward)*tan;
       return z>0 ? [(1+dot(right)/(aspect*z))*canvas.clientWidth/2,(1-dot(up)/z)*canvas.clientHeight/2] : null;
     }
-    return {draw,fit,orbit,pan,zoom,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter};
+    return {draw,fit,centerOn,orbit,pan,zoom,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter};
   }
 
   window.createPoi3D = create;

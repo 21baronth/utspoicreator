@@ -385,6 +385,17 @@
       else if (row.bottom>box.bottom) list.scrollTop+=row.bottom-box.bottom;
     }
   }
+  function positionStep(input) {
+    // With no min attribute, the value attribute is the native step base.
+    // Anchor the spinner to the current coordinate so off-grid offsets survive.
+    input.defaultValue=input.value;
+    input.step=Number($("snap").value)||.01;
+    input.title="Step "+input.step+" m";
+  }
+  $("snap").addEventListener("change",()=>{
+    for (const field of $("details").querySelectorAll("input[data-position]")) positionStep(field);
+    draw();
+  });
   function properties() {
     const panel = $("details");
     const obj = scene.objects.find(item => item.id === selected);
@@ -432,14 +443,26 @@
         input.required = true;
         const fallback = /^scale[XYZ]$/.test(key) ? 1 : 0;
         input.value = obj[key] ?? fallback;
-        if (min !== undefined) input.min = min;
-        if (max !== undefined) input.max = max;
+        const coordinate=["x","y","z"].includes(key);
+        if (coordinate) {
+          input.dataset.position=key;
+          positionStep(input);
+        } else {
+          if (min !== undefined) input.min = min;
+          if (max !== undefined) input.max = max;
+        }
         input.onchange = () => {
+          if (coordinate) {
+            positionStep(input);
+            if (input.valueAsNumber<min || input.valueAsNumber>max)
+              input.setCustomValidity("Coordinate must be between "+min+" and "+max+" m.");
+          }
           if (fallback === 1) input.setCustomValidity(input.valueAsNumber === 0 ? "Scale cannot be zero." : "");
           if (!input.checkValidity()) {
             input.reportValidity();
             input.value = obj[key] ?? fallback;
             input.setCustomValidity("");
+            if (coordinate) positionStep(input);
             return;
           }
           if ((obj[key] ?? fallback) === input.valueAsNumber) return;
@@ -540,7 +563,7 @@
   }
   function hint() {
     canvas.style.cursor = canvas3d.style.cursor = active ? "crosshair" : "default";
-    const controls = in3d ? "Right-drag to orbit · Shift + right-drag to pan · Wheel to zoom" :
+    const controls = in3d ? "Right-drag to orbit selection · Shift + right-drag to pan · F to center" :
       "Drag placements to move · Right-drag to pan · Wheel to zoom";
     updateUndo();
     $("street").setAttribute("aria-pressed", String(active === STREET));
@@ -805,7 +828,9 @@
         movePlacement(g, snap({x: g.origin.x + point.x-g.anchor.x, y: g.origin.y + point.y-g.anchor.y}));
       }
     } else if (g) {
-      view[g.mode](x-g.x,y-g.y);
+      const focus=primary();
+      if (g.mode==="orbit") view.orbit(x-g.x,y-g.y,focus && isVisible(focus) ? focus : house());
+      else view.pan(x-g.x,y-g.y);
       Object.assign(g,{x,y});
     }
     update3dHover(x,y);
@@ -1348,6 +1373,12 @@
       else duplicateSelection();
       return;
     }
+    if (e.key.toLowerCase()==="f" && in3d && !e.ctrlKey && !e.metaKey && !e.altKey && primary() && isVisible(primary())) {
+      e.preventDefault();
+      view.centerOn(primary());
+      draw();
+      return;
+    }
     if (e.key === "Delete") removeSelection();
     if (e.key.toLowerCase() !== "r" || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
         gesture?.obj || gesture3d?.obj) return;
@@ -1423,6 +1454,10 @@
       const remove=selection.has(obj.id);
       for (const id of ids) remove ? selection.delete(id) : selection.add(id);
       select(remove ? [...selection].at(-1) : obj.id,[...selection]);
+    } else if (viewport && obj.owner && selection.has(obj.owner) && !obj.group) {
+      // The shell automatically selected its contents. A direct hit now
+      // targets the furnishing alone, so dragging it won't move the building.
+      select(obj.id);
     } else if (viewport && !e.altKey && selection.has(obj.id)) {
       select(obj.id,[...selection]);
     } else select(obj.id,ids);

@@ -50,6 +50,8 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 | Tool | How to use it |
 | --- | --- |
 | Selection | Shift/Ctrl-click or Shift-drag from empty space to select several objects. Drag to move them. R rotates about the active object. Ctrl+D duplicates and Ctrl+Z undoes a batch. |
+| 3D navigation | Right-drag to orbit the selected model. F centers it without changing zoom. Shift + right-drag pans. A direct mesh hit on an interior prop takes priority over the building shell. |
+| Coordinate arrows | X, Y and Z use the Snap distance, with a 0.01 m step when off. Each step preserves the current offset. You can still type precise coordinates. |
 | 3D handles | Drag the center sphere to move the selection across the XY plane. X, Y and Z constrain movement, the arrow rotates and S scales a single model. Hold Shift for fine control. All handles preview live. Release to commit, Esc to cancel, Ctrl+Z to undo. |
 | Groups | Ctrl+G creates a named group. Ctrl+Shift+G ungroups. Alt-click selects an individual member. Generated buildings also select their attached interiors by default. |
 | Surface snap | Places or drags a single object onto the highest overlapping visible mesh or terrain. Switch off for manual heights. |
