@@ -437,7 +437,7 @@
   const workshopExtras=["Spool Wheel 01","Workbench 01","Barrier Cone 03","Item Wheel Tire 2 old","Cart 01","Locker 01"];
   const domesticExtras=["Chair Plastic 01","Deckchair 01","Bench 01","Bench 02","Camp Chair 01","Cafe Table Small 02"];
 
-  function generateCluster({scene,assets,theme,seed,spawns,centers,spacing,expand,extendRoads,compact,reservedApproaches,rules,remaining,condition,prior}) {
+  function generateCluster({scene,assets,theme,seed,spawns,power,centers,spacing,expand,extendRoads,compact,reservedApproaches,rules,remaining,condition,prior}) {
     if (!seed || !Object.hasOwn(themes,theme)) {
       return {error:"Choose a scenario and enter a seed."};
     }
@@ -874,9 +874,9 @@
         const hi=Math.min(right+5,...neighbors.filter(q=>q.u>p.u).map(q=>(right+q.u-q.frontage/2)/2));
         const rear=p.v+p.side*(p.depth/2+2);
         p.lot=[lo,hi];
-        if (rules.utilities) {
+        if (rules.utilities && !power) {
           const u=lo+1,v=p.side*(half+1.1);
-          const poles=diverse(["Light Pole 01","Powerpole 01",...(disorder>.5 ? ["Powerpole Broken 01"] : [])]);
+          const poles=diverse(["Powerpole 01",...(disorder>.5 ? ["Powerpole Broken 01"] : [])]);
           if (!poles.some(a=>near(a,u,v,17))) {
             for (const pole of poles) if (!near(pole,u,v,32) && fixture(pole.name,u,v)) break;
           }

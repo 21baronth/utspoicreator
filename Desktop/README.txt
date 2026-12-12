@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.9.0
+UNDER the SAND POI Creator 0.9.1
 Community Windows release
 
 Requirements
@@ -28,7 +28,7 @@ Editing
   Mirror view flips the 3D view horizontally. Saved coordinates stay unchanged.
 - Surface snap uses the highest overlapping visible support.
 - Generate POI offers Nuclear plant and Underground. Use Infrastructure only
-  to add streetlights or railway scenery to an existing map.
+  to add power poles with overhead wires or railway scenery to an existing map.
 - Choose a working elevation to build below ground. Return to All levels
   to see the surface again. Terrain lets you preview custom cuts and save
   them in projects. Restore original openings before PAK export.

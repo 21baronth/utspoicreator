@@ -1039,12 +1039,12 @@
   let generated=null, fitSearch=null, fitScene="";
   const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
   generatorTheme.add(new Option("Random scenario","random"));
-  const networkLights=$("generate-lights"), networkRail=$("generate-rail"), entrance=$("generate-entrance");
+  const networkPower=$("generate-power"), networkRail=$("generate-rail"), entrance=$("generate-entrance");
   const specialty=node("optgroup");
   specialty.label="Special sites and networks";
   for(const [id,[title]] of Object.entries(poiInfrastructure.scenarios)) specialty.append(new Option(title,id));
   generatorTheme.append(specialty);
-  for(const input of [networkLights,networkRail,entrance]) input.onchange=()=>previewGeneration();
+  for(const input of [networkPower,networkRail,entrance]) input.onchange=()=>previewGeneration();
   const scenarioGroups = {
     "Roadside and travel": ["diner","fuel","motel","coach","wayside","station"],
     "Towns and trade": ["hamlet","church","market","flea","caravan","parcel"],
@@ -1099,9 +1099,21 @@
     for (const [objects, muted] of [[scene.objects,true],[result.objects,false]]) {
       for (const obj of objects) {
         const asset=byId.get(obj.asset);
-        if (obj.network==="lighting" || obj.network==="rail") {
+        if (obj.network==="power-line") {
+          const bounds=asset?.bounds?.[0];
+          if(!bounds) continue;
+          const yaw=obj.yaw*Math.PI/180, pitch=(obj.pitch||0)*Math.PI/180;
+          previewCtx.beginPath();
+          for(const offset of bounds) {
+            const u=offset*poiProject.scaleOf(obj)[0]/100*Math.cos(pitch)-5.8*Math.sin(pitch);
+            previewCtx.lineTo(cx+(obj.x+u*Math.cos(yaw))*scale,cy+(obj.y+u*Math.sin(yaw))*scale);
+          }
+          previewCtx.strokeStyle=muted?"#777862":"#f0ba59";
+          previewCtx.lineWidth=1.2;
+          previewCtx.stroke();
+        } else if (obj.network==="power" || obj.network==="lighting" || obj.network==="rail") {
           previewCtx.fillStyle=muted ? "#696961" : obj.network==="rail" ? "#9dd1d9" : "#ffe26d";
-          if(obj.network==="lighting") {
+          if(obj.network!=="rail") {
             previewCtx.beginPath();previewCtx.arc(cx+obj.x*scale,cy+obj.y*scale,2.2,0,Math.PI*2);previewCtx.fill();
           } else polygon(poiGenerator.footprint(obj,byId));
         } else if (obj.asset===STREET) {
@@ -1175,7 +1187,7 @@
   const readRules=()=>Object.fromEntries(Object.entries(ruleInputs).map(([key,input])=>[key,
     input.type==="checkbox" ? input.checked : input.type==="range" ? input.valueAsNumber/100 : input.value]));
   function generationOptions(seed) {
-    return {scene,assets:byId,lights:networkLights.checked,rail:networkRail.checked,entrance:entrance.value,rules:readRules(),theme:generatorTheme.value,seed,spawns:generatorSpawns.checked,
+    return {scene,assets:byId,power:networkPower.checked,rail:networkRail.checked,entrance:entrance.value,rules:readRules(),theme:generatorTheme.value,seed,spawns:generatorSpawns.checked,
       interiors:generatorInteriors.checked,clutter:generatorClutter.checked,density:generatorDensity.value,
       minScale:natureMin.valueAsNumber,maxScale:natureMax.valueAsNumber,rotate:natureRotate.checked,avoid:natureAvoid.checked};
   }
@@ -1183,7 +1195,7 @@
     fitStatus.textContent=message;
     fitStatus.hidden=!message;
   }
-  const fitKey=()=>JSON.stringify([networkLights.checked,networkRail.checked,entrance.value,generatorTheme.value,generatorDensity.value,readRules(),generatorSpawns.checked,generatorInteriors.checked,generatorClutter.checked,
+  const fitKey=()=>JSON.stringify([networkPower.checked,networkRail.checked,entrance.value,generatorTheme.value,generatorDensity.value,readRules(),generatorSpawns.checked,generatorInteriors.checked,generatorClutter.checked,
     ...(generatorTheme.value==="nature" ? [natureMin.value,natureMax.value,natureRotate.checked,natureAvoid.checked] : [])]);
   function updateFitAvailability(message="") {
     const layout=JSON.stringify(scene);
@@ -1246,7 +1258,7 @@
       control.parentElement.hidden=Boolean(special);
     }
     $("settlement-rules").hidden=$("find-best").hidden=clutterOnly || Boolean(special);
-    generatorDensity.disabled=theme==="clutter" || (theme==="underground" && entrance.value!=="shelter" && !networkLights.checked && !networkRail.checked);
+    generatorDensity.disabled=theme==="clutter" || (theme==="underground" && entrance.value!=="shelter" && !networkPower.checked && !networkRail.checked);
     generatorDensity.querySelector('option[value="standard"]').textContent=nature ? "Normal" : "Standard";
     $("nature-settings").hidden=!nature;
     for (const input of natureInputs) input.disabled=!nature;
@@ -1299,8 +1311,8 @@
   $("generate-cancel").onclick=()=>generateDialog.close();
   generateDialog.addEventListener("close",()=>{fitSearch=null;});
   generatorTheme.onchange=()=>{
-    if(generatorTheme.value==="networks" && !networkLights.checked && !networkRail.checked)
-      networkLights.checked=networkRail.checked=true;
+    if(generatorTheme.value==="networks" && !networkPower.checked && !networkRail.checked)
+      networkPower.checked=networkRail.checked=true;
     previewGeneration();
   };
   generatorSeed.oninput=generatorSpawns.onchange=generatorInteriors.onchange=generatorClutter.onchange=generatorDensity.onchange=()=>previewGeneration();
@@ -2010,7 +2022,7 @@
       let replacements;
       if (scatter || key==="layout") {
         const theme=scatter ? key : ["nature","clutter","underground","networks"].includes(generatorTheme.value) ? "random" : generatorTheme.value;
-        const result=poiGenerator.generate({...generationOptions(seed),scene:{...scene,objects:kept},theme,avoid:true,...(scatter?{lights:false,rail:false}:{})});
+        const result=poiGenerator.generate({...generationOptions(seed),scene:{...scene,objects:kept},theme,avoid:true,...(scatter?{power:false,rail:false}:{})});
         if (result.error) { report.textContent=result.error; return; }
         replacements=tagGeneration(result,theme);
       } else {

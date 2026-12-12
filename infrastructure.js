@@ -5,7 +5,7 @@
   const scenarios={
     nuclear:["Nuclear plant","Cooling towers, service halls, a transformer yard and maintenance buildings. The compound adapts to clear land."],
     underground:["Underground","A stair shelter or an underground section from a stock POI. Start with an empty 45 x 60 m plane."],
-    networks:["Infrastructure only","Add lighting and rail to the current map without generating another settlement."]
+    networks:["Infrastructure only","Add power poles and rail to the current map without generating another settlement."]
   };
   const at=(x,y,yaw,a,b)=>[x+Math.cos(yaw)*a-Math.sin(yaw)*b,y+Math.sin(yaw)*a+Math.cos(yaw)*b];
   const box=(x,y,w,h)=>[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x-w/2,y+h/2]];
@@ -64,7 +64,7 @@
       if(o.asset===street) return;
       const a=assets.get(o.asset);
       if(a?.category==="Spawn points" || o.z+(a?.bounds?.[2][1]??0)*o.scale/100 < ground(o.x,o.y)-1) return;
-      if(/LightPole_01|Streetlight|LampPost/i.test(o.asset)) existing.push([o.x,o.y]);
+      if(/\.SM_Prop_Powerpole_\d+$/i.test(o.asset)) existing.push([o.x,o.y]);
       reserve(gen.footprint(o,assets,.35));
     }
     all.forEach(occupy);
@@ -149,7 +149,7 @@
             panels.forEach(s.occupy);
           }
           // The central access aisle is left clear of equipment.
-          s.lines.push([[...local(-W/2+1,yard-24),2*scale],[...local(W/2-1,yard-24),2*scale]]);
+          s.lines.push([[...local(-W/2+1,yard-24),0],[...local(W/2-1,yard-24),0]]);
           s.depot={x,y,sw,sh};
           return {towers,center:[x,y]};
         }
@@ -234,18 +234,53 @@
     return {track:objects.length,sidings,metres:Math.round(main*best.length)};
   }
 
-  function lights(s,next,dense) {
-    const {w,h,existing,centered,add}=s;
-    const name=["SM_Prop_Streetlight_02","SM_Prop_LightPole_01"].find(n=>s.names.has(n));
-    if(!name) return 0;
+  function powerNetwork(s,next,dense) {
+    const {w,h,existing,ground,add}=s;
+    // The two Powerpole_01 meshes have different crossarm axes. Only the
+    // Apocalypse version has both crossarms for the stock four-wire span.
+    const matched=[...s.assets.values()].find(a=>a.source==="PolygonApocalypse" &&
+      a.id.endsWith(".SM_Prop_Powerpole_01") && a.bounds);
+    const pole=matched ?? s.names.get("SM_Prop_Powerpole_01") ?? s.names.get("SM_Prop_Powerpole_03");
+    if(!pole) return {error:"Stock power pole meshes are unavailable."};
+    const wire=matched && s.names.get("SM_Prop_Powerpole_Line_01");
+    const correction=pole.source==="PolygonMilitary" ? 90 : 0;
+    function connect(a,b) {
+      if(!wire || !a) return false;
+      const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z, length=Math.hypot(dx,dy);
+      const yaw=Math.atan2(dy,dx);
+      if(length<4 || length>36 || Math.abs(dz)>length*.22 ||
+          [a,b].some(o=>Math.cos(o.yaw*rad-yaw)<.99)) return false;
+      // Leave room for the poles themselves at either end. Skip blocked
+      // spans instead of cutting through a building, road bend or railway.
+      const p=(u,v)=>at(a.x,a.y,yaw,u,v);
+      if(!s.free([p(1.3,-1.2),p(length-1.3,-1.2),p(length-1.3,1.2),p(1.3,1.2)])) return false;
+      for(let i=1;i<length/2;i++) {
+        const t=2*i/length;
+        if(ground(...p(length*t,0))>a.z+t*dz+1) return false;
+      }
+      // Account for the line mesh's offset pivot while pitching the span
+      // between the two crossarms. Keep wire separation and sag unscaled.
+      const [lo,hi]=wire.bounds[0].map(n=>n/100);
+      const pitch=Math.atan2(dz,length), scaleX=Math.hypot(length,dz)/(hi-lo);
+      const c=Math.cos(pitch),sn=Math.sin(pitch),height=5.8;
+      const [x,y]=p(.15-lo*scaleX*c+height*sn,0);
+      const z=a.z+height*(1-c)-lo*scaleX*sn;
+      const span={asset:wire.id,x,y,z,yaw:yaw/rad,pitch:pitch/rad,scale:1,scaleX,network:"power-line"};
+      if(!s.inside([[x,y]]) || !s.inside(gen.footprint(span,s.assets))) return false;
+      s.objects.push(span);
+      s.occupy(span);
+      return true;
+    }
     const spacing=Math.max(dense?16:25,Math.max(w,h)/450);
     const lines=s.lines.slice();
     if(!lines.length || (lines.length===1 && s.objects.some(o=>o.network==="rail"))) {
       const x=w/2-4,y=h/2-4;
-      if(x<=0 || y<=0) return 0;
-      lines.push([[-x,-y,0],[x,-y,0],[x,y,0],[-x,y,0],[-x,-y,0]]);
+      if(x>0 && y>0) {
+        const corners=[[-x,-y,0],[x,-y,0],[x,y,0],[-x,y,0]];
+        corners.forEach((p,i)=>lines.push([p,corners[(i+1)%4]]));
+      }
     }
-    let count=0;
+    let count=0,spans=0;
     for(const line of lines) {
       let distance=0;
       const pieces=[];
@@ -253,25 +288,32 @@
         const [x,y,r]=line[i-1], [u,v,t]=line[i];
         const len=Math.hypot(u-x,v-y);
         if(len<.001) continue;
-        pieces.push({x,y,r:Math.max(r,t),yaw:Math.atan2(v-y,u-x),start:distance});
+        pieces.push({x,y,r:Math.max(r,t),yaw:Math.atan2(v-y,u-x),start:distance,len});
         distance+=len;
       }
       if(distance<3) continue;
       const steps=Math.max(1,Math.round(distance/spacing));
-      let side=next()>.5 ? 1:-1, j=0;
+      let side=next()>.5 ? 1:-1, j=0, previous=null;
       for(let i=0;i<steps && count<700;i++) {
         const d=distance*(i+.5)/steps;
         while(j+1<pieces.length && pieces[j+1].start<=d) j++;
-        const {x,y,yaw,r,start}=pieces[j];
-        for(const sign of [side,-side]) {
-          const [u,v]=at(x,y,yaw,d-start,(r+1.25)*sign);
+        const {x,y,yaw,r,start,len}=pieces[j];
+        let placed=null;
+        // Slide along the same verge before switching sides at an obstacle.
+        search: for(const sign of [side,-side]) for(const offset of [0,2,-2,4,-4]) {
+          const pos=d-start+offset;
+          if(pos<0 || pos>len) continue;
+          const [u,v]=at(x,y,yaw,pos,(r+1.9)*sign);
           if(existing.some(([a,b])=>Math.hypot(a-u,b-v)<spacing*.62)) continue;
-          const o=centered(name,u,v,yaw/rad-sign*90);
-          if(o && add({...o,network:"lighting"},.32)) {count++;side=-sign;break;}
+          const o={asset:pole.id,x:u,y:v,z:ground(u,v),yaw:yaw/rad+correction,scale:1,network:"power"};
+          if(!add(o,.32)) continue;
+          if(sign===side && connect(previous,o)) spans++;
+          count++;side=sign;placed=o;break search;
         }
+        previous=placed;
       }
     }
-    return count;
+    return {count,spans};
   }
 
   function basement(options,next) {
@@ -325,7 +367,7 @@
   function generate(options,normal) {
     const {scene,theme,assets,seed}=options;
     const extra=scenarios[theme];
-    if(!extra && !options.lights && !options.rail) return normal(options);
+    if(!extra && !options.power && !options.rail) return normal(options);
     if(!seed) return {error:"Enter a seed."};
     const dense=options.density!=="standard", next=gen.random(seed+"/infrastructure");
     const result=extra ? {objects:[],owners:new Map(),centers:[],interiorObjects:[],interiorSpawns:[],
@@ -352,11 +394,12 @@
       if(rail.error) result.notes.push(rail.error);
       else result.notes.push(rail.metres+" m mainline",rail.sidings+" passing loops",rail.track+" track pieces");
     }
-    if(options.lights) {
-      const count=lights(s,next,dense);
-      result.notes.push(count?count+" light poles":"No clear pole locations");
+    if(options.power) {
+      const {count,spans,error}=powerNetwork(s,next,dense);
+      if(error || !count) result.notes.push(error || "No clear power pole locations");
+      else result.notes.push(count+(count===1?" power pole":" power poles"),spans+(spans===1?" wire span":" wire spans"));
     }
-    if(!result.objects.length) return {error:result.notes.join(" / ") || "Select light poles, train tracks or both."};
+    if(!result.objects.length) return {error:result.notes.join(" / ") || "Select power poles, train tracks or both."};
     if(extra) {
       for (const o of result.objects) {
         const category=assets.get(o.asset)?.category;

@@ -25,7 +25,7 @@ function generate(scene,theme,extra={}) {
   return project;
 }
 const blank=poiProject.create("test",45,60);
-const both={rail:true,lights:true};
+const both={rail:true,power:true};
 let previous=0;
 for(const [w,h,expected] of [[45,60,1],[80,110,2],[756,756,6]]) {
   const scene=poiProject.create("test",w,h);
@@ -33,8 +33,8 @@ for(const [w,h,expected] of [[45,60,1],[80,110,2],[756,756,6]]) {
   assert.deepEqual(result,generate(scene,"nuclear",both));
   assert.equal(result.objects.filter(o=>o.asset.includes("Cooling_Tower")).length,expected);
   const rail=result.objects.filter(o=>o.network==="rail");
-  const lamps=result.objects.filter(o=>o.network==="lighting");
-  assert(lamps.length>0 && rail.length>previous);
+  const poles=result.objects.filter(o=>o.network==="power");
+  assert(poles.length>0 && rail.length>previous);
   previous=rail.length;
   const pieces=[];
   for(const o of rail) {
@@ -43,20 +43,47 @@ for(const [w,h,expected] of [[45,60,1],[80,110,2],[756,756,6]]) {
     if(pieces.length) assert(pieces.some(([x,y])=>Math.hypot(start[0]-x,start[1]-y)<.01));
     pieces.push([o.x,o.y]);
   }
-  for(const lamp of lamps) {
-    const outline=poiGenerator.footprint(lamp,assets);
+  for(const pole of poles) {
+    const outline=poiGenerator.footprint(pole,assets);
     assert(!rail.some(o=>poiGenerator.overlaps(outline,poiGenerator.footprint(o,assets))));
   }
 }
 const road={asset:poiProject.street,x:0,y:0,z:0,width:7,length:60,yaw:90,scale:1};
-const lamps=generate({...blank,objects:[road]},"networks",{lights:true});
-assert(lamps.objects.length>=3 && lamps.objects.every(o=>o.network==="lighting" && Math.abs(o.x)>3.5));
+const run=generate({...blank,objects:[road]},"networks",{power:true});
+const poles=run.objects.filter(o=>o.network==="power");
+const spans=run.objects.filter(o=>o.network==="power-line");
+assert.equal(poles.length,4);
+assert.equal(spans.length,3);
+assert(poles.every(o=>o.asset.endsWith(".SM_Prop_Powerpole_01") && Math.abs(o.x)>3.5 &&
+  Math.abs(o.x-poles[0].x)<.001 && o.yaw===90));
+assert(run.objects.every(o=>/Powerpole/.test(o.asset)));
+function checkWires(objects) {
+  const poles=objects.filter(o=>o.network==="power");
+  for(const wire of objects.filter(o=>o.network==="power-line")) {
+    assert(wire.asset.endsWith(".SM_Prop_Powerpole_Line_01"));
+    const theta=wire.yaw*Math.PI/180;
+    for(const end of assets.get(wire.asset).bounds[0]) {
+      const [dx,,dz]=poiProject.transform(poiProject.tiltMatrix(wire.pitch),[end*wire.scaleX/100,0,5.8]);
+      const x=wire.x+(dx-.15)*Math.cos(theta),y=wire.y+(dx-.15)*Math.sin(theta);
+      assert(poles.some(p=>Math.hypot(x-p.x,y-p.y,wire.z+dz-p.z-5.8)<.001));
+    }
+  }
+}
+checkWires(run.objects);
+const withoutPoles=new Map([...assets].filter(([id])=>!id.includes("Powerpole")));
+assert.match(poiGenerator.generate({scene:blank,theme:"networks",assets:withoutPoles,
+  seed:"test",power:true}).error,/power pole meshes/i);
+const obstacle={...poles[0],asset:[...assets.keys()].find(id=>id.endsWith(".SM_Prop_Transformer_01")),y:-15};
+const blocked=generate({...blank,objects:[road,obstacle]},"networks",{power:true});
+assert(!blocked.objects.some(o=>o.network==="power-line" && o.y< -15));
 const railway=generate(blank,"networks",{rail:true});
 assert(railway.objects.every(o=>o.network==="rail"));
 const tile=stockTiles.find(t=>t.roads.length);
 const ref={...poiProject.create("tile",tile.width,tile.depth),stockTile:tile.id};
 const town=generate(ref,"networks",both);
-assert(town.objects.some(o=>o.network==="rail") && town.objects.some(o=>o.network==="lighting"));
+assert(town.objects.some(o=>o.network==="rail") && town.objects.some(o=>o.network==="power"));
+assert(town.objects.some(o=>o.network==="power-line"));
+checkWires(town.objects);
 assert(poiGenerator.generate({scene:blank,theme:"networks",assets,seed:"empty"}).error);
 assert(poiGenerator.generate({scene:ref,theme:"underground",assets,seed:"empty"}).error);
 for(const [entrance,count] of [["shelter",36],["PLACE_07",36],["PLACE_10",25],["PLACE_11",16],["PLACE_12",6]]) {
@@ -77,4 +104,4 @@ const area=faces.reduce((sum,face)=>{
   return sum+Math.abs((u-x)*(b-y)-(a-x)*(v-y))/2;
 },0);
 assert.equal(area,45*60-cut.holes.length);
-console.log("Stock masks, custom terrain, shelter, nuclear plant, lighting and rail tests passed.");
+console.log("Stock masks, custom terrain, shelter, nuclear plant, power and rail tests passed.");
