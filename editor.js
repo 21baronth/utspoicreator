@@ -262,20 +262,70 @@
     list.replaceChildren(...(root.count ? render(root) : [node("p", "No matching assets in " + category.toLowerCase() + ".", "empty")]));
     list.scrollTop = scrollTop;
   }
+  const sceneFolders=new Map();
   function scenePanel() {
     $("title").textContent = scene.name;
     const tile = stockTile();
     $("size").textContent = scene.plane.width + " × " + scene.plane.depth + " m" + (tile ? " · " + tile.name : "");
     $("count").textContent = scene.objects.length + " placed";
-    $("objects").replaceChildren(...(scene.objects.length ? scene.objects.map(obj => {
-      const button = node("button", undefined, "object");
-      button.setAttribute("aria-pressed", String(obj.id === selected));
-      button.append(node("span", obj.asset === STREET ? "═" : glyphs[byId.get(obj.asset)?.category] || "?", "glyph"),
-                    node("span", titleOf(obj)));
-      button.onclick = () => select(obj.id);
-      return button;
-    }) : [node("p", "Select an asset and click the plane.", "empty")]));
+    const list=$("objects");
+    const scrollTop=list.scrollTop;
+    const groups=new Map([...categories,"Roads"].map(label=>[label,new Map()]));
+    for (const obj of scene.objects) {
+      const category=obj.asset===STREET ? "Roads" : byId.get(obj.asset)?.category || "Other";
+      if (!groups.has(category)) groups.set(category,new Map());
+      const models=groups.get(category);
+      const name=titleOf(obj);
+      if (!models.has(name)) models.set(name,[]);
+      models.get(name).push(obj);
+    }
+
+    let current;
+    function folder(label,key,count,nested=false) {
+      const group=node("details",undefined,nested ? "asset-submenu" : "asset-group");
+      const summary=node("summary",label);
+      summary.append(node("small",String(count)));
+      group.append(summary);
+      group.open=sceneFolders.get(key) ?? (!nested && scene.objects.length<=12);
+      summary.onclick=()=>sceneFolders.set(key,!group.open);
+      return group;
+    }
+    const sections=[];
+    for (const [category,models] of groups) {
+      if (!models.size) continue;
+      const count=[...models.values()].reduce((n,items)=>n+items.length,0);
+      const section=folder(category,category,count);
+      sections.push(section);
+      for (const [name,items] of [...models].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}))) {
+        const repeated=items.length>1;
+        const key=JSON.stringify([category,name]);
+        const parent=repeated ? folder(name,key,items.length,true) : section;
+        if (repeated) section.append(parent);
+        items.forEach((obj,index)=>{
+          const button=node("button",undefined,"object");
+          button.setAttribute("aria-pressed",String(obj.id===selected));
+          button.append(node("span",obj.asset===STREET ? "═" : glyphs[category] || "?","glyph"),
+            node("span",repeated ? name+" #"+(index+1) : name));
+          button.onmouseenter=()=>{button.title="X "+obj.x.toFixed(2)+" · Y "+obj.y.toFixed(2)+" · Z "+obj.z.toFixed(2);};
+          button.onclick=()=>select(obj.id);
+          parent.append(button);
+          if (obj.id===selected) {
+            section.open=parent.open=true;
+            sceneFolders.set(category,true);
+            if (repeated) sceneFolders.set(key,true);
+            current=button;
+          }
+        });
+      }
+    }
+    list.replaceChildren(...(sections.length ? sections : [node("p","Select an asset and click the plane.","empty")]));
+    list.scrollTop=scrollTop;
     properties();
+    if (current) {
+      const row=current.getBoundingClientRect(), box=list.getBoundingClientRect();
+      if (row.top<box.top) list.scrollTop+=row.top-box.top;
+      else if (row.bottom>box.bottom) list.scrollTop+=row.bottom-box.bottom;
+    }
   }
   function properties() {
     const panel = $("details");
@@ -688,6 +738,7 @@
   resize.observe(canvas3d);
 
   function reset(project) {
+    sceneFolders.clear();
     scene = project;
     history.length = 0;
     savedScene = JSON.stringify(scene);

@@ -113,3 +113,9 @@ button:disabled{cursor:default;opacity:.5}
 #quality{color:#efc18e;white-space:pre-line;line-height:1.45}
 #quality:empty{display:none}
 @media(max-width:610px){.generator-body{grid-template-columns:1fr}.generator-options,.generator-preview{max-height:42vh}}
+
+#objects summary{overflow-wrap:anywhere}
+#objects summary small{font-variant-numeric:tabular-nums;color:var(--muted)}
+#objects .object{padding:5px 6px;margin:1px 0;font-size:12px}
+#objects .asset-submenu .object{padding-left:10px}
+#objects details:has(.object[aria-pressed=true])>summary{color:var(--gold)}
