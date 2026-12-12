@@ -919,8 +919,51 @@
     }
 
   }
+  const fields=$("rule-fields");
+  const ruleInputs={};
+  function field(key,title,values) {
+    const label=document.createElement("label");
+    const input=document.createElement(typeof values==="object" ? "select" : "input");
+    input.id="rule-"+key;
+    ruleInputs[key]=input;
+    if (typeof values==="object") {
+      label.append(title,input);
+      for (const [id,name] of Object.entries(values)) input.add(new Option(name,id));
+    } else if (typeof values==="number") {
+      input.type="range";
+      input.value=values;
+      const text=document.createElement("span");
+      input.oninput=()=>{text.textContent=title+" · "+input.value+"%";};
+      input.oninput();
+      label.append(text,input);
+    } else {
+      label.className="checkbox-label";
+      input.type="checkbox";
+      input.checked=values;
+      label.append(input," "+title);
+    }
+    input.onchange=()=>previewGeneration();
+    fields.append(label);
+  }
+  field("size","Settlement",{auto:"Fit to map",isolated:"Isolated property · 1–3",roadside:"Roadside stop · 2–5",
+    hamlet:"Hamlet · 4–8",village:"Village · 8–15",town:"Small town · 15–30",large:"Large settlement · 30–60",industrial:"Industrial complex · 5–20"});
+  field("layout","Street layout",{auto:"Adapt to terrain",linear:"Linear",grid:"Grid",organic:"Organic",estate:"Industrial estate"});
+  field("condition","Condition",{mixed:"Mixed",recent:"Recently abandoned",abandoned:"Long abandoned",looted:"Looted",
+    sand:"Sand engulfed",evacuated:"Evacuated",disaster:"Disaster site",occupied:"Occupied",reclaimed:"Reclaimed",ghost:"Ghost town"});
+  field("density","Building density",78);
+  field("clutter","Clutter density",70);
+  field("abandonment","Abandonment",50);
+  field("variety","Asset variety",85);
+  field("interior","Interior density",85);
+  field("loot","Loot abundance",75);
+  for (const [key,title] of Object.entries({mixed:"Complementary districts",continue:"Continue existing streets",
+    preserve:"Keep extra space around existing buildings",fences:"Fences and gates",utilities:"Utility infrastructure",
+    parking:"Reserve parking and allow car spawns",stories:"Environmental stories",landmark:"Prioritize landmarks",
+    validate:"Check entrance frontage",unique:"Avoid adjacent duplicates"})) field(key,title,true);
+  const readRules=()=>Object.fromEntries(Object.entries(ruleInputs).map(([key,input])=>[key,
+    input.type==="checkbox" ? input.checked : input.type==="range" ? input.valueAsNumber/100 : input.value]));
   function generationOptions(seed) {
-    return {scene,assets:byId,theme:generatorTheme.value,seed,spawns:generatorSpawns.checked,
+    return {scene,assets:byId,rules:readRules(),theme:generatorTheme.value,seed,spawns:generatorSpawns.checked,
       interiors:generatorInteriors.checked,clutter:generatorClutter.checked,density:generatorDensity.value,
       minScale:natureMin.valueAsNumber,maxScale:natureMax.valueAsNumber,rotate:natureRotate.checked,avoid:natureAvoid.checked};
   }
@@ -928,7 +971,7 @@
     fitStatus.textContent=message;
     fitStatus.hidden=!message;
   }
-  const fitKey=()=>JSON.stringify([generatorTheme.value,generatorDensity.value,
+  const fitKey=()=>JSON.stringify([generatorTheme.value,generatorDensity.value,readRules(),generatorSpawns.checked,generatorInteriors.checked,generatorClutter.checked,
     ...(generatorTheme.value==="nature" ? [natureMin.value,natureMax.value,natureRotate.checked,natureAvoid.checked] : [])]);
   function updateFitAvailability(message="") {
     const layout=JSON.stringify(scene);
@@ -940,28 +983,39 @@
     const exhausted=exhaustedScenarios.has(fitKey());
     fitButton.disabled=Boolean(fitSearch || reason || exhausted);
     showFitStatus(message || (exhausted ? "No new fit found after "+fitAttempts+" seeds for this layout." : ""));
+    $("find-best").disabled=fitButton.disabled;
     fitButton.title=reason || (exhausted ? "Change the layout, scenario, or density to search again." : "");
   }
-  async function rollSeedToFit() {
+  async function rollSeedToFit(best=false) {
     if (fitButton.disabled) return;
     const options=generationOptions(generatorSeed.value.trim());
     const search=fitSearch={};
     const prefix=randomSeed();
+    const tries=best ? 8 : fitAttempts;
+    let winner=best && generated?.score!=null ? generated : null;
     $("generate-apply").disabled=true;
     try {
-      for (let attempt=1;attempt<=fitAttempts;attempt++) {
-        updateFitAvailability("Looking for space… "+attempt+" / "+fitAttempts);
+      for (let attempt=1;attempt<=tries;attempt++) {
+        updateFitAvailability((best ? "Comparing layouts… " : "Looking for space… ")+attempt+" / "+tries);
         await new Promise(resolve=>setTimeout(resolve,0));
         if (fitSearch!==search || !generateDialog.open) return;
         const seed=prefix+"-"+attempt;
         if (seed===options.seed) continue;
         const result=poiGenerator.generate({...options,seed});
         if (result.error) continue;
+        if (best) {
+          if (!winner || result.score>winner.score) winner=result;
+          continue;
+        }
         generatorSeed.value=seed;
         previewGeneration(result,"Found a fit after "+attempt+(attempt===1 ? " seed." : " seeds."));
         return;
       }
-      exhaustedScenarios.add(fitKey());
+      if (winner) {
+        generatorSeed.value=winner.seed;
+        previewGeneration(winner,"Best fit after checking "+tries+" new seeds.");
+      } else if (!best) exhaustedScenarios.add(fitKey());
+      else previewGeneration(null,"No fit in this batch. Try Roll seed to fit.");
     } finally {
       if (fitSearch===search) {
         fitSearch=null;
@@ -974,6 +1028,7 @@
     fitSearch=null;
     const theme=generatorTheme.value, nature=theme==="nature", clutterOnly=theme==="clutter" || nature;
     for (const control of [generatorSpawns,generatorInteriors,generatorClutter]) control.disabled=clutterOnly;
+    $("settlement-rules").hidden=$("find-best").hidden=clutterOnly;
     generatorDensity.disabled=theme==="clutter";
     generatorDensity.querySelector('option[value="standard"]').textContent=nature ? "Normal" : "Standard";
     $("nature-settings").hidden=!nature;
@@ -998,6 +1053,11 @@
         ...(generatorClutter.checked ? [generated.clutter.length+" clutter props"] : []),
         ...(generatorInteriors.checked ? [generated.interiorObjects.length+" furnishings"] : []),details.spawns+" spawn points",
         ...(generated.interiorSpawns.length ? [generated.interiorSpawns.length+" indoor loot points"] : [])].join(" · "));
+    $("quality").textContent=generated.score==null ? "" : [
+      "Quality "+generated.score+"/100 · "+details.buildings+"/"+generated.goal+" buildings · "+generated.parking+(generated.parking===1 ? " parking bay" : " parking bays"),
+      [...new Set(generated.blocks.map(b=>b.theme+" ("+ruleInputs.condition.querySelector('option[value="'+b.condition+'"]').textContent+")"))].join(" · "),
+      generated.events.length ? "Scenes · "+[...new Set(generated.events)].slice(0,4).join(", ") : "",
+      generated.warnings.join(" · ")].filter(Boolean).join("\n");
     paintGeneration(generated);
   }
   function focusPlacements(objects) {
@@ -1020,7 +1080,13 @@
   $("generate-cancel").onclick=()=>generateDialog.close();
   generateDialog.addEventListener("close",()=>{fitSearch=null;});
   generatorTheme.onchange=generatorSeed.oninput=generatorSpawns.onchange=generatorInteriors.onchange=generatorClutter.onchange=generatorDensity.onchange=()=>previewGeneration();
-  fitButton.onclick=rollSeedToFit;
+  generatorDensity.onchange=()=>{
+    ruleInputs.density.value=generatorDensity.value==="standard" ? 42 : 78;
+    ruleInputs.density.oninput();
+    previewGeneration();
+  };
+  fitButton.onclick=()=>rollSeedToFit();
+  $("find-best").onclick=()=>rollSeedToFit(true);
   $("generate-reroll").onclick=rerollSeed;
   $("generate-view").onchange=()=>{if (generated) paintGeneration(generated);};
   $("generate-form").onsubmit=e=>{

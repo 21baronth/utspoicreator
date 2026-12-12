@@ -24,7 +24,7 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=20261212-pak"></script>
+<script type="module" src="web/app.js?rev=20261212-settlements"></script>
 </head>
 <body>
 <header>
@@ -173,14 +173,20 @@
           <button id="generate-reroll" type="button">Reroll seed</button>
           <button id="generate-fit" type="button">Roll seed to fit</button>
         </div>
+        <button type="button" id="find-best">Find best seed</button>
         <small id="generate-fit-status" role="status" hidden></small>
         <label class="checkbox-label"><input id="generate-interiors" type="checkbox" checked> Furnish building interiors</label>
         <label class="checkbox-label"><input id="generate-clutter" type="checkbox"> Add clutter</label>
         <label class="checkbox-label"><input id="generate-spawns" type="checkbox" checked> Add loot and vehicle spawn points</label>
+        <details id="settlement-rules">
+          <summary>Advanced generation rules</summary>
+          <div id="rule-fields"></div>
+        </details>
       </div>
       <div class="generator-preview">
         <label>Preview view<select id="generate-view"><option value="map">Whole map</option><option value="layout">Generated area</option></select></label>
         <canvas id="generate-preview" width="320" height="250" aria-label="Generated POI plan preview"></canvas>
+        <small id="quality" aria-live="polite"></small>
         <small id="generate-report" role="status"></small>
       </div>
     </div>

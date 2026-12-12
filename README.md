@@ -42,3 +42,16 @@ python Desktop/build_release.py
 ```
 
 The Windows ZIP is written to `Releases/`. The build uses checked-in source and produces a package that reads game assets locally at runtime.
+
+## Settlement generation
+
+Open **Generate POI** and expand **Advanced generation rules**. Pick the lead scenario, settlement size, street layout and condition. Dense and Standard set an initial building density. Adjust the sliders after selecting the preset. Use the same seed, settings, map, assets and existing objects to reproduce a layout.
+
+**Roll seed to fit** finds the first usable layout. **Find best seed** compares the preview with eight new candidates. You can cancel by closing the dialog. The score weighs connectivity (20), accessibility (20), property spacing (15), density (15), model variety (10), stories (10), terrain (5) and landmark visibility (5). A high score is a planning aid. Check the result in 3D, especially estimated entrances, terrain and sight lines.
+
+- Size is a target. Automatic mode can fill multiple stock-tile blocks with up to 20 buildings each. Explicit sizes target 1–60 buildings across the settlement.
+- Full street templates need an empty flat plane at least 96 m on both axes and multiple sites. On other maps, layout choices guide extensions around existing roads, slope and obstructions. Existing placements are always retained.
+- Interior zones use reachable mesh floors and furniture groupings. The editor estimates doors from covered floor transitions and uses known front directions when necessary. Conditions affect prop choices, furnishing disorder and loot. Open parking bays are reserved space.
+- Generation does not change PAK export restrictions. Save larger layouts as editable projects.
+
+For regression checks, run `node tests/settlements.cjs <local-preview-directory>` with a local directory containing the generated catalog.js, stock-tiles.js and scene-meshes.js. No game assets are bundled with the tests.

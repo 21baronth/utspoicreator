@@ -182,7 +182,31 @@
 
   const covers = (box, x, y) => Math.abs(x - box.x) < box.rx + .30 && Math.abs(y - box.y) < box.ry + .30;
 
-  function populate(building, asset, props, theme, {furnishings, lootAsset}) {
+  // Project reachable thresholds onto the street-facing edge of the mesh.
+  function entrance(asset, front) {
+    const grid=meshGrid(asset);
+    if (!grid) return null;
+    const c=Math.cos(front), s=Math.sin(front);
+    const [[x0,x1],[y0,y1]]=asset.bounds;
+    const edge=(Math.abs(c)*(x1-x0)+Math.abs(s)*(y1-y0))/200;
+    const runs=[];
+    grid.entrances.forEach((entry,i)=>{
+      if (!entry) return;
+      const [x,y]=grid.point(i);
+      const dx=x-(x1+x0)/200, dy=y-(y1+y0)/200;
+      if (dx*c+dy*s>edge-2) runs.push(-dx*s+dy*c);
+    });
+    const groups=[];
+    for (const v of runs.sort((a,b)=>a-b)) {
+      const last=groups.at(-1);
+      if (last && v-last[1]<.38) last[1]=v;
+      else groups.push([v,v]);
+    }
+    const widest=groups.sort(([a,b],[x,y])=>(y-x)-(b-a))[0];
+    return widest ? (widest[0]+widest[1])/2 : null;
+  }
+
+  function populate(building, asset, props, theme, {furnishings, lootAsset, density=1, disorder=0, next=()=>1}) {
     const type = profile(asset.name, theme);
     if (!type) return [];
     const grid = meshGrid(asset);
@@ -202,7 +226,14 @@
       const connected = reachable(reserved);
       return cells.every(i => connected[i] || reserved.some(box => covers(box, ...point(i))));
     };
-    for (const name of furnishings ? profiles[type] : []) {
+    // Group related fixtures in the same part of a floor, away from other functions.
+    const zone=name=>/kitchen|fridge|sink/i.test(name) ? "kitchen" :
+      /bed|locker/i.test(name) ? "sleep" : /bench|tyre|work/i.test(name) ? "work" :
+      /shelf|crate|pallet/i.test(name) ? "storage" : "living";
+    const items=profiles[type];
+    for (const name of furnishings ? items.slice(0,Math.round(items.length*density)) : []) {
+      if (next()<disorder*.28) continue;
+      const related=footprints.find(p=>zone(p.name)===zone(name));
       const prop = props.get(name);
       if (!prop) continue;
       const [[x0, x1], [y0, y1], [z0, z1]] = prop.bounds.map(axis => axis.map(n => n / 100));
@@ -240,7 +271,9 @@
           let edges = 0;
           for (const n of [i - cols - 1, i + cols + 1, i - (rows + 1) * width, i + (rows + 1) * width])
             if (!indoor[n]) edges++;
-          const score = table ? -Math.hypot(x - table.x, y - table.y) : edges * 12 + distance[i] * .05;
+          const grouping=related ? -Math.hypot(x-related.x,y-related.y) :
+            Math.min(5,...footprints.map(p=>Math.hypot(x-p.x,y-p.y)));
+          const score = table ? -Math.hypot(x - table.x, y - table.y) : edges * 12 + distance[i] * .05 + grouping + disorder*next()*5;
           candidates.push({x, y, rx, ry, rotated, floorMax, score});
         }
       }
@@ -277,5 +310,5 @@
     }
     return placed;
   }
-  window.poiInteriors = {populate};
+  window.poiInteriors = {populate, entrance};
 })();

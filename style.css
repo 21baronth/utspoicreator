@@ -70,7 +70,7 @@ button:disabled{cursor:default;opacity:.5}
 .asset-group summary small{font-weight:400}
 .asset-submenu .asset{margin-block:2px}
 
-#generate-dialog{width:min(670px,95vw)}
+#generate-dialog{width:min(790px,96vw)}
 .generator-body{display:grid;grid-template-columns:minmax(180px,1fr) minmax(215px,320px);gap:16px}
 .generator-options,.generator-preview{display:grid;gap:9px;align-content:start;min-width:0}
 .generator-options button{justify-self:start}
@@ -105,3 +105,11 @@ button:disabled{cursor:default;opacity:.5}
 #save-pois-pending li{margin-block:4px}
 #save-pois-pending button{margin-inline-start:8px;padding:2px 5px}
 #save-pois-status{color:var(--muted);overflow-wrap:anywhere}
+
+.generator-options,.generator-preview{max-height:62vh;overflow:auto;padding-right:7px}
+#settlement-rules summary{cursor:pointer;font-weight:bold;padding:8px 0}
+#rule-fields{display:grid;gap:9px}
+#rule-fields input[type=range]{padding:0;accent-color:#efa868;width:100%}
+#quality{color:#efc18e;white-space:pre-line;line-height:1.45}
+#quality:empty{display:none}
+@media(max-width:610px){.generator-body{grid-template-columns:1fr}.generator-options,.generator-preview{max-height:42vh}}

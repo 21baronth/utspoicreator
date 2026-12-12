@@ -366,20 +366,75 @@
     return "";
   }
 
-  function generateCluster({scene,assets,theme,seed,spawns,centers,spacing,expand,extendRoads,compact,reservedApproaches}) {
+  const sizes={isolated:[1,3],roadside:[2,5],hamlet:[4,8],village:[8,15],town:[15,30],large:[30,60],industrial:[5,20]};
+  // Disorder, loot, context props. Mixed conditions are sampled per block.
+  const conditions={
+    recent:[.05,1,["Crate 01","Pallet 01"]], abandoned:[.65,.75,["Rubbish Pile 03","Barrel Old 01"]],
+    looted:[.9,.2,["Crate Open 04","Luggage Retro Open 01"]], sand:[.95,.4,["Env Rocks 03","Env Rock Round 01"]],
+    evacuated:[.45,.6,["Suitcase 01","Item Bag 02"]], disaster:[1,.45,["Car Wrecked Squished 01","Rubbish Pile 04"]],
+    occupied:[.2,1,["Camp Chair 01","Camp Bed 01"]], reclaimed:[.1,.9,["Pallet 01","Item Barrel Water"]],
+    ghost:[1,.1,["Bush 01","Powerpole Broken 01"]]
+  };
+  function conditionSettings(key,rules) {
+    const [decay,rate,props]=conditions[key];
+    const shift=(rules.abandonment??.5)-.5;
+    return [Math.min(1,Math.max(0,decay+shift)),Math.min(1,rate*(1-shift)),props];
+  }
+  const districts=[
+    [40,["hamlet","caravan"]],[20,["market","motel","fuel","diner","garage"]],
+    [15,["freight","mechanics","salvage"]],[10,["church","medical","relay"]],
+    [10,["farm","grain","nursery"]],[5,["vacant"]]
+  ];
+  function district(next,industrial) {
+    let roll=next()*100;
+    const pool=industrial ? [...districts[2][1],"parcel","maintenance"] :
+      districts.find(([weight])=>(roll-=weight)<0)[1];
+    return pool[Math.floor(next()*pool.length)];
+  }
+  function setback(name,next) {
+    const [a,b]=/gas station/i.test(name) ? [10,18] : /farmhouse/i.test(name) ? [10,25] :
+      /warehouse|hangar/i.test(name) ? [8,15] : /garage|auto repair/i.test(name) ? [6,12] :
+      /church/i.test(name) ? [5,12] : /shop|diner/i.test(name) ? [2,3] : [3,8];
+    return a+(b-a)*next();
+  }
+
+  const stories={
+    home:[
+      ["Packing up","Suitcase 01","Item Bag 02"],["Backyard gathering","Cafe Table 01","Chair Plastic 01"],
+      ["Moving day","Chair Soft 01","Container Cardboard1"],["Temporary beds","Camp Bed 01","Camp Chair 01"],
+      ["Home storage","Pallet 01","Crate Cube 01"]],
+    shop:[
+      ["Interrupted delivery","Pallet 01","Crate Cube 03"],["Empty parking lot","Barrier Cone 03","Barrier Cone 03"],
+      ["Roadside market","Shop Table 06","Container Cardboard1"],["Renovation","Pallet 02","Crate Open 04"],
+      ["Temporary shelter","Camp Bed 01","Item Bag 02"]],
+    yard:[
+      ["Unfinished repair","Item Wheel Tire 2 old","Item Barrel Oil"],["Construction","Pallet 01","Barrier Cone 03"],
+      ["Unloading","Pallet 01","Crate Cube 01"],["Overflowing scrap","Barrel Old 01","Item Wheel Tire 2 old"],
+      ["Warehouse quarters","Camp Bed 01","Locker 01"]],
+    road:[
+      ["Breakdown","Car Wrecked 01","Barrier Cone 03"],["Campsite","Camp Chair 01","Camp Bed 01"],
+      ["Accident","Car Wrecked Squished 01","Barrier Cone 03"],["Roadside repair","Car Wrecked Open Boot 01","Item Wheel Tire 2 old"],
+      ["Evacuation","Car Wrecked SUV 01","Suitcase 02"],["Convoy","Car Wrecked Van 01","Car Wrecked SUV 01"]]
+  };
+
+  function generateCluster({scene,assets,theme,seed,spawns,centers,spacing,expand,extendRoads,compact,reservedApproaches,rules,remaining,condition,prior}) {
     if (!seed || !Object.hasOwn(themes,theme)) {
       return {error:"Choose a scenario and enter a seed."};
     }
     const next=random(seed), tile=poiStock.get(scene.stockTile);
     const recipe=themes[theme];
     const dense=Boolean(tile && expand);
+    const [disorder,lootRate,decay]=conditionSettings(condition,rules);
+    const cap=Math.min(remaining,recipe.maxBuildings ?? (tile || !compact ? 20 : 12));
+    const {layout}=rules;
     const {width,depth}=scene.plane;
     const blocked=fitBlockReason(scene,theme);
     if (blocked) return {error:blocked};
     const assetsByName=new Map();
     for (const asset of assets.values()) if (!assetsByName.has(asset.name)) assetsByName.set(asset.name,asset);
     const choose = names => shuffle(names,next).map(name=>assetsByName.get(name)).filter(Boolean);
-    const structures=scene.objects.filter(o=>o.asset!==street).map(o=>footprint(o,assets,.4));
+    const structures=scene.objects.filter(o=>o.asset!==street).map(o=>
+      footprint(o,assets,rules.preserve && !prior.includes(o) && assets.get(o.asset)?.category==="Buildings" ? 3 : .4));
     structures.push(...stockStructures(tile,assets),...reservedApproaches);
     const network=scene.objects.filter(o=>o.asset===street).map(road=>[road,strips(road)]);
     const original=[...structures,...network.flatMap(([,polys])=>polys)];
@@ -400,8 +455,9 @@
         const outgoing=yaw+(sign<0 ? Math.PI : 0);
         const bends=shuffle([0,Math.PI/2,-Math.PI/2],next);
         const diagonal=shuffle([Math.PI/4,-Math.PI/4],next);
-        if (next()<.25) bends.unshift(...diagonal);
-        else bends.push(...diagonal);
+        if (layout==="organic" || (layout==="auto" && next()<.25)) bends.unshift(...diagonal);
+        if (layout==="linear") bends.splice(0,bends.length,0);
+        if (layout==="estate") bends.sort((a,b)=>Math.abs(b)-Math.abs(a));
         for (const bend of bends) {
           const angle=outgoing+bend;
           const length=Math.min(dense ? 116 : 52,Math.max(30,Math.min(width,depth)*.7));
@@ -413,6 +469,7 @@
     for (const parent of shuffle(extendRoads,next)) {
       const yaw=radians(parent.yaw);
       const length=Math.min(dense ? 116 : 52,Math.max(30,Math.min(width,depth)*.7));
+      if (layout==="linear") continue;
       for (const fraction of shuffle([-.38,-.25,-.12,0,.12,.25,.38],next)) {
         const [dx,dy]=turn(parent.length*fraction,0,yaw);
         for (const sign of shuffle([-1,1],next)) {
@@ -422,18 +479,30 @@
         }
       }
     }
-    const frontage=candidateSites(scene,tile,next,expand);
+    // Close aligned gaps before growing another dead end.
+    if (rules.continue) for (const parent of extendRoads) {
+      for (const other of extendRoads) {
+        if (parent===other || Math.abs(Math.sin(radians(other.yaw-parent.yaw)))>.01) continue;
+        const yaw=radians(parent.yaw);
+        const [x,y]=turn(other.x-parent.x,other.y-parent.y,-yaw);
+        const length=x-(other.length+parent.length)/2;
+        if (Math.abs(y)>.5 || length<26 || length>125) continue;
+        const [dx,dy]=turn((parent.length+length)/2,0,yaw);
+        links.unshift({x:parent.x+dx,y:parent.y+dy,angle:yaw,length:length+.04,kind:"town",parent,other});
+      }
+    }
+    const frontage=candidateSites(scene,tile,next,expand && !network.length);
     const offHighway=[];
-    if (tile?.roads.length && expand) {
+    if (tile?.roads.length && expand && layout!=="linear") {
       for (const junction of frontage.filter(site=>site.highway)) {
         for (const side of shuffle([-1,1],next)) {
           const offset=side*(48+Math.round(next()*47));
           const diagonal=(next()<.5 ? -1 : 1)*Math.abs(offset);
-          const runs=next()<.26 ? [diagonal,0] : [0,diagonal];
+          const runs=layout==="organic" ? [diagonal,0] : layout==="auto" && next()<.26 ? [diagonal,0] : [0];
           for (const run of runs) {
             const [dx,dy]=turn(run,offset,junction.angle);
             offHighway.push({...junction,x:junction.x+dx,y:junction.y+dy,width:0,
-              kind:"town",junction});
+              kind:"town",frontage:undefined,junction});
           }
         }
       }
@@ -441,7 +510,27 @@
     const spaced=site=>centers.every(([x,y])=>Math.hypot(site.x-x,site.y-y)>=spacing);
     const branches=offHighway.filter(spaced);
     const direct=frontage.filter(spaced);
-    const sites=[...links.filter(spaced).slice(0,100),...branches.slice(0,110),...direct.slice(0,100)];
+    const extensions=links.filter(spaced).filter(site=>!network.some(([other])=>{
+      if (other===site.parent || other===site.other || Math.abs(Math.sin(site.angle-radians(other.yaw)))>.05) return false;
+      const [x,y]=turn(site.x-other.x,site.y-other.y,-site.angle);
+      return Math.abs(y)<18 && Math.abs(x)<(site.length+other.length)/2;
+    })).slice(0,60);
+    const highway=/^(motel|fuel|diner|garage|coach)$/.test(theme);
+    const remote=/^(farm|grain|salvage|freight|military|militaryBase)$/.test(theme);
+    const radius=s=>Math.hypot(s.x,s.y);
+    if (remote) branches.sort((a,b)=>radius(b)-radius(a));
+    if (theme==="church" || theme==="market") direct.sort((a,b)=>radius(a)-radius(b));
+    // Prefer frontage beside crossings for public buildings.
+    if (theme==="market" || theme==="church") {
+      const count=s=>network.filter(([road])=>{
+        const [u,v]=turn(s.x-road.x,s.y-road.y,-radians(road.yaw));
+        return Math.abs(u)<road.length/2+8 && Math.abs(v)<18;
+      }).length;
+      direct.sort((a,b)=>count(b)-count(a));
+    }
+    const sites=highway && tile?.roads.length
+      ? [...direct.filter(s=>s.highway),...extensions,...branches,...direct.filter(s=>!s.highway)]
+      : [...extensions,...branches.slice(0,70),...direct.slice(0,100)];
     for (const site of sites) {
       const roadKind=site.kind ?? recipe.road;
       const roadWidth=site.width || poiProject.roadTypes[roadKind].width;
@@ -470,24 +559,31 @@
             occupied.some(other=>overlaps(pad,other))) return null;
         const assetObject=onGround(draft,base,slope);
         if (!assetObject) return null;
+        if (detailType==="props" && asset.bounds) assetObject.z=round(assetObject.z-asset.bounds[2][0]/100);
         objects.push(assetObject);
         occupied.push(pad);
         detail[detailType]++;
         return assetObject;
       };
       const addPlot=(names,u,side,{repeat=false,frontageLimits}={})=>{
-        for (const a of choose(names)) {
+        if (plots.length>=cap) return null;
+        const candidates=choose(names);
+        if (rules.unique || next()<rules.variety) candidates.sort((a,b)=>prior.filter(o=>o.asset===a.id).length-prior.filter(o=>o.asset===b.id).length);
+        for (const a of candidates) {
+          if (rules.unique && plots.some(p=>p.side===side && p.obj.asset===a.id && Math.abs(p.u-u)<24)) continue;
           if ((!repeat && usedBuildings.has(a.id)) || !Object.hasOwn(buildingFront,a.name)) continue;
           const angle=-side*Math.PI/2-radians(buildingFront[a.name]);
           const [[x0,x1],[y0,y1]]=sizeOf(a);
           const depth=Math.abs((x1-x0)*Math.sin(angle))+Math.abs((y1-y0)*Math.cos(angle));
           const frontage=Math.abs((x1-x0)*Math.cos(angle))+Math.abs((y1-y0)*Math.sin(angle));
           if (frontageLimits && (u-frontage/2<frontageLimits[0] || u+frontage/2>frontageLimits[1])) continue;
-          const setback=recipe.setback ?? (recipe.spawnCar ? 6.8 : 4);
-          const v=side*(half+setback+depth/2);
+          const clearance=recipe.setback ?? Math.min(setback(a.name,next),Math.max(2,Math.min(width,depth)/2-half-depth-1.6));
+          const v=side*(half+clearance+depth/2);
           const obj=addAsset(a,u,v,angle,compact && repeat ? 1.05 : 1.35,"buildings",.95);
           if (obj) {
-            const plot={u,v,side,depth,frontage};
+            const offset=window.poiInteriors?.entrance?.(a,radians(buildingFront[a.name]));
+            const plot={u,v,side,depth,frontage,obj,door:u+side*(offset??0),detected:offset!=null,
+              garage:/garage|auto repair|hangar/i.test(a.name)};
             plots.push(plot);
             usedBuildings.add(a.id);
             return plot;
@@ -527,7 +623,7 @@
           if (ground===null || Math.abs(ground-site.parent.z)>.55) continue;
         }
         const obstacles=[...structures,...fixedRoads,
-          ...network.filter(([road])=>road!==site.parent).flatMap(([,polys])=>polys)];
+          ...network.filter(([road])=>road!==site.parent && road!==site.other).flatMap(([,polys])=>polys)];
         if (!clear(continuation,obstacles)) continue;
         frontageLength=continuation.length;
         objects.push(continuation);
@@ -572,7 +668,9 @@
 
       const side=next()<.5 ? -1 : 1;
       const lead=Math.round((next()-.5)*(site.main ? 8 : 4));
-      const landmark=recipe.landmark && Math.min(width,depth)>=70 ? [recipe.landmark] : [];
+      const landmark=(recipe.landmark || rules.landmark) && Math.min(width,depth)>=70 ?
+        (recipe.landmark ? [recipe.landmark] : !centers.length && remaining>=4 ?
+          [/hamlet|church|market/.test(theme) ? "Church 01" : /relay|military/.test(theme) ? "Radio Tower 01" : "Water Tower 01"] : []) : [];
       const plot=(landmark.length && (addPlot(landmark,lead,side) || addPlot(landmark,lead,-side))) ||
         addPlot(recipe.main,lead,side) || addPlot(recipe.main,lead,-side);
       if (!plot) continue;
@@ -587,7 +685,7 @@
           if (addPlot(recipe.secondary,u,plot.side) || addPlot(recipe.secondary,u,-plot.side)) break;
         }
       }
-      if (plots.length<recipe.minimum) {
+      if (plots.length<Math.min(cap,recipe.minimum)) {
         if (!addPlot(recipe.secondary,lead,-plot.side)) continue;
       }
       if (recipe.extraPlotChance && next()<recipe.extraPlotChance) {
@@ -597,14 +695,16 @@
 
       // Reserve frontage before furnishing the site.
       function reserveApproach(p) {
-        const driveLength=Math.abs(p.v)-p.depth/2-half-1.5;
+        const driveLength=Math.abs(p.v)-p.depth/2-half-.05;
         const secondarySpur=Boolean((site.junction || site.parent || (dense && site.main)) && p!==plot);
-        const laneWidth=secondarySpur ? 3.2 : recipe.spawnCar && p===plot ? 3.8 : 2.4;
+        const laneWidth=p.garage ? 4 : secondarySpur ? 3.2 : recipe.spawnCar && p===plot ? 3.8 : 2.4;
         const driveKind=recipe.road==="street" ? "town" : "dirt";
-        const access=road(p.u,p.side*(half+driveLength/2),Math.PI/2,driveLength,laneWidth,driveKind);
+        const access=road(p.door,p.side*(half+driveLength/2),Math.PI/2,driveLength,laneWidth,driveKind);
         if (!access) return false;
         const corridor=rect(access.x,access.y,driveLength,laneWidth,radians(access.yaw));
-        const frontageObstacles=[...structures,...objects.filter(o=>o.asset!==street).map(o=>footprint(o,assets,.3))];
+        const frontageObstacles=[...structures,...objects.filter(o=>o.asset!==street && o!==p.obj).map(o=>footprint(o,assets,.3))];
+        const [start,end]=site.frontage ?? [-frontageLength/2,frontageLength/2];
+        if (rules.validate && (p.door<start || p.door>end)) return false;
         if (!within(corridor) || frontageObstacles.some(o=>overlaps(corridor,o))) return false;
         occupied.push(corridor);
         approaches.push(corridor);
@@ -628,7 +728,7 @@
               for (const heading of [Math.PI/2,0]) {
                 const object=addAsset(asset,u,v,heading,clearance,"props",.55);
                 if (!object) continue;
-                object.z=round(object.z-asset.bounds[2][0]/100);
+
                 return;
               }
             }
@@ -656,7 +756,7 @@
             const prop=addAsset(asset,u,plot.side*row,0,margin,"props",.65) ||
               addAsset(asset,u,plot.v,0,margin,"props",.65);
             if (!prop) continue;
-            prop.z=round(prop.z-asset.bounds[2][0]/100);
+
             offset+=length+gap;
             placed++;
           }
@@ -664,21 +764,20 @@
         }
       }
       const ownFrontage=site.parent || site.junction || site.main;
-      if (compact || (dense && ownFrontage)) {
+      if (compact || (dense && ownFrontage) || rules.size!=="auto") {
         const frontage=ownFrontage ? [-frontageLength/2,frontageLength/2] : site.frontage;
         const choices=recipe.singleAnchor ? recipe.secondary : [...new Set([...recipe.main,...recipe.secondary])];
-        const cap=recipe.maxBuildings ?? (tile || !compact ? 20 : 12);
         const sides=shuffle([-1,1],next);
-        const increment=compact ? 3.5 : 10;
+        const increment=(compact ? 3.5 : 10)+(1-rules.density)*6;
         const limit=frontage ? Math.min(110,Math.max(-frontage[0],frontage[1])) : 0;
-        const offsets=compact && frontage ? [0] : [];
+        const offsets=frontage ? [0] : [];
         for (let distance=increment;distance<=limit-(compact ? 2 : 5);distance+=increment)
           offsets.push(...shuffle([-distance,distance],next));
         for (const u of offsets) {
           if (detail.buildings>=cap) break;
           for (const side of sides) {
             if (detail.buildings>=cap) break;
-            const added=addPlot(choices,u,side,{repeat:true,frontageLimits:compact ? frontage : undefined});
+            const added=addPlot(choices,u,side,{repeat:true,frontageLimits:frontage});
             if (!added || reserveApproach(added)) continue;
             objects.pop();
             occupied.pop();
@@ -687,23 +786,95 @@
           }
         }
       }
+      // Keep a path to the verge free even after later blocks and clutter are added.
+      function spawn(asset,u,v,vehicle=false) {
+        const run=Math.abs(v)-half;
+        const center=at(u,Math.sign(v)*(half+run/2));
+        const path=rect(center.x,center.y,vehicle ? 5.6 : 1.1,run-.02,site.angle);
+        const [lo,hi]=site.frontage ?? [-frontageLength/2,frontageLength/2];
+        if (u<lo || u>hi || occupied.some(o=>overlaps(path,o))) return false;
+        if (!addAsset(asset,u,v,0,vehicle ? .65 : .35,"spawns",.6,vehicle ? [5.6,2.8] : undefined)) return false;
+        occupied.push(path);
+        approaches.push(path);
+        return true;
+      }
       for (const p of plots) {
-        if (spawns) {
+        if (spawns && next()<rules.loot*lootRate) {
           const loot=assetsByName.get("Item spawner");
           for (const sign of [1,-1]) {
-            if (addAsset(loot,p.u+sign*(p.frontage/2+2.65),p.v-p.side*(p.depth/2-1),0,.35,"spawns",.8))
+            if (spawn(loot,p.u+sign*(p.frontage/2+2.65),p.v-p.side*(p.depth/2-1)))
               break;
           }
         }
       }
-      if (spawns && recipe.spawnCar) {
+      if (spawns && rules.parking && recipe.spawnCar && rules.loot>0) {
         const vehicle=assetsByName.get("Car spawner");
         for (const sign of [1,-1]) {
-          if (addAsset(vehicle,plot.u+sign*(plot.frontage/2+5),plot.side*(half+4.2),0,.65,"spawns",.75,[5.6,2.8]))
+          if (spawn(vehicle,plot.u+sign*(plot.frontage/2+5),plot.side*(half+4.2),true))
             break;
         }
       }
-      const perimeter=perimeters[theme];
+      const events=[];
+      const fixture=(name,u,v,yaw=0)=>{
+        const asset=assetsByName.get(name);
+        if (!asset?.bounds || asset.category!=="Props") return;
+        const placed=addAsset(asset,u,v,yaw,.14,"props",.45);
+
+        return placed;
+      };
+      // Partition the two verges at the midpoint of adjacent facade edges.
+      for (const p of plots) {
+        const neighbors=plots.filter(q=>p.side===q.side && q!==p);
+        const left=p.u-p.frontage/2, right=p.u+p.frontage/2;
+        const lo=Math.max(left-5,...neighbors.filter(q=>q.u<p.u).map(q=>(left+q.u+q.frontage/2)/2));
+        const hi=Math.min(right+5,...neighbors.filter(q=>q.u>p.u).map(q=>(right+q.u-q.frontage/2)/2));
+        const rear=p.v+p.side*(p.depth/2+2);
+        p.lot=[lo,hi];
+        if (rules.utilities) fixture(next()<disorder*.35 ? "Powerpole Broken 01" : "Light Pole 01",lo+1,p.side*(half+1.1));
+        if (rules.fences && hi-lo>10 && p!==plot)
+          fixture("Fence Gate 01",lo+.6,p.v,Math.PI/2);
+        const parkingU=p.door+(p.door<p.u ? 1 : -1)*5.6;
+        if (rules.parking && parkingU-3>lo && parkingU+3<hi && Math.abs(p.v)-p.depth/2-half>4) {
+          const spot=at(parkingU,p.side*(half+2));
+          const bay=rect(spot.x,spot.y,5.8,3,site.angle);
+          if (within(bay) && !occupied.some(o=>overlaps(o,bay))) {
+            occupied.push(bay);
+            approaches.push(bay);
+            p.parking=true;
+          }
+        }
+        if (next()<rules.clutter) {
+          const placed=fixture(decay[Math.floor(next()*decay.length)],lo+2,rear);
+          if (placed && condition==="sand") placed.z=round(placed.z-.12);
+        }
+        if (!rules.stories || (p!==plot && next()>.45)) continue;
+        const name=assets.get(p.obj.asset).name;
+        const type=next()<.2 ? "road" : /house|trailer/i.test(name) ? "home" :
+          /shop|motel|diner|church/i.test(name) ? "shop" : "yard";
+        const preferred={evacuated:"Packing up",disaster:"Accident",occupied:"Temporary beds",reclaimed:"Renovation"};
+        const [title,a,b]=stories[type].find(([name])=>name===preferred[condition]) ?? shuffle(stories[type],next)[0];
+        const v=type==="road" ? p.side*(half+2.2) : rear;
+        const u=(lo+hi)/2;
+        const first=fixture(a,u,v);
+        if (!first) continue;
+        let second;
+        const base=assetsByName.get(a).bounds, top=assetsByName.get(b);
+        if (a==="Pallet 01" && b.startsWith("Crate Cube") && top?.bounds) {
+          const stacked={...first,asset:top.id,z:round(first.z+(base[2][1]-top.bounds[2][0])/100)};
+          if (within(footprint(stacked,assets)) && footprint(stacked,assets).every(([x,y])=>
+              Math.hypot(x-first.x,y-first.y)<.69)) {
+            stacked.z=poiProject.restOn(stacked,[{...first,id:"pallet"}],assets)?.z ?? stacked.z;
+            objects.push(stacked);
+            detail.props++;
+            second=stacked;
+          }
+        }
+        const gap=(base[0][1]-base[0][0]+(top?.bounds?.[0][1]??50)-(top?.bounds?.[0][0]??-50))/200+.55;
+        if (!second && u+gap<hi) second=fixture(b,u+gap,v);
+        if (second) events.push(title);
+        else { objects.pop(); occupied.pop(); detail.props--; }
+      }
+      const perimeter=rules.fences && (perimeters[theme] || wood);
       if (perimeter) {
         const [panel,post]=perimeter.map(name=>assetsByName.get(name));
         if (panel && post) {
@@ -716,11 +887,11 @@
               const v=plot.side*(half+2.35);
               const placed=addAsset(panel,u,v,0,.075,"props",.35);
               if (!placed) break;
-              placed.z=round(placed.z-panel.bounds[2][0]/100);
+
               if (offset===1) continue;
               const end=u-side*(span+postWidth)/2-side*.17;
-              const marker=addAsset(post,end,v,0,.075,"props",.3);
-              if (marker) marker.z=round(marker.z-post.bounds[2][0]/100);
+              addAsset(post,end,v,0,.075,"props",.3);
+
             }
           }
         }
@@ -732,13 +903,13 @@
       }
       for (const p of plots) {
         const props=choose(p===plot ? recipe.props : (recipe.supportProps ?? recipe.props));
-        const count=Math.min(props.length,recipe.spawnCar ? 5 : 3);
+        const count=Math.min(props.length,Math.round((recipe.spawnCar ? 6 : 4)*rules.clutter));
         for (let i=0;i<count;i++) {
           const prop=props[i];
           const sideOffset=(i%2===0 ? 1 : -1)*(p.frontage/2+2.6+next()*1.4);
           const rear=p.v+p.side*(p.depth/2+2.5+next()*1.2);
           const nearSide=p.v+p.side*((next()-.35)*p.depth*.65);
-          const aligned=next()<.75 ? 0 : Math.PI/2;
+          const aligned=next()<.95-disorder*.45 ? 0 : Math.PI/2;
           const loose=/\b(?:wrecked|rubbish|barrel|dumpster|hay pile)\b/i.test(prop.name);
           const angles=loose && next()<.55
             ? [aligned+(next()<.5 ? -1 : 1)*Math.PI/4,aligned] : [aligned];
@@ -746,12 +917,12 @@
           if (!placed) angles.some(angle=>addAsset(prop,p.u+(i-1.5)*2.7,rear,angle,.35,"props",1.4));
         }
       }
-      return {objects,approaches,detail,theme:recipe.label,seed,center:[site.x,site.y],offHighway:Boolean(site.junction),extended:Boolean(site.parent)};
+      return {objects,approaches,plots,events,detail,theme:recipe.label,seed,center:[site.x,site.y],offHighway:Boolean(site.junction),extended:Boolean(site.parent)};
     }
     return {error:"No clear roadside site fits this scenario. Try another seed, a larger plane, or a flatter tile."};
   }
 
-  function scatterClutter(scene,assets,tile,objects,approaches,seed) {
+  function scatterClutter(scene,assets,tile,objects,approaches,seed,amount=1) {
     const next=random(seed+"/clutter");
     const {width,depth}=scene.plane;
     const natural=["Bush 01","Env Rock Round 01","Env Rock 02","Env Rocks 03"];
@@ -773,7 +944,7 @@
     };
     const occupied=obstacles.map(bounds);
     const placed=[];
-    const target=Math.min(90,Math.max(1,Math.round(Math.sqrt(width*depth)/5.5)));
+    const target=Math.min(135,Math.round(amount*Math.sqrt(width*depth)/4));
     for (let patch=0;patch<target*6 && placed.length<target;patch++) {
       const building=buildings.length && next()<.55 ? buildings[Math.floor(next()*buildings.length)] : null;
       const offset=turn(12+next()*17,0,next()*2*Math.PI);
@@ -876,6 +1047,97 @@
       detail:{buildings:0,props:objects.length,spawns:0,roads:0},theme:"Nature & Terrain Clutter",seed};
   }
 
+  // Flat blank planes can reserve a full street network before allocating lots.
+  function planRoads(width,depth,layout) {
+    const horizontal=width>=depth;
+    const long=Math.max(width,depth)-6, short=Math.min(width,depth)-6;
+    const roads=[];
+    function line(x,y,u,v,kind="town") {
+      const w=kind==="dirt" ? 3.2 : 4.5;
+      roads.push({asset:street,x:round((horizontal ? x+u : y+v)/2),y:round((horizontal ? y+v : x+u)/2),
+        z:0,yaw:round(degrees(horizontal ? Math.atan2(v-y,u-x) : Math.atan2(u-x,v-y))),scale:1,
+        length:round(Math.hypot(u-x,v-y)),width:w,roadShape:"straight",roadType:kind});
+    }
+    const a=long*.32,b=short*.32;
+    if (layout==="estate") {
+      line(-long/2,0,-a,0);
+      for (const sign of [-1,1]) {
+        line(-a,b*sign,a,b*sign);
+        line(a*sign,-b,a*sign,b);
+      }
+      line(-a,0,a,0,"dirt");
+    } else {
+      line(-long/2,0,long/2,0);
+      if (layout==="grid") {
+        for (const sign of [-1,1]) {
+          line(sign*a,-short/2,sign*a,short/2);
+          line(-a,sign*b,a,sign*b);
+        }
+        if (long>160) line(0,-b,0,b);
+      }
+      if (layout==="organic") {
+        for (const sign of [-1,1]) {
+          line(0,0,sign*b,sign*b);
+          line(sign*b,sign*b,-sign*a,sign*b);
+        }
+      }
+    }
+    return roads;
+  }
+
+  function evaluate(scene,assets,tile,all,properties,goal,events,rules) {
+    const plots=[...properties.values()], n=plots.length;
+    const roads=all.filter(o=>o.asset===street);
+    const pads=roads.map(o=>rect(o.x,o.y,o.length+.2,o.width+.2,radians(o.yaw)));
+    const roots=[...stockRoads(tile),...scene.objects.filter(o=>o.asset===street).flatMap(strips)];
+    const linked=new Set();
+    if (!roots.length && pads.length) linked.add(0);
+    for (let size=-1;size!==linked.size;) {
+      size=linked.size;
+      pads.forEach((pad,i)=>{
+        if (!linked.has(i) && (roots.some(r=>overlaps(r,pad)) || [...linked].some(j=>overlaps(pads[j],pad)))) linked.add(i);
+      });
+    }
+    const connected=linked.size===pads.length;
+    if (!connected) return {error:"A street or driveway is disconnected. Try another seed."};
+    const {width,depth}=scene.plane;
+    if (all.some(o=>!Number.isFinite(o.x+o.y+o.z) || Math.abs(o.x)>width/2 || Math.abs(o.y)>depth/2 ||
+        (o.asset===street ? strips(o).flat() : footprint(o,assets)).some(([x,y])=>Math.abs(x)>width/2+.01 || Math.abs(y)>depth/2+.01)))
+      return {error:"A placement falls outside the map."};
+    const structures=plots.map(p=>footprint(p.obj,assets));
+    if (structures.some((a,i)=>structures.slice(i+1).some(b=>overlaps(a,b))))
+      return {error:"Overlapping buildings. Try another seed."};
+    const detected=plots.filter(p=>p.detected).length;
+    const distinct=new Set(plots.map(p=>p.obj.asset)).size;
+    const landmark=plots.find(p=>/tower|hangar|church|silo|warehouse|windmill/i.test(assets.get(p.obj.asset).name));
+    const visible=Boolean(landmark) && (roots.length ? roots : pads).slice(0,80).some(poly=>{
+      const [x,y]=poly[0], dx=landmark.obj.x-x,dy=landmark.obj.y-y;
+      if (tile) {
+        const start=poiStock.height(tile,x,y);
+        const top=landmark.obj.z+assets.get(landmark.obj.asset).bounds[2][1]/100;
+        if (start===null) return false;
+        for (let i=1;i<16;i++) {
+          const t=i/16;
+          if (poiStock.height(tile,x+dx*t,y+dy*t)>(start+1.6)*(1-t)+top*t) return false;
+        }
+      }
+      const ray=rect(x+dx/2,y+dy/2,Math.hypot(dx,dy),.3,Math.atan2(dy,dx));
+      return !structures.some((b,i)=>plots[i]!==landmark && overlaps(ray,b));
+    });
+    const warnings=[];
+    if (detected<n) warnings.push((n-detected)+" estimated entrances");
+    if (distinct<n) warnings.push((n-distinct)+" repeated models");
+    if (rules.landmark && goal>=8 && !visible) warnings.push("No clear landmark view");
+    const terrain=tile ? plots.reduce((sum,p,i)=>{
+      const heights=structures[i].map(([x,y])=>poiStock.height(tile,x,y));
+      return sum+Math.max(0,1-(Math.max(...heights)-Math.min(...heights)));
+    },0)/n : 1;
+    const score=Math.round(20+15+5*detected/n+15*plots.filter(p=>p.lot[1]-p.lot[0]>=p.frontage+2).length/n+
+      15*Math.min(1,n/goal)+10*distinct/n+10*(rules.stories ? Math.min(1,events.length*3/n) : 1)+
+      5*terrain+5*Number(!rules.landmark || goal<8 || visible===true));
+    return {score,warnings,parking:plots.filter(p=>p.parking).length,visible};
+  }
+
   function generate(options) {
     const {scene,seed}=options;
     const {width,depth}=scene.plane;
@@ -884,24 +1146,76 @@
     const clutterOnly=options.theme==="clutter";
     const compact=options.density!=="standard";
     if (clutterOnly && !seed) return {error:"Enter a seed to scatter clutter."};
-    const target=clutterOnly ? 0 : options.singleSite ? 1 : Math.min(compact && tile ? 10 : 8,Math.ceil(Math.sqrt(width*depth/3000)),
+    const rules={density:compact ? .78 : .42,clutter:.7,variety:.85,loot:.75,interior:.85,
+      layout:"auto",size:"auto",condition:"mixed",mixed:true,continue:true,preserve:true,
+      fences:true,utilities:true,parking:true,stories:true,unique:true,validate:true,landmark:true,...options.rules};
+    const bounds=sizes[rules.size] || [1,60];
+    const goal=Math.min(options.singleSite ? 20 : tile ? Math.round(40+160*rules.density) : 60,Math.max(1,Math.floor(width*depth/145)),sizes[rules.size] ?
+      Math.round(bounds[0]+(bounds[1]-bounds[0])*rules.density) :
+      Math.max(1,Math.round(width*depth/370*(.32+rules.density))));
+    const plan=random(seed+"/plan");
+    const blocks=[], events=[], properties=new Map();
+    const target=clutterOnly ? 0 : options.singleSite || goal<=5 ? 1 : Math.min(Math.ceil(goal/3),compact && tile ? 10 : 8,Math.max(Math.ceil(goal/8),Math.ceil(Math.sqrt(width*depth/3000))),
       Math.max(1,Math.floor(Math.max(width,depth)/30)));
     const spacing=tile ? (compact ? 52 : 62) : Math.max(23,Math.min(62,Math.max(width,depth)/target*.72));
     const objects=[], centers=[], approaches=[], detail={buildings:0,props:0,spawns:0,roads:0};
     let theme=clutterOnly ? "Clutter" : undefined, offHighway=0, extended=0, peakBuildings=0;
-    const extendRoads=options.singleSite ? [] : scene.objects.filter(road=>road.asset===street &&
+    if (target>1 && !tile && !scene.objects.length && Math.min(width,depth)>=96 && rules.layout!=="auto") {
+      objects.push(...planRoads(width,depth,rules.layout));
+      detail.roads=objects.length;
+    }
+    const extendRoads=options.singleSite || !rules.continue ? [] : scene.objects.filter(road=>road.asset===street &&
       (road.roadShape ?? "straight")==="straight" &&
       road.length>=24 && (tile || Math.abs(road.z)<.1));
     const choices=Object.keys(themes);
-    const scenario=options.theme==="random" && seed ? choices[Math.floor(random(seed)()*choices.length)] : options.theme;
-    for (let index=0;index<target;index++) {
-      const result=generateCluster({...options,theme:scenario,scene:{...scene,objects:[...scene.objects,...objects]},
-        seed:index===0 ? seed : seed+"/"+(index+1),centers,spacing,expand:target>1,extendRoads,compact,reservedApproaches:compact ? approaches : []});
+    const scenario=rules.size==="industrial" && options.theme==="random" ? "freight" : options.theme==="random" && seed ? choices[Math.floor(random(seed)()*choices.length)] : options.theme;
+    const settings=Object.keys(conditions);
+    // Prior property driveways are implicit, so protect the first few metres outside their entries.
+    if (rules.preserve) for (const obj of scene.objects) {
+      const a=options.assets.get(obj.asset);
+      if (!a || !Object.hasOwn(buildingFront,a.name)) continue;
+      const front=radians(buildingFront[a.name]), yaw=radians(obj.yaw);
+      const [[x0,x1],[y0,y1]]=sizeOf(a,obj.scale,obj);
+      const edge=(Math.abs(Math.cos(front))*(x1-x0)+Math.abs(Math.sin(front))*(y1-y0))/2;
+      const [cx,cy]=turn((x0+x1)/2,(y0+y1)/2,yaw);
+      const [dx,dy]=turn(edge+3,window.poiInteriors?.entrance?.(a,front)??0,yaw+front);
+      approaches.push(rect(obj.x+cx+dx,obj.y+cy+dy,6,4,yaw+front));
+    }
+    for (let index=0;index<target && detail.buildings<goal;index++) {
+      const condition=rules.condition==="mixed" ? settings[Math.floor(plan()*settings.length)] : rules.condition;
+      let zone=index && rules.mixed ? district(plan,rules.size==="industrial") : scenario;
+      if (zone==="vacant") {
+        // Preserve an empty parcel beside the last road.
+        const last=objects.findLast(o=>o.asset===street && o.length>26);
+        if (last) {
+          const yaw=radians(last.yaw);
+          const [dx,dy]=turn(last.length*.35,11,yaw);
+          const lot=rect(last.x+dx,last.y+dy,12,14,yaw);
+          const inside=lot.every(([x,y])=>Math.abs(x)<width/2 && Math.abs(y)<depth/2);
+          if (inside && ![...objects,...scene.objects].some(o=>o.asset!==street && overlaps(lot,footprint(o,options.assets)))) {
+            approaches.push(lot);
+            blocks.push({theme:"Vacant lot",condition:"abandoned"});
+            continue;
+          }
+        }
+        zone="hamlet";
+      }
+      const remaining=goal-detail.buildings;
+      const quota=Math.min(20,remaining,Math.ceil(remaining/(target-index))+1);
+      const roads=rules.layout==="auto" || tile ? objects.filter(o=>o.asset===street && o.length>=24 && o.roadType!=="dirt") : [];
+      const attempt=theme=>generateCluster({...options,theme,rules,remaining:quota,condition,prior:objects,scene:{...scene,objects:[...scene.objects,...objects]},
+        seed:index===0 ? seed : seed+"/"+(index+1),centers,spacing,expand:target>1,extendRoads:[...extendRoads,...roads],compact,reservedApproaches:approaches});
+      let result=attempt(zone);
+      if (result.error && zone!==scenario) result=attempt(scenario);
       if (result.error) {
-        if (!objects.length) return result;
+        if (!detail.buildings) return result;
         break;
       }
       theme ??= result.theme;
+      const actual=result.theme===themes[zone].label ? zone : scenario;
+      blocks.push({theme:result.theme,condition});
+      events.push(...result.events);
+      for (const p of result.plots) properties.set(p.obj,{...p,condition,actual});
       centers.push(result.center);
       offHighway+=Number(result.offHighway);
       extended+=Number(result.extended);
@@ -910,7 +1224,7 @@
       approaches.push(...result.approaches);
       for (const key of Object.keys(detail)) detail[key]+=result.detail[key];
     }
-    const clutter=clutterOnly || options.clutter ? scatterClutter(scene,options.assets,tile,objects,approaches,seed) : [];
+    const clutter=clutterOnly || options.clutter ? scatterClutter(scene,options.assets,tile,objects,approaches,seed,clutterOnly ? 1 : rules.clutter) : [];
     if (clutterOnly && !clutter.length) return {error:"No clear space for clutter on this plane."};
     const furnishings=options.interiors !== false;
     const propsByName=new Map();
@@ -923,16 +1237,27 @@
     const indoor=window.poiInteriors && (furnishings || lootAsset)
       ? objects.flatMap(obj=>{
         const asset=options.assets.get(obj.asset);
-        return asset?.category==="Buildings"
-          ? poiInteriors.populate(obj,asset,propsByName,scenario,{furnishings,lootAsset})
-          : [];
+        const p=properties.get(obj);
+        if (!p) return [];
+        const [disorder,rate]=conditionSettings(p.condition,rules);
+        return poiInteriors.populate(obj,asset,propsByName,p.actual,{furnishings,
+          lootAsset:plan()<rate*rules.loot ? lootAsset : null,density:rules.interior,disorder,next:plan});
       })
       : [];
-    const interiorSpawns=indoor.filter(obj=>obj.asset===lootAsset?.id);
+    const lootId=lootAsset?.id;
+    const budget=Math.ceil(detail.buildings*rules.loot*1.25);
+    const interiorSpawns=indoor.filter(obj=>obj.asset===lootId).slice(0,budget);
+    let available=budget-interiorSpawns.length;
+    for (let i=objects.length-1;i>=0;i--) {
+      if (objects[i].asset===lootId && available--<=0) { objects.splice(i,1); detail.spawns--; }
+    }
     const interiorObjects=indoor.filter(obj=>obj.asset!==lootAsset?.id);
     detail.props+=interiorObjects.length+clutter.length;
     detail.spawns+=interiorSpawns.length;
-    return {objects:[...objects,...interiorObjects,...interiorSpawns,...clutter],interiorObjects,interiorSpawns,clutter,
+    const all=[...objects,...interiorObjects,...interiorSpawns,...clutter];
+    const review=clutterOnly ? {} : evaluate(scene,options.assets,tile,all,properties,goal,events,rules);
+    if (review.error) return review;
+    return {objects:all,interiorObjects,interiorSpawns,clutter,blocks,events,goal,...review,
       detail,theme,seed,centers,target,offHighway,extended,peakBuildings};
   }
 
