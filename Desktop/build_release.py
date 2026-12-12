@@ -40,6 +40,7 @@ def add_licenses(archive):
 
 
 def build():
+    subprocess.run([sys.executable, str(DESKTOP / "version.py"), "check"], check=True)
     release = ROOT / "Releases"
     release.mkdir(exist_ok=True)
     name = "POI Creator"
@@ -55,6 +56,7 @@ def build():
             raise ValueError("The editor header must display the current desktop release version.")
         page = page.replace('<template id="editor-scripts">\n', "")
         page = re.sub(r'</template>\n<script type="module" src="web/app\.js(?:\?[^"]*)?"></script>\n', "", page, count=1)
+        page = page.replace(f"style.css?rev={VERSION}", "style.css")
         index.write_text(page, encoding="utf-8")
         for filename in DESKTOP_FILES:
             shutil.copyfile(DESKTOP / filename, stage / filename)

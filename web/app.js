@@ -154,7 +154,7 @@ async function startEditor(files) {
       const tag = document.createElement("script");
       const url = new URL(src, document.baseURI);
       // An older cached page may still reference the unversioned bootstrap.
-      url.search = new URL(import.meta.url).search || "?rev=20261212-pak";
+      url.search = new URL(import.meta.url).search || "?rev=0.6.0";
       tag.src = url;
       tag.onload = resolve;
       tag.onerror = () => reject(new Error(`Could not load ${src}.`));
