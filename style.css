@@ -96,6 +96,7 @@ button:disabled{cursor:default;opacity:.5}
 #local-game-dialog{width:min(520px,95vw)}
 .game-path{font:12px/1.5 Consolas,monospace;color:var(--gold);overflow-wrap:anywhere}
 .game-setup .actions{justify-content:flex-start;flex-wrap:wrap}
+#remembered-game-actions[hidden]{display:none}
 .game-setup a{color:var(--gold)}
 #local-game-status{color:var(--muted);overflow-wrap:anywhere}
 #save-pois-dialog{width:min(560px,95vw)}
