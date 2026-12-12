@@ -36,4 +36,24 @@ for (const tile of stockTiles.filter(t=>t.roads.length).slice(0,4)) {
 }
 const first=test(town,'garage',{size:'roadside'});
 test({...town,objects:first.objects},'hamlet',{size:'village'});
+// Small Random sites formerly filled both verges with the same three models.
+for (const theme of ["random","relay"]) {
+  let total=0, distinct=0;
+  for (let i=0;i<50;i++) {
+    const r=poiGenerator.generate({scene:small,assets,theme,seed:"variety"+i,spawns:true,interiors:false});
+    assert.ok(!r.error,r.error);
+    const names=category=>r.objects.map(o=>assets.get(o.asset)).filter(a=>a?.category===category).map(a=>a.name);
+    const buildings=names("Buildings");
+    assert.equal(new Set(buildings).size,buildings.length,theme+" seed "+i);
+    if (theme==="relay") assert.equal(buildings.filter(n=>n==="Radio Tower 01").length,1);
+    const props=names("Props").filter(n=>!n.includes("Fence"));
+    total+=props.length;
+    distinct+=new Set(props).size;
+  }
+  assert.ok(distinct/total>.65);
+}
+for (const theme of ["relay","waterworks"]) {
+  const r=test(poiProject.create("tower",80,100),theme,{size:"roadside"});
+  assert.equal(r.objects.filter(o=>/^(Radio|Water) Tower 01$/.test(assets.get(o.asset)?.name)).length,1);
+}
 console.log('Settlement checks passed');
