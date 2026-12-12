@@ -98,3 +98,9 @@ button:disabled{cursor:default;opacity:.5}
 .game-setup .actions{justify-content:flex-start;flex-wrap:wrap}
 .game-setup a{color:var(--gold)}
 #local-game-status{color:var(--muted);overflow-wrap:anywhere}
+#save-pois-dialog{width:min(560px,95vw)}
+#save-pois-choices:not([hidden]){display:grid;gap:10px}
+#save-pois-pending{margin:0;padding-left:20px;max-height:145px;overflow:auto}
+#save-pois-pending li{margin-block:4px}
+#save-pois-pending button{margin-inline-start:8px;padding:2px 5px}
+#save-pois-status{color:var(--muted);overflow-wrap:anywhere}

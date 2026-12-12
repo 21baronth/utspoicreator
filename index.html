@@ -35,7 +35,7 @@
       <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.5.2</span></div>
     </div>
   </div>
-  <div class="actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button><button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="export-pak" type="button" hidden>Export Playable PAK</button><input id="file" type="file" accept=".json" hidden></div>
+  <div class="actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button><button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="export-pak" type="button" hidden>Export Playable PAK</button><button id="save-pois-open" type="button" hidden>Add POIs to a Save</button><input id="file" type="file" accept=".json" hidden></div>
 </header>
 <main>
   <aside class="library">
@@ -64,6 +64,30 @@
     <section id="details"></section>
   </aside>
 </main>
+<dialog id="save-pois-dialog" aria-labelledby="save-pois-heading">
+  <div class="game-setup">
+    <h2 id="save-pois-heading">Add POIs to a Save</h2>
+    <p>Choose a save and the custom PAK you’ll install. Each assignment changes which POI appears at one existing roadside slot.</p>
+    <label>Game save <input id="save-pois-source" type="file" accept=".sav"></label>
+    <label>Custom PAK <input id="save-pois-pak" type="file" accept=".pak"></label>
+    <section id="save-pois-choices" hidden>
+      <label>Custom POI <select id="save-pois-map"></select></label>
+      <label>Road slot <select id="save-pois-slot"></select></label>
+      <div class="actions">
+        <button id="save-pois-assign" type="button">Assign to selected slot</button>
+        <button id="save-pois-first" type="button">Force as first encounter</button>
+        <button id="save-pois-random" type="button">Randomize remaining custom POIs</button>
+      </div>
+      <p>First encounter uses the closest POI slot along connected roads from your saved position. At a junction, take the route toward the listed road chunk. For a new run, save at the starting area first.</p>
+      <ul id="save-pois-pending"></ul>
+    </section>
+    <p id="save-pois-status" role="status" aria-live="polite"></p>
+    <div class="actions">
+      <button id="save-pois-close" type="button">Close</button>
+      <button id="save-pois-download" type="button" class="accent" disabled>Download edited save</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="local-game-dialog" aria-labelledby="local-game-title">
   <div class="game-setup">
     <h2 id="local-game-title">Load UNDER the SAND</h2>

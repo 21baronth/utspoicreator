@@ -20,6 +20,12 @@ Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/
 
 Playable export targets Steam build `24481784`. The exporter uses a flat desert template and supports stock static meshes. Procedural roads, Blueprint spawn points, edits to stock maps, and larger planes can be saved as projects and are outside the current playable export scope. Share projects so other players can export using their own installation.
 
+## Add custom POIs to an existing save
+
+In the online editor, choose **Add POIs to a Save** and select the `.sav` and the custom PAK you plan to install. Assign a custom map to a specific road slot, use **Force as first encounter** to fill the nearest slot along the roads from your saved position, or randomize the remaining custom maps across available stock slots. For the first POI of a fresh run, generate the world and save in the starting area before using the first-encounter option. At a fork, follow the route toward the road chunk shown in the editor.
+
+The editor downloads a separate edited save. Close the game, back up the original, and place the edited copy in its slot using the original filename. Keep the selected custom PAK installed. Other road assignments and saved item data are preserved, except that moving a custom POI already present swaps its original slot with the destination.
+
 ## Verification
 
 On Steam build `24481784`, an unmodified New Game autosave selected `PLACE_23` on `ROAD_Biom1_17` alongside five stock POIs. The isolated game had only its stock PAK and a locally exported POI PAK. A separate test streamed the custom POI and a stock POI with Tweaks and Fixes 1.23.2 and SIERRA 0.8.18 enabled. [Verification details](docs/verification.md)

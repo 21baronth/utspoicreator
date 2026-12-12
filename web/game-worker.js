@@ -2,7 +2,7 @@ const runtimeURL = "https://cdn.jsdelivr.net/pyodide/v0.28.3/full/";
 const pythonFiles = [
   "playable_pak.py", "cooked_properties.py", "PakKit.py", "stock_reader.py",
   "BadgerGeometry.py", "build_catalog.py", "build_previews.py", "build_scene_meshes.py",
-  "build_stock_tiles.py", "stock_materials.py",
+  "build_stock_tiles.py", "stock_materials.py", "save_pois.py",
 ];
 const previewFiles = [
   "catalog.js", "scene-meshes.js", "scene-materials.js", "stock-tiles.js",
@@ -20,7 +20,7 @@ async function mount(files) {
   importScripts(`${runtimeURL}pyodide.js`);
   python = await loadPyodide({indexURL: runtimeURL});
   const fs = python.FS;
-  for (const path of ["/game", "/preview", "/export"]) fs.mkdir(path);
+  for (const path of ["/game", "/preview", "/export", "/save-input"]) fs.mkdir(path);
   fs.mount(fs.filesystems.WORKERFS, {blobs: files}, "/game");
   await Promise.all(pythonFiles.map(async name => {
     const source = await fetch(new URL(`../Desktop/${name}`, self.location));
@@ -80,6 +80,42 @@ json.dumps(build_playable_pak(Path('/game/${stockPak}'), projects, Path('/export
   }
 }
 
+function inspectSave(save, pak) {
+  if (save.size > 64 * 1024 * 1024) throw new Error("The selected save is too large.");
+  const fs = python.FS;
+  const blobs = [{name: "game.sav", data: save}, {name: "custom.pak", data: pak}];
+  fs.mount(fs.filesystems.WORKERFS, {blobs}, "/save-input");
+  try {
+    return JSON.parse(python.runPython(`
+import json
+from pathlib import Path
+from save_pois import available_places, inspect_save
+save_maps = available_places(Path('/save-input/custom.pak'))
+save_original = Path('/save-input/game.sav').read_bytes()
+json.dumps({'maps':save_maps, 'slots':inspect_save(save_original, Path('/game/${stockPak}'))})
+`));
+  } finally {
+    fs.unmount("/save-input");
+  }
+}
+
+function editSave(assignments) {
+  const fs = python.FS;
+  fs.writeFile("assignments.json", JSON.stringify(assignments));
+  try {
+    python.runPython(`
+from save_pois import rewrite_save
+assignments = json.loads(Path('assignments.json').read_text(encoding='utf-8'))
+Path('/export/modified.sav').write_bytes(rewrite_save(save_original, assignments, save_maps))
+`);
+    const bytes = fs.readFile("/export/modified.sav");
+    fs.unlink("/export/modified.sav");
+    return bytes;
+  } finally {
+    fs.unlink("assignments.json");
+  }
+}
+
 onmessage = async ({data}) => {
   try {
     if (data.action === "load") {
@@ -89,6 +125,11 @@ onmessage = async ({data}) => {
     } else if (data.action === "export") {
       const {result, bytes} = exportPak(data.projects);
       postMessage({id: data.id, result, bytes}, [bytes.buffer]);
+    } else if (data.action === "inspect-save") {
+      postMessage({id: data.id, ...inspectSave(data.save, data.pak)});
+    } else if (data.action === "edit-save") {
+      const bytes = editSave(data.assignments);
+      postMessage({id: data.id, bytes}, [bytes.buffer]);
     }
   } catch (error) {
     const message = error.message?.trim().split("\n").filter(Boolean).at(-1) || String(error);

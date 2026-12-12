@@ -1,4 +1,5 @@
 import {accessCache, previewKey} from "./preview-cache.js";
+import {setupSaveWorkflow} from "./save-workflow.js";
 
 const $ = id => document.getElementById(id);
 const setup = $("local-game-dialog");
@@ -77,15 +78,20 @@ async function exportPak(project, combine) {
   }
   $("status").textContent = "Building playable PAK…";
   const {result, bytes} = await request("export", {projects});
+  const filename = result.path.split("/").at(-1);
+  downloadBinary(bytes, filename);
+  return {...result, path: filename};
+}
+
+function downloadBinary(bytes, filename) {
   const url = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
   const download = document.createElement("a");
   download.href = url;
-  download.download = result.path.split("/").at(-1);
+  download.download = filename;
   document.body.append(download);
   download.click();
   download.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return {...result, path: download.download};
 }
 
 async function startEditor(files) {
@@ -115,6 +121,7 @@ async function startEditor(files) {
   }
   // The existing viewport measures its layout on startup. Fit it again after the dialog closes.
   setup.close();
+  setupSaveWorkflow(request, downloadBinary);
   $("fit").click();
 }
 
