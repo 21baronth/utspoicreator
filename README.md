@@ -10,10 +10,6 @@ Chrome and Edge can remember your PAK or folder. If your browser asks again, cli
 
 The online editor downloads the playable PAK through your browser. With the game closed, move it to `UnderTheSandREDUX/Content/Paks` beside the stock PAK.
 
-## Download
-
-Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/tag/v0.5.2), extract the ZIP, and run `POI Creator.exe`. The editor needs a local copy of the game and the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2). The first launch builds its asset previews from the installed game. If Steam detection fails, select `UnderTheSandREDUX-WindowsNoEditor.pak` in the game’s `UnderTheSandREDUX/Content/Paks` folder.
-
 ## Export a playable POI
 
 1. Create a new **45 × 60 m** plane and place stock mesh buildings or props. You can also open the [Windmill Yard example](examples/Windmill%20Yard.uts-poi.json).
