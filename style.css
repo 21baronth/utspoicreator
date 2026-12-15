@@ -266,3 +266,15 @@ body[data-layout=canvas] .inspector #details{flex-shrink:0}
 .network-options legend{color:var(--muted);font-size:11px}
 .generator-options [hidden]{display:none!important}
 .view-appearance{flex-wrap:wrap}
+
+#sculpt-bar{padding:8px 12px;border-block:1px solid #867352;background:#25302d;color:#fbf2df;max-height:32vh;overflow:auto}
+#sculpt-bar>div,#sculpt-bar label{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#sculpt-bar>div{gap:8px 14px;font-size:12px}
+#sculpt-bar label[hidden],#sculpt-bar[hidden]{display:none}
+#sculpt-bar input[type=range]{width:75px;padding:0;accent-color:#ffc679}
+#sculpt-bar input[type=number]{width:76px}
+#sculpt-bar small{display:block;margin-top:5px;color:#e0dacb}
+#brush-height,#sculpt-bar output{color:#ffce83;font-variant-numeric:tabular-nums}
+#sculpt-ring{position:absolute;inset:0;pointer-events:none;z-index:3;display:none}
+.sculpting #sculpt-ring{display:block}
+.sculpting .viewport canvas{cursor:crosshair}

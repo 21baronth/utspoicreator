@@ -254,6 +254,83 @@ def mesh_group(c, level, donor, component, label, obj, mesh, first):
              (mesh, actor_template, comp_cls, comp_template, first))]
 
 
+def sculpt_landscape(c, rows, kind, name, grid):
+    """PLACE_08 only. Grid contains signed centimetres at one-metre intervals."""
+    if (not isinstance(grid, list) or len(grid) != 46*61 or
+        any(type(z) is not int or abs(z)>2000 or (z and (i%46 in (0,45) or i//46 in (0,60)))
+            for i,z in enumerate(grid))):
+        raise ValueError("Invalid sculpt grid or nonzero POI boundary.")
+    def check(ok):
+        if not ok:
+            raise ValueError("Unexpected PLACE_08 landscape layout. Export cancelled.")
+    def height(x,y):
+        return round(grid[min(60,max(0,y))*46+min(45,max(0,x))]*128/100)
+    def put(i,b):
+        c.replace_export_at(c.export_offset+(i-1)*EXPORT_RECORD_SIZE,b)
+    def bounds(b,p,lo,hi):
+        at=p['CachedLocalBox'].value
+        check(unpack('6f',b,at)==(0,0,0,15,15,0))
+        struct.pack_into('<f',b,at+8,lo/128)
+        struct.pack_into('<f',b,at+20,hi/128)
+    seen=set()
+    for i in rows:
+        k=kind(i)
+        if k not in ('LandscapeComponent','LandscapeHeightfieldCollisionComponent'):
+            continue
+        b=payload_at(c,i)
+        p,end=property_list(c,b)
+        def prop(key):
+            return unpack('i',b,p[key].value)[0] if key in p else 0
+        x,y=prop('SectionBaseX'),prop('SectionBaseY')
+        check(x in (0,15,30) and y in (0,15,30,45) and (k,x,y) not in seen)
+        seen.add((k,x,y))
+        vals=[height(x+u,y+v) for v in range(16) for u in range(16)]
+        lo,hi=min(vals),max(vals)
+        bounds(b,p,lo,hi)
+        if k=='LandscapeHeightfieldCollisionComponent':
+            check(prop('CollisionSizeQuads')==15)
+            h=b.find(b'NXS\x01HFHF',end)
+            d=h+70
+            check(h>=end and unpack('II',b,h+12)==(16,16) and unpack('II',b,d)==(4,256))
+            check(unpack('6f',b,d-24)==(0,0,0,15,0,15))
+            struct.pack_into('<6f',b,d-24,0,lo,0,15,hi,15)
+            struct.pack_into('<ff',b,d+8,lo,hi)
+            for j,v in enumerate(vals):
+                at=d+16+4*((15-j%16)*16+j//16)
+                check(unpack('h',b,at)[0]==0)
+                struct.pack_into('<h',b,at,v)
+            g=p['HeightfieldGuid']
+            b[g.value:g.end]=uuid5(NAMESPACE_URL,f'uts/{name}/{i}/{vals}').bytes_le
+        else:
+            check(prop('ComponentSizeQuads')==15 and prop('NumSubsections')==1)
+            check(b[end+36:end+548]==b'\x00\x80'*256)
+            struct.pack_into('<256H',b,end+36,*(32768+v for v in vals))
+            tex=prop('HeightmapTexture')
+            check(kind(tex)=='Texture2D')
+            t=payload_at(c,tex)
+            props,s=property_list(c,t)
+            check(t[s+52:s+63]==b'PF_B8G8R8A8' and unpack('i',t,s+68)[0]==5)
+            at=s+96
+            for n in (16,8,4,2):
+                check(unpack('II',t,at-16)==(4*n*n,4*n*n) and unpack('III',t,at+4*n*n)==(n,n,1))
+                for v in range(n):
+                    for u in range(n):
+                        X=x+round(15*u/(n-1)) if n>1 else x+8
+                        Y=y+round(15*v/(n-1)) if n>1 else y+8
+                        z=height(X,Y)+32768
+                        a=(height(X-1,Y)-height(X+1,Y))/256
+                        f=(height(X,Y-1)-height(X,Y+1))/256
+                        scale=127.5/math.sqrt(1+a*a+f*f)
+                        off=at+4*(v*n+u)
+                        check(t[off+1:off+3]==b'\x00\x80')
+                        t[off:off+4]=bytes((round(127.5+a*scale),z&255,z>>8,round(127.5+f*scale)))
+                at+=4*n*n+36
+            put(tex,t)
+        put(i,b)
+    check(len(seen)==24)
+
+
+
 def cook_project(base, mesh_resolver, project, name):
     if not isinstance(project, dict) or project.get("schema") != "uts-poi" or project.get("version") != 1:
         raise ValueError("Choose a POI Creator version 1 project.")
@@ -263,7 +340,7 @@ def cook_project(base, mesh_resolver, project, name):
     if (plane.get("width"), plane.get("depth")) != (45, 60) or (tile and tile not in TERRAINS):
         raise ValueError("Use a 45 x 60 m plane or stock underground terrain 07, 10, 11 or 12.")
     objects = project.get("objects")
-    if not isinstance(objects, list) or not objects or len(objects) > 2000:
+    if not isinstance(objects, list) or (not objects and not project.get("sculpt")) or len(objects) > 2000:
         raise ValueError("Playable export needs 1–2,000 placements.")
     stem = TEMPLATE.replace("PLACE_08", source)
     c = CookedBlueprint(base[stem + ".umap"], base[stem + ".uexp"])
@@ -301,6 +378,10 @@ def cook_project(base, mesh_resolver, project, name):
         raise ValueError("Unexpected POI landscape GUID.")
     terrain[guid.value:guid.end] = uuid5(NAMESPACE_URL, f"uts-poi-creator/{name}").bytes_le
     c.replace_export_at(c.export_offset + (landscape - 1) * EXPORT_RECORD_SIZE, terrain)
+    if "sculpt" in project:
+        if tile:
+            raise ValueError("Sculpting requires a blank 45 x 60 m base.")
+        sculpt_landscape(c, rows, kind, name, project["sculpt"])
     groups, retained = [], set()
     for i, obj in enumerate(objects):
         if not isinstance(obj, dict):
@@ -388,3 +469,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(json.dumps(build_playable_pak(args.game_pak, [json.loads(p.read_text(encoding="utf-8-sig"))
                                                          for p in args.projects], args.output), indent=2))
+

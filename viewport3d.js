@@ -116,7 +116,7 @@
           rgb = vec3(.25,.215,.155) + grid * vec3(.09,.076,.05);
           rgb = mix(rgb, vec3(.49,.40,.28), 1. - min(1., min(axis.x,axis.y)));
           rgb = mix(rgb, vec3(.68,.53,.34), 1. - min(1., min(edge.x,edge.y) * .5));
-        } else if (mode == 9) {
+        } else if (mode == 9 || mode == 13) {
           rgb = mix(tint,vec3(.43,.34,.22),.32);
         } else if (mode >= 3) {
           float side = abs(streetCoord.y);
@@ -135,7 +135,7 @@
           if (mode % 2 == 0) rgb = mix(rgb, vec3(.83,.69,.45), .24);
         }
         if (textures) {
-          if (mode == 1 || mode == 9) {
+          if (mode == 1 || mode == 9 || mode == 13) {
             float sand = grain(vec3(world.xy * .19, 0.)) * .23 +
                          grain(vec3(world.xy * vec2(2.8, 7.), 0.)) * .16;
             rgb *= 1. + sand;
@@ -144,6 +144,14 @@
           } else if (stockTexturesReady && streetCoord.z >= 1.) {
             rgb = texture(stockTextures, vec3(streetCoord.xy, streetCoord.z - 1.)).rgb;
           }
+        }
+        if (mode == 13) {
+          float bands = world.z * 2.;
+          float w = max(fwidth(bands), .001);
+          float line = 1. - smoothstep(.1,1.1,abs(fract(bands+.5)-.5)/w);
+          vec3 hue = world.z > 0. ? vec3(.95,.63,.26) : vec3(.20,.55,.63);
+          rgb = mix(rgb,hue,min(.75,abs(world.z)*.35));
+          rgb = mix(rgb,vec3(1.,.91,.69),line*.74*smoothstep(.05,.18,abs(world.z)));
         }
         rgb *= lighting;
         if (mode == 2) rgb = mix(rgb,vec3(1.,.79,.44),.32);
@@ -501,7 +509,7 @@
       renderMesh(mesh, [obj.x+c*x-s*y,obj.y+s*x+c*y,obj.z+z],
                  scale.map((v,i) => v*scales[i]), [c,s], mode, opacity, tilt, cutHeight(obj));
     }
-    function drawTile(tile) {
+    function drawTile(tile,contours) {
       if (stockBuffers?.tile !== tile) {
         if (stockBuffers) {
           gl.deleteBuffer(stockBuffers.terrain.buffer);
@@ -511,7 +519,7 @@
         stockBuffers={tile,terrain:upload(points,faces,[[.52,.42,.285]],null,true),
           road:roadFaces.length ? upload(paths,roadFaces,palette,uv,true) : null};
       }
-      renderMesh(stockBuffers.terrain,[0,0,0],[1,1,1],[1,0],tile.flatMesh ? 1 : 9,1);
+      renderMesh(stockBuffers.terrain,[0,0,0],[1,1,1],[1,0],tile.flatMesh ? 1 : contours ? 13 : 9,1);
       if (stockBuffers.road) renderMesh(stockBuffers.road,[0,0,0],[1,1,1],[1,0],3,1);
       for (const [asset,x,y,z,yaw,sx,sy,sz,pitch,roll] of tile.meshes) {
         const mesh=meshFor(asset);
@@ -554,7 +562,7 @@
       const {eye, right, up, forward, aspect} = camera();
       for (const [key,value] of Object.entries({eye,right,up,forward})) gl.uniform3fv(uniforms[key],value);
       const near = walker ? .025 : Math.max(.012, distance * .0003);
-      const tile=poiStock.get(scene.stockTile);
+      const tile=scene.sculpt ? poiSculpt.tile(scene) : poiStock.get(scene.stockTile);
       terrainTile=tile;
       const far = Math.max(250, distance * 12, Math.max(scene.plane.width,scene.plane.depth)*3);
       gl.uniform2f(uniforms.lens, 1/(tan*aspect), 1/tan);
@@ -563,7 +571,7 @@
       gl.uniform2fv(uniforms.halfPlane, half);
       gl.uniform1f(uniforms.stepSize, 10 ** Math.floor(Math.log10(distance / 7)));
       const surface=scene.workZ==null ? (window.poiTerrain ? poiTerrain.display(scene) : tile) : null;
-      if (surface) drawTile(surface);
+      if (surface) drawTile(surface,scene.sculpt && scene.contours);
       else renderMesh(ground, [0,0,scene.workZ==null ? -.005 : scene.workZ-.06], [...half,1], [1,0], 1, 1);
       for (const object of scene.objects) drawObject(object, (selected instanceof Set ? selected.has(object.id) : object.id===selected) ? 2 : 0, 1);
       if (ghosts.length) {

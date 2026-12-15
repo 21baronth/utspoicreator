@@ -16,7 +16,17 @@ The online editor downloads the playable PAK through your browser. With the game
 2. Choose **Export Playable PAK**. Select **Include other saved POI projects** to put several POIs in one PAK. The exporter assigns slots starting at `PLACE_23` and keeps the stock POIs in the world generator.
 3. Close the game and place `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Start a new world to roll a fresh POI list. Keep the projects in the same order when re-exporting for a save that already uses them.
 
-Playable export targets Steam build `24481784`. The exporter supports stock static meshes on flat desert or the original terrain of PLACE_07, PLACE_10, PLACE_11 and PLACE_12. Imported interactive actors on those four templates retain their original behavior data when kept in place. Moving or adding Blueprint actors, drawing procedural streets, editing other terrain or using larger planes requires project-only saving. The new underground templates have been checked by reading the exported data back. Player traversal still needs in-game testing. Share projects so other players can export using their own installation.
+Playable export targets Steam build `24481784`. The exporter supports stock static meshes on flat or sculpted desert or the original terrain of PLACE_07, PLACE_10, PLACE_11 and PLACE_12. Imported interactive actors on those four templates retain their original behavior data when kept in place. Moving or adding Blueprint actors, drawing procedural streets, editing other stock terrain or using larger planes requires project-only saving. The new underground templates have been checked by reading the exported data back. Player traversal still needs in-game testing. Share projects so other players can export using their own installation.
+
+## Sculpt a hill (0.10.0)
+
+1. Start a blank **45 × 60 m** desert plane and click **Sculpt**. Stock tiles and underground openings are separate workflows.
+2. Choose **Raise**, set radius to 8 m, strength to 200 cm and falloff to 100%. Click once near the middle for a two-metre hill. Drag to extend a ridge. Switch to **Smooth** for softer edges. The outer row stays level.
+3. Use **Lower**, **Flatten**, **Ramp**, **Erosion** or **Restore** as needed. Shift-click to sample a target height. For a ramp, drag from its start towards the target elevation. Erosion softens steep slopes. The 3D overlay marks half-metre intervals.
+4. By default each unlocked object moves by the height change at its pivot. Turn this off for buildings or grouped furnishings that must keep a fixed elevation. Check foundations and entrances manually. Click **Done** to resume placement. Ctrl+Z undoes a stroke, and Reset terrain restores the whole plane.
+5. Save the project before exporting. Version 1 JSON stores an optional 46 × 61 grid in centimetres with a ±20 m limit. Use this or a newer compatible editor to reopen it.
+
+**Experimental PAK export.** The exporter writes the stock PLACE_08 landscape height textures and PhysX collision samples. Test a fresh world separately before using an edited save. In-game driving, walking, lighting and distant LOD transitions still need verification. Painted openings cannot be combined with sculpting.
 
 ## Underground and infrastructure
 

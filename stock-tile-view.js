@@ -76,7 +76,7 @@
         const i=y*tile.cols+x;
         const gx=z[y*tile.cols+Math.min(x+1,tile.cols-1)]-z[y*tile.cols+Math.max(x-1,0)];
         const gy=z[Math.min(y+1,tile.rows-1)*tile.cols+x]-z[Math.max(y-1,0)*tile.cols+x];
-        const light=Math.max(-28,Math.min(28,(gx+gy)*1.55))+Math.min(18,Math.max(-12,z[i]*.36));
+        const light=Math.max(-28,Math.min(28,(gx+gy)*(tile.id?.startsWith("sculpt-")?32:1.55)))+Math.min(18,Math.max(-12,z[i]*.36));
         image.data.set([86+light,74+light,54+light,255],i*4);
       }
     }

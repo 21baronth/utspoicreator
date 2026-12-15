@@ -141,6 +141,11 @@
         !Array.isArray(objects) ||
         (project.stockTile !== undefined && (typeof project.stockTile !== "string" || !project.stockTile.startsWith("/Game/_MAPS/"))))
       throw new Error("The project has an invalid name, plane or scene.");
+    if (project.sculpt !== undefined && (plane.width!==45 || plane.depth!==60 || project.stockTile ||
+        project.holes?.length || !Array.isArray(project.sculpt) || project.sculpt.length!==46*61 ||
+        project.sculpt.some((z,i)=>!Number.isInteger(z) || Math.abs(z)>2000 ||
+          (z && (i%46===0 || i%46===45 || i<46 || i>=2760)))))
+      throw new Error("Invalid sculpted POI. Use a 45 × 60 m desert plane with a level border.");
     if (project.holes !== undefined && (!Array.isArray(project.holes) ||
         ![plane.width,plane.depth].every(n=>Number.isInteger(n) && n<=1024) ||
         (project.stockTile && !isStockPoi(project.stockTile)) ||
