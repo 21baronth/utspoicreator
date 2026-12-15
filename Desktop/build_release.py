@@ -43,7 +43,7 @@ def build():
     subprocess.run([sys.executable, str(DESKTOP / "version.py"), "check"], check=True)
     release = ROOT / "Releases"
     release.mkdir(exist_ok=True)
-    name = "POI Creator"
+    name = "Baron's POI Creator - Under the Sand Edition"
     with tempfile.TemporaryDirectory(prefix="poi-release-") as tmp:
         stage = Path(tmp)
         editor = stage / "editor"
@@ -70,7 +70,7 @@ def build():
             "--name", name, "--add-data", f"{editor};editor", "--distpath", str(stage / "out"),
             "--workpath", str(stage / "work"), "--specpath", str(stage), str(stage / "poi_desktop.py"),
         ], cwd=stage, check=True)
-        output = release / f"UTS-POI-Creator-{VERSION}-Windows-x64.zip"
+        output = release / f"Barons-POI-Creator-Under-the-Sand-Edition-{VERSION}-Windows-x64.zip"
         with ZipFile(output, "w", ZIP_DEFLATED) as archive:
             archive.write(stage / "out" / f"{name}.exe", f"{name}.exe")
             archive.write(DESKTOP / "README.txt", "README.txt")

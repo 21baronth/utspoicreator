@@ -1,4 +1,4 @@
-"""Windows launcher for the community build of POI Creator."""
+"""Windows launcher for the community build of Baron's POI Creator - Under the Sand Edition."""
 import argparse
 import hashlib
 import json
@@ -51,7 +51,7 @@ def prepare_editor(pak, data_dir, progress=lambda message: print(message, flush=
         import build_stock_tiles
 
         with log.open("w", encoding="utf-8") as report:
-            report.write(f"POI Creator {VERSION}\nStock game archive: {pak}\n")
+            report.write(f"Baron's POI Creator - Under the Sand Edition {VERSION}\nStock game archive: {pak}\n")
             for stage, run in (
                 ("Indexing stock assets", build_catalog.generate),
                 ("Preparing 3D meshes and textures", build_scene_meshes.generate),
@@ -82,13 +82,13 @@ def prepare_editor(pak, data_dir, progress=lambda message: print(message, flush=
 
 
 SETUP_PAGE = """<!doctype html>
-<html lang="en"><meta charset="utf-8"><title>POI Creator</title>
+<html lang="en"><meta charset="utf-8"><title>Baron's POI Creator - Under the Sand Edition</title>
 <style>
 body{margin:0;background:#202522;color:#ece9dc;font:16px "Segoe UI",sans-serif}
 main{max-width:42rem;margin:12vh auto;padding:0 24px}
 h1{font-size:34px;margin:0 0 10px} p{color:#d5d3c4;line-height:1.5;overflow-wrap:anywhere}
 </style>
-<main><h1>POI Creator</h1><p id="status" role="status">Locating UNDER the SAND…</p></main>
+<main><h1>Baron's POI Creator - Under the Sand Edition</h1><p id="status" role="status">Locating UNDER the SAND…</p></main>
 </html>"""
 
 
@@ -133,7 +133,7 @@ def start_window(pak, data_dir):
     webview.settings["ALLOW_FILE_URLS"] = True
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
     api = DesktopApi()
-    window = webview.create_window("UNDER the SAND · POI Creator", html=SETUP_PAGE, js_api=api,
+    window = webview.create_window("Baron's POI Creator - Under the Sand Edition", html=SETUP_PAGE, js_api=api,
                                    width=1450, height=900, min_size=(720, 600))
     api._window = window
 
@@ -143,7 +143,7 @@ def start_window(pak, data_dir):
             window.evaluate_js("document.getElementById('status').textContent=" + json.dumps(message))
         try:
             if window.gui.renderer != "edgechromium":
-                status("Install the Microsoft WebView2 Runtime, then reopen POI Creator.")
+                status("Install the Microsoft WebView2 Runtime, then reopen Baron's POI Creator - Under the Sand Edition.")
                 return
             if not selected:
                 status("Choose the UNDER the SAND stock PAK.")
@@ -161,14 +161,14 @@ def start_window(pak, data_dir):
             api._pak = selected
             window.load_url(entry.as_uri())
         except Exception as error:
-            status(f"Could not open POI Creator. {error} Setup log: {data_dir / 'setup.log'}")
+            status(f"Could not open Baron's POI Creator - Under the Sand Edition. {error} Setup log: {data_dir / 'setup.log'}")
 
     webview.start(setup, gui="edgechromium", private_mode=False,
                   storage_path=str(data_dir / "WebView"))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="UNDER the SAND POI Creator")
+    parser = argparse.ArgumentParser(description="Baron's POI Creator - Under the Sand Edition")
     parser.add_argument("--game", type=Path, help="Path to the game folder or stock PAK")
     parser.add_argument("--prepare-only", action="store_true", help="Build the editor files and print their location")
     args = parser.parse_args()
@@ -186,11 +186,11 @@ def main():
         return 0
     except Exception as error:
         if args.prepare_only:
-            print(f"Could not prepare POI Creator: {error}", file=sys.stderr)
+            print(f"Could not prepare Baron's POI Creator - Under the Sand Edition: {error}", file=sys.stderr)
         else:
             import ctypes
             ctypes.windll.user32.MessageBoxW(
-                None,f"Could not start POI Creator. {error}", "POI Creator", 0x10)
+                None,f"Could not start Baron's POI Creator - Under the Sand Edition. {error}", "Baron's POI Creator - Under the Sand Edition", 0x10)
         return 1
 
 

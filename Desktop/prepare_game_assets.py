@@ -65,7 +65,7 @@ def prepare(pak, output):
             json.dump(data, stream, separators=(",", ":"))
         partial.replace(output)
     print("\nCreated", output)
-    print("On the POI Creator site, click Load game assets and choose this file.")
+    print("In Baron's POI Creator - Under the Sand Edition, click Load game assets and choose this file.")
 
 
 def main():

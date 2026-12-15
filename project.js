@@ -134,7 +134,7 @@
   function parse(raw) {
     const project = JSON.parse(raw);
     if (!project || project.schema !== schema || project.version !== version)
-      throw new Error("Choose a POI Creator version 1 project.");
+      throw new Error("Choose a version 1 project for Baron's POI Creator - Under the Sand Edition.");
     const {name, plane, objects} = project;
     if (typeof name !== "string" || !name.trim() || name.length > 100 ||
         !plane || ![plane.width, plane.depth].every(n => Number.isFinite(n) && n >= .1 && n <= 100000) ||

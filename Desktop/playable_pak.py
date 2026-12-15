@@ -1,4 +1,4 @@
-"""Build a local UE4.27 streaming POI PAK from POI Creator projects."""
+"""Build a local UE4.27 streaming POI PAK from Baron's POI Creator - Under the Sand Edition projects."""
 import argparse
 import hashlib
 import io
@@ -333,7 +333,7 @@ def sculpt_landscape(c, rows, kind, name, grid):
 
 def cook_project(base, mesh_resolver, project, name):
     if not isinstance(project, dict) or project.get("schema") != "uts-poi" or project.get("version") != 1:
-        raise ValueError("Choose a POI Creator version 1 project.")
+        raise ValueError("Choose a version 1 project for Baron's POI Creator - Under the Sand Edition.")
     plane = project.get("plane", {})
     tile = project.get("stockTile")
     source = TERRAINS.get(tile, "PLACE_08")

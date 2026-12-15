@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.9.1
+Baron's POI Creator - Under the Sand Edition 0.10.0
 Community Windows release
 
 Requirements
@@ -7,7 +7,7 @@ Requirements
 - The stock asset pipeline targets Steam build 24481784.
 
 Getting started
-1. Extract the ZIP and run POI Creator.exe.
+1. Extract the ZIP and run Baron's POI Creator - Under the Sand Edition.exe.
 2. The app searches Steam libraries. If prompted, select the stock
    UnderTheSandREDUX-WindowsNoEditor.pak in the game's Content/Paks folder.
 3. Wait for first-run setup to finish. The editor opens in its own window.
