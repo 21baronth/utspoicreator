@@ -2,6 +2,8 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
+**[POI Creator Field Guide v0.10.0](docs/POI_Creator_Field_Guide_0.10.0.pdf)** · Illustrated PDF, 20 pages. Build a roadside diner, sculpt terrain, generate settlements and export a playable PAK.
+
 ## In your browser
 
 Open the [online POI Creator](https://21baronth.github.io/utspoicreator/) and choose `UnderTheSandREDUX-WindowsNoEditor.pak` from your local game installation. If you use mods, choose the `Paks` folder so the exporter can check for world controller overrides. The browser reads the selected files locally and caches the generated previews on your device. Setup can take a while the first time.
