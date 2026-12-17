@@ -1,5 +1,7 @@
 # Baron's POI Creator - Under the Sand Edition
 
+[**Baron's Mod Hub**](https://21baronth.github.io/utsmods/) · Browse all UNDER the SAND mods and tools
+
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
 **[Baron's POI Creator - Under the Sand Edition · Field Guide v0.10.0](docs/POI_Creator_Field_Guide_0.10.0.pdf)** · Illustrated PDF, 20 pages. Build a roadside diner, sculpt terrain, generate settlements and export a playable PAK.
