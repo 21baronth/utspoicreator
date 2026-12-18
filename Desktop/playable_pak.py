@@ -331,6 +331,51 @@ def sculpt_landscape(c, rows, kind, name, grid):
 
 
 
+SAND_SECRET = "/Game/_ITEMS/_ItemSpawner/BP_SandSecret_Spawner.BP_SandSecret_Spawner_C"
+
+
+def sand_secret_group(c, rows, level, actor, name, obj, first):
+    """Clone the stock Blueprint and its three owned components from a verified template."""
+    body = payload_at(c, actor)
+    props, _ = property_list(c, body)
+    keys = ("DefaultSceneRoot", "StaticMesh", "Box")
+    children = [unpack("i", body, props[k].value)[0] for k in keys]
+    root = children[0]
+    array = props["BlueprintCreatedComponents"]
+    if (unpack("i", body, props["RootComponent"].value)[0] != root
+            or unpack("4i", body, array.value) != (3, *children)
+            or any(rows[n][6] != actor or rows[n][1] != k for n, k in zip(children, keys))):
+        raise ValueError("Unexpected stock Sand Secret component layout.")
+    refs = {n: first + i for i, n in enumerate([actor, *children])}
+    for key, child in zip((*keys, "RootComponent"), (*children, root)):
+        struct.pack_into("<i", body, props[key].value, refs[child])
+    struct.pack_into("<3i", body, array.value + 4, *(refs[n] for n in children))
+
+    group = []
+    dep_start = unpack("i", c.header, 189)[0]
+    for n in refs:
+        if n != actor:
+            body = payload_at(c, n)
+            props, _ = property_list(c, body)
+            if n == root:
+                fields = ("RelativeLocation", "RelativeRotation", "RelativeScale3D")
+                for field in sorted((props[k] for k in fields if k in props), key=lambda f: -f.start):
+                    del body[field.start:field.end]
+                body = transform_fields(c, obj) + body
+            else:
+                parent = props["AttachParent"].value
+                if unpack("i", body, parent)[0] != root:
+                    raise ValueError("Unexpected stock Sand Secret attachment.")
+                struct.pack_into("<i", body, parent, refs[root])
+        # Preserve the four preload dependency categories and redirect local references.
+        at = c.export_offset + (n - 1) * EXPORT_RECORD_SIZE
+        start, *counts = unpack("5i", c.header, at + 84)
+        deps = unpack(f"{sum(counts)}i", c.header, dep_start + start * 4)
+        group.append((n, level if n == actor else first, name if n == actor else rows[n][1],
+                      body, counts, [refs.get(d, d) for d in deps]))
+    return group
+
+
 def cook_project(base, mesh_resolver, project, name):
     if not isinstance(project, dict) or project.get("schema") != "uts-poi" or project.get("version") != 1:
         raise ValueError("Choose a version 1 project for Baron's POI Creator - Under the Sand Edition.")
@@ -382,6 +427,8 @@ def cook_project(base, mesh_resolver, project, name):
         if tile:
             raise ValueError("Sculpting requires a blank 45 x 60 m base.")
         sculpt_landscape(c, rows, kind, name, project["sculpt"])
+    secret = next((n for n in old if n and kind(n) == "BP_SandSecret_Spawner_C"), None)
+    next_ref = c.export_count + 1
     groups, retained = [], set()
     for i, obj in enumerate(objects):
         if not isinstance(obj, dict):
@@ -402,12 +449,18 @@ def cook_project(base, mesh_resolver, project, name):
                 or any(not 0 < abs(n) <= 100 for n in values[7:])):
             raise ValueError(f"Placement {i + 1} has an invalid transform.")
         asset = obj.get("asset", "")
-        reference = mesh_resolver(asset) if isinstance(asset, str) else None
-        if not reference:
-            raise ValueError(f"Placement {i + 1} cannot be exported as a stock mesh: {asset}")
-        mesh = mesh_import(c, *reference)
-        groups.append(mesh_group(c, level, donor, component, f"POI_Placement_{i}", obj, mesh,
-                                 c.export_count + len(groups) * 2 + 1))
+        label = f"POI_Placement_{i}"
+        if asset == SAND_SECRET:
+            if secret is None:
+                raise ValueError(f"Placement {i + 1} requires a stock Sand Secret spawner template.")
+            group = sand_secret_group(c, rows, level, secret, label, obj, next_ref)
+        else:
+            reference = mesh_resolver(asset) if isinstance(asset, str) else None
+            if not reference:
+                raise ValueError(f"Placement {i + 1} cannot be exported as a stock mesh: {asset}")
+            group = mesh_group(c, level, donor, component, label, obj, mesh_import(c, *reference), next_ref)
+        groups.append(group)
+        next_ref += len(group)
     keep = [ref for ref in old if ref in keep or ref in retained]
     append_actors(c, level, keep, count_at, count, groups)
     return bytes(c.header), bytes(c.exports)
@@ -469,4 +522,3 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(json.dumps(build_playable_pak(args.game_pak, [json.loads(p.read_text(encoding="utf-8-sig"))
                                                          for p in args.projects], args.output), indent=2))
-
