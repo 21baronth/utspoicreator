@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.10.1
+Baron's POI Creator - Under the Sand Edition 0.10.2
 Community Windows release
 
 Requirements
@@ -53,7 +53,9 @@ Use Include other saved POI projects to build one PAK with multiple POIs.
 Keep the same project order on re-export if a save already refers to those POIs.
 Stock underground terrain 07, 10, 11 and 12 can also be used. Keep interactive
 actors at their original transforms. Traversal still needs in-game testing.
-You can add or move Sand Secret spawners on all five supported bases.
+All five bases support item, car, trailer, vending machine and buried secret
+spawners. New item points reuse stock loot settings from that base.
+Verify spawning in game.
 Road tools, other new Blueprint actors, stock world tile edits and larger planes
 need additional export support. The game archive and saves are read-only
 to the editor. Share JSON projects for others to build from their own game.

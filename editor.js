@@ -1357,6 +1357,23 @@
     enablePakExport();
     window.addEventListener("pywebviewready", enablePakExport);
     pakButton.onclick = () => {
+      const supported = new Set(["BP_ItemSpawner_C", "BP_SandSecret_Spawner_C", "BP_NewCarSpawner_C",
+        "BP_TrailerSpawner_C", "BP_ObjectSpawner_Vending_C"]);
+      const blocked = new Map();
+      scene.objects.forEach((obj, i) => {
+        const asset = byId.get(obj.asset);
+        if (asset?.category !== "Spawn points" || supported.has(obj.asset.split(".").pop())) return;
+        if (scene.stockTile && obj.stockRef && stockTile()?.placements?.some(p =>
+          p.stockRef === obj.stockRef && p.asset === obj.asset &&
+          ["x","y","z","yaw","pitch","roll","scale","scaleX","scaleY","scaleZ"].every(k =>
+            (obj[k] ?? (k.startsWith("scale") ? 1 : 0)) === (p[k] ?? (k.startsWith("scale") ? 1 : 0))))) return;
+        if (!blocked.has(asset.name)) blocked.set(asset.name, i+1);
+      });
+      const warning = $("pak-spawn-warning");
+      warning.hidden = !blocked.size;
+      warning.textContent = blocked.size ? "Project-only spawn points in this POI include " +
+        Array.from(blocked, ([name, i]) => name + " (#" + i + ")").join(", ") +
+        ". Save a JSON copy and remove these points before exporting." : "";
       pakDialog.returnValue = "";
       pakDialog.showModal();
     };

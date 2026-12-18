@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.10.1">
+<link rel="stylesheet" href="style.css?rev=0.10.2">
 <template id="editor-scripts">
 <script defer src="catalog.js"></script>
 <script defer src="asset-previews.js"></script>
@@ -28,14 +28,14 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.10.1"></script>
+<script type="module" src="web/app.js?rev=0.10.2"></script>
 </head>
 <body>
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.10.1</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.10.2</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -171,7 +171,8 @@
 <dialog id="pak-export-dialog" aria-labelledby="pak-export-heading">
   <form method="dialog">
     <h2 id="pak-export-heading">Export Playable PAK</h2>
-    <p>Exports 45 x 60 m POIs with stock meshes on flat or sculpted desert terrain (experimental, verify in game) or original underground terrain 07, 10, 11 and 12. You can add or move Sand Secret spawners. Keep other imported interactive actors in their original positions. Painted cuts are preview only. Combine projects into one PAK to keep them in the same save.</p>
+    <p>Exports 45 x 60 m POIs with stock meshes on flat or sculpted desert terrain (experimental, verify in game) or original underground terrain 07, 10, 11 and 12. You can add or move item, car, trailer, vending machine and buried secret spawners. New item points use stock loot from the selected base. Keep other imported interactive actors in their original positions. Painted cuts are preview only. Combine projects into one PAK to keep them in the same save.</p>
+    <p id="pak-spawn-warning" role="alert" hidden></p>
     <small>Hidden and locked objects are still included. Visibility and locks only affect editing.</small>
     <label><input id="pak-export-combine" type="checkbox"> Include other saved POI projects</label>
     <div class="actions"><button value="cancel">Cancel</button><button value="export" class="accent">Export PAK</button></div>
