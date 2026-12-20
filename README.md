@@ -6,11 +6,15 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.18.0** · [Draw and grade roads](#draw-and-grade-roads), round corners, level building foundations and inspect slopes. Try [Hillside Bend](examples/Hillside%20Bend.uts-poi.json) to see a pair of inclines meeting a level curve. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
+**New in v0.18.0** · [Draw and grade roads](#draw-and-grade-roads), round corners, level building foundations and inspect slopes. Try [Hillside Bend](examples/Hillside%20Bend.uts-poi.json) to see a pair of inclines meeting a level curve.
 
-**[Baron's POI Creator - Under the Sand Edition · Field Guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf)** · Illustrated PDF, 24 pages. Follow Roadside Diner from layout to F6 testing, export a playable PAK, find your POI in a save and refresh missing spawns. Includes a measured site plan, marker spacing diagrams and a clickable troubleshooting index.
+**[Illustrated field guide v0.18.0](https://21baronth.github.io/utspoicreator/docs/POI_Creator_Field_Guide_0.18.0.pdf)** · 32 pages. Start in Architect with Roadside Diner, lower the curve in Hillside Bend, inspect spawn points, export a lineup and find your POI in a save. Click the contents, bookmarks or troubleshooting rows to jump to a task.
 
-<a href="docs/POI_Creator_Field_Guide_0.12.3.pdf"><img src="docs/poi-creator-field-guide-cover.png" width="590" alt="Open the illustrated POI Creator field guide featuring a vintage architectural drawing of Roadside Diner"></a>
+**[Printable quick reference v0.18.0](https://21baronth.github.io/utspoicreator/docs/POI_Creator_Quick_Reference_0.18.0.pdf)** · Two pages of controls, road grades, marker clearances, test modes and installation paths. Print double-sided in landscape.
+
+<a href="https://21baronth.github.io/utspoicreator/docs/POI_Creator_Field_Guide_0.18.0.pdf"><img src="docs/poi-creator-field-guide-0.18.0.png" width="590" alt="Open the illustrated POI Creator field guide featuring a vintage architectural drawing of Roadside Diner"></a>
+
+For the original toolbars, see the [Classic field guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf).
 
 Created with Codex assistance. The guide cover uses an AI-generated illustration of Roadside Diner.
 
@@ -82,7 +86,7 @@ The report estimates the layout before reading any save. Existing vehicles, disc
 
 Place a **Buried secret spawner** at the sand surface and leave room to dig. From v0.12.3, the flat base and all 22 stock POI templates support these markers. A new world picks locations by chance, so some markers can stay empty.
 
-To test every clear marker, use **F6 Survival** or create a playtest ZIP. To refresh an existing stop, open **Find POIs in a Save** with the matching named Creator PAK. Assign the POI to its current road and save a separate copy. Re-export the PAK first if an earlier export skipped your markers.
+To test every clear marker, use **F6 Survival** or create a playtest ZIP. To refresh an existing stop, open **Find POIs in a Save** with the matching named Creator PAK. Select the POI, choose **Refresh on this road** and save a separate copy. Re-export the PAK first if an earlier export skipped your markers.
 
 Copies add a secret at each marker clear of nearby vehicles, vending machines and existing secrets. They keep partially dug secrets intact. Refreshing can bring back fully excavated secrets, so keep the original save.
 - Select an **Item spawner** to choose an item or use the automatic mix. **Always Spawn** guarantees a placement. The game rolls ordinary spawners when it generates a new world.
@@ -91,7 +95,7 @@ Copies add a secret at each marker clear of nearby vehicles, vending machines an
 
 In a **new world**, the game picks a car marker and a trailer marker across the world. Trailers require world loop 3 or later and no existing trailer. Vending machines roll separately. A marker can stay empty.
 
-From v0.12.2, **edited saves and playtest ZIPs** populate the queued Creator POIs. To refresh an existing stop, use **Find POIs in a Save**, select the matching PAK and assign the POI to its current road. Export a separate copy. The result reports additions and explains skipped vehicle placements.
+**Save edited copy** populates queued Creator POIs. A **playtest ZIP** also includes the selected POI on the displayed road. To refresh an existing stop, open **Find POIs in a Save**, select the matching PAK and POI, then choose **Refresh on this road**. Save a separate copy. The result reports additions and explains skipped vehicle placements.
 
 - The editor adds at most one eligible, undiscovered car across the queued roads. It keeps any existing undiscovered car in place. Roadside cars have their stock body panels and may need parts and fuel.
 - The editor adds at most one small trailer, starting at world loop 3. It leaves an existing trailer where it is.
