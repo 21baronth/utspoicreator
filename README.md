@@ -14,13 +14,30 @@ The online editor downloads the playable PAK through your browser. With the game
 
 Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/tag/v0.5.2), extract the ZIP, and run `POI Creator.exe`. The editor needs a local copy of the game and the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2). The first launch builds its asset previews from the installed game. If Steam detection fails, select `UnderTheSandREDUX-WindowsNoEditor.pak` in the game’s `UnderTheSandREDUX/Content/Paks` folder.
 
+## Test in Game on Windows
+
+From version 0.12.0, press **F6** in a local Windows build. The editor uses the current scene, including unsaved edits. It stages a clean game copy with its own profile and leaves the installed PAKs and original saves alone. Allow space for a temporary copy of the game archive when the Windows temp folder is on another drive.
+
+| Mode | What to do |
+| --- | --- |
+| Flying camera | Open just the POI. Start at the current 3D camera, near the selection, at eye level, overhead or from either side. Pick daylight or low sun. Fly with WASD and look with the mouse. |
+| Survival | Choose a stock world saved on foot and pick a road. The test uses a copy of that checkpoint with the POI assigned and the player on the road facing it. Cars stay where they were. The editor remembers the checkpoint for this session. Choose the save again to refresh it. |
+
+Close the game window with **Alt+F4**, change the scene and press F6 again. Test progress is temporary. Use **Export Playable PAK** to keep a build or test with installed mods.
+
+For other flat plane sizes, **Test in Game** and **Export Playable PAK** open an area picker. Select a landmark first or drag the 45 × 60 m frame. Objects are included by pivot, with red warnings for footprints crossing the edge. Straight roads are trimmed to fit. **Save project copy** downloads the extracted area and keeps the full design open.
+
 ## Export a playable POI
 
-1. Design on a **45 × 60 m** plane, use **Stock POIs → Edit copy**, or open the [Windmill Yard example](examples/Windmill%20Yard.uts-poi.json).
+1. Design on a **45 × 60 m** plane, use **Stock POIs → Edit copy**, or open [Roadside Diner](examples/Roadside%20Diner.uts-poi.json) or [Windmill Yard](examples/Windmill%20Yard.uts-poi.json).
 2. Choose **Export Playable PAK**. Add saved projects and reorder them to build one named PAK with slots starting at `PLACE_23`. **Check export** lists each map, its slot, and any unsupported placements before you write the PAK.
 3. Close the game and copy `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Start a new world for natural generation, or use **Find POIs in a Save** to choose a road.
 
-All 22 stock POIs can be used as templates. Their original heightfields and openings carry over, along with interactive actors kept at their original transforms and supported background actors such as lights and blocking volumes. To preview a generated site in game, **Export supported objects only** can omit procedural roads, new or moved Blueprint actors, and unavailable meshes. The report lists each omission and the project keeps every placement. Freehand terrain cuts, larger planes and world-tile edits remain available in projects.
+All 22 stock POIs can be used as templates. Their original heightfields and openings carry over, along with interactive actors kept at their original transforms and supported background actors such as lights and blocking volumes.
+
+- Flat streets, town roads and dirt paths use stock panels. Straight sections, bends, T junctions and crossings export. Bends use overlapping short panels. On new flat planes, grass is cleared beneath the panels. Dirt uses a plain brown material.
+- Select an **Item spawner** to choose loot from the template or use the automatic mix. The optional **Always Spawn** flag is passed to the game. Automatic loot generation is experimental and depends on the game triggering the spawner.
+- **Export supported objects only** can omit roads that follow uneven terrain, other unsupported actors and unavailable meshes. Click a flagged placement from the open project to select it. The project keeps every placement. Restore hand-painted cuts before export. World-tile edits remain project-only.
 
 The PAK records each project's name. By default, re-exporting against an installed PAK made with this version keeps its named projects in their existing slots and appends new POIs. Keep the existing project names and include all of them. Older PAKs show slot IDs and require the original project order. In the browser, select the full Paks folder to check installed mods and preserve named slots.
 
@@ -38,6 +55,8 @@ In the Windows app or browser, choose **Find POIs in a Save** and select your `.
 To playtest nearby, generate a new world and save in the starting area, then use **Assign to nearest road slot**. You can also assign one POI to a specific road, fill the nearest available stock slots with remaining POIs, or distribute them at random. The editor writes a separate edited copy. Close the game, back up the original, and put the copy in its slot using the original filename. Keep the matching PAK installed. Moving a POI already in the world swaps the old and new assignments.
 
 **Create playtest ZIP** packages the exact PAK, the test checkpoint under its original save-slot filename, and `PLAYTEST.txt` with installation steps, ordered road turns and an approach side when known. Queue a road to choose where the POI goes, or let the bundle keep its current road and choose the nearest free stock slot for a POI that has yet to spawn. To run the same route again, restore the bundled checkpoint. To test a new PAK version on the same road, open that checkpoint with the new PAK and keep the POI's slot ID.
+
+For a shorter walk, enable **Start on foot near the POI** before creating the ZIP. This option needs a known approach and a save made on foot. Only the bundled checkpoint moves the player. The normal edited-save command keeps the original player position.
 
 ## Verification
 
@@ -62,7 +81,7 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 
 | Tool | How to use it |
 | --- | --- |
-| Selection | Shift/Ctrl-click or Shift-drag from empty space to select several objects. Drag to move them. R rotates about the active object. Ctrl+D duplicates and Ctrl+Z undoes a batch. |
+| Selection | Shift/Ctrl-click or Shift-drag from empty space to select several objects. Drag to move them. R rotates about the active object. Ctrl+D duplicates, Ctrl+Z undoes a batch and Ctrl+Y or Ctrl+Shift+Z redoes it. |
 | 3D navigation | Right-drag to orbit the selected model. F centers it without changing zoom. Shift + right-drag pans. A direct mesh hit on an interior prop takes priority over the building shell. |
 | Coordinate arrows | X, Y and Z use the Snap distance, with a 0.01 m step when off. Each step preserves the current offset. You can still type precise coordinates. |
 | 3D handles | Drag the center sphere to move the selection across the XY plane. X moves screen-right, Y moves toward the camera along the ground and Z moves up. The arrow rotates and S scales a single model. **Mirror view** flips the 3D camera horizontally without changing saved coordinates. Hold Shift for fine control. All handles preview live. Release to commit, Esc to cancel, Ctrl+Z to undo. |

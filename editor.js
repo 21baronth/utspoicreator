@@ -6,6 +6,7 @@
     return;
   }
   const STREET = poiProject.street;
+  const ITEM_SPAWNER = "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C";
   const roadTypes = poiProject.roadTypes;
   const roadPicker = $("road-type");
   for (const [id, road] of Object.entries(roadTypes)) roadPicker.add(new Option(road.name, id));
@@ -38,6 +39,7 @@
   let heldYaw = 0;
   const nextYaw = yaw => (((yaw % 360) + 45 + 360) % 360);
   const history = [];
+  const future = [];
   let savedScene = JSON.stringify(scene);
   let zoom = 1, cx = 0, cy = 0, hover = null, gesture = null;
   const canvas = $("map"), ctx = canvas.getContext("2d"), canvas3d = $("map3d");
@@ -82,10 +84,15 @@
   const status = message => { $("status").textContent = message; };
   function updateUndo() {
     $("undo").disabled = !history.length && !streetStart && !lineMode?.start;
+    $("redo").disabled = !future.length || !!streetStart || !!lineMode?.start;
+  }
+  function snapshot(action) {
+    return {scene: structuredClone(scene), selection:[...selection], selected, action};
   }
   function remember(action) {
     queueSave();
-    history.push({scene: structuredClone(scene), selection:[...selection], selected, action});
+    future.length = 0;
+    history.push(snapshot(action));
     if (history.length > 100) history.shift();
     updateUndo();
   }
@@ -99,8 +106,16 @@
       status("Road start cleared");
       return;
     }
-    const previous = history.pop();
+    restoreEdit(history, future, "Undid ");
+  }
+  function redo() {
+    if (gesture?.obj || gesture3d?.obj || walking || handleDrag || streetStart || lineMode?.start) return;
+    restoreEdit(future, history, "Redid ");
+  }
+  function restoreEdit(source, destination, prefix) {
+    const previous = source.pop();
     if (!previous) return;
+    destination.push(snapshot(previous.action));
     scene = previous.scene;
     queueSave();
     setIds(previous.selection,previous.selected);
@@ -109,7 +124,7 @@
     updateUndo();
     scenePanel();
     draw();
-    status("Undid " + previous.action);
+    status(prefix + previous.action);
   }
   function movePlacement(drag, point) {
     if (point.x === drag.obj.x && point.y === drag.obj.y) return;
@@ -499,6 +514,45 @@
       label.append(picker);
       panel.append(label);
     }
+    if (obj.asset === ITEM_SPAWNER) {
+      const table = poiStock.get(scene.stockTile ?? "/Game/_MAPS/_PLACES/PLACE_08")?.loot;
+      if (table) {
+        const label = node("label", "Loot from this template"), picker = node("select");
+        const current = obj.lootRef ?? obj.stockRef;
+        const title = item => item.name.replace(/^_?ITEM_/i,"").replace(/_C$/,"").replace(/_parent$/i,"")
+          .replaceAll("_"," ").replace(/([a-z])([A-Z])/g,"$1 $2") +
+          (item.fixed ? " · fixed" : "") + (item.always ? " · always" : "");
+        const choices = new Map();
+        for (const [ref,item] of Object.entries(table)) {
+          if (!choices.has(title(item)) || +ref === current) choices.set(title(item), ref);
+        }
+        const initial = obj.stockRef ? "Original item" : "Automatic mix";
+        picker.add(new Option(initial,""));
+        for (const [name,ref] of [...choices].sort(([a],[b])=>a.localeCompare(b))) picker.add(new Option(name,ref));
+        if (table[current]) picker.value = String(current);
+        picker.onchange = () => {
+          remember("loot edit");
+          if (picker.value) obj.lootRef = +picker.value;
+          else delete obj.lootRef;
+          delete obj.alwaysSpawn;
+          dirty = true;
+          properties();
+          draw();
+        };
+        label.append(picker);
+        const force = node("input"), toggle = node("label", undefined, "checkbox-label");
+        force.type = "checkbox";
+        force.checked = obj.alwaysSpawn ?? table[current]?.always ?? false;
+        force.onchange = () => {
+          remember("spawn rule");
+          obj.alwaysSpawn = force.checked;
+          dirty = true;
+          draw();
+        };
+        toggle.append(force, "Set game’s Always Spawn flag");
+        panel.append(label, toggle, node("small", "Experimental. The game decides when to generate loot. Previously visited sites may stay empty."));
+      }
+    }
     const actions = node("div", undefined, "actions");
     const copy = node("button", "Duplicate"), remove = node("button", "Delete");
     copy.onclick = duplicateSelection;
@@ -885,6 +939,8 @@
     scene = project;
     clearTimeout(issueTimer); checkScene();
     history.length = 0;
+    future.length = 0;
+    updateUndo();
     savedScene = JSON.stringify(scene);
     fitted2d = fitted3d = false;
     dirty = false;
@@ -954,13 +1010,16 @@
       status("Workshop edits applied");
     }
   };
-  function save() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(scene, null, 2)], {type: "application/json"}));
+  function downloadProject(project) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(project, null, 2)], {type: "application/json"}));
     const link = node("a");
     link.href = url;
-    link.download = (scene.name.replace(/[^\p{L}\p{N}_-]+/gu, "-") || "poi") + ".uts-poi.json";
+    link.download = (project.name.replace(/[^\p{L}\p{N}_-]+/gu, "-") || "poi") + ".uts-poi.json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  function save() {
+    downloadProject(scene);
     savedScene = JSON.stringify(scene);
     dirty = false;
     status("Project download started");
@@ -1358,11 +1417,23 @@
       }
     };
     const useExport = window.setupPoiSave(transport);
-    window.setupPoiExport(transport.exportPak, () => scene, useExport);
+    function inspectIssue(id) {
+      const object = scene.objects.find(item => item.id === id);
+      if (!object) return;
+      exitMode();
+      select(id);
+      focusItem(object);
+      status(titleOf(object) + " selected for review");
+    }
+    const chooseArea = poiArea.setup(() => scene, primary, byId, downloadProject);
+    window.setupPoiExport(transport.exportPak, chooseArea, useExport, inspectIssue);
+    if (api?.test_in_game) window.setupInspection(api, chooseArea, primary, inspectIssue, status,
+      () => in3d ? view.gameCamera() : null);
   }
   setupPlaytest();
   window.addEventListener("pywebviewready", setupPlaytest);
   $("undo").onclick = undo;
+  $("redo").onclick = redo;
   $("fit").onclick = fit;
   roadPicker.onchange = roadShapePicker.onchange = draw;
   $("street").onclick = () => {
@@ -1396,6 +1467,12 @@
     if (document.querySelector("dialog[open]") || $("bcWorkshop")?.shadowRoot?.querySelector("dialog[open]")) return;
     if (handleDrag) { e.preventDefault(); return; }
     if (menu.open && e.key==="Escape") { menu.open=false; return; }
+    if (e.key === "F6" && !$("inspect-game").hidden) {
+      e.preventDefault();
+      walking?.keys.clear();
+      if (!e.repeat) $("inspect-game").click();
+      return;
+    }
     if (walking) {
       if (e.target.closest("input,textarea,[contenteditable=true]")) return;
       if (e.key==="Escape") exitMode();
@@ -1406,10 +1483,11 @@
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
     if (e.key === "Escape") { if (room && !active) exitMode(); select(null); return; }
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z") {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && ["z", "y"].includes(e.key.toLowerCase())) {
       if (e.target.closest("input:not([type=number]),textarea,[contenteditable=true]")) return;
       e.preventDefault();
-      undo();
+      if (e.shiftKey || e.key.toLowerCase() === "y") redo();
+      else undo();
       return;
     }
     if (e.target.closest("input,select,textarea,[contenteditable=true]")) return;

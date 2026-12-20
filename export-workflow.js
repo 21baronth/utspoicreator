@@ -1,4 +1,131 @@
-window.setupPoiExport = function (request, currentProject, useExport) {
+function placementIssues(issues, dialog, focus) {
+  const list = document.createElement("ul");
+  for (const issue of issues) {
+    const row = document.createElement("li");
+    const label = "#" + issue.index + " · " + issue.reason + " · " + issue.asset;
+    if (focus && issue.id) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "placement-issue";
+      button.textContent = label;
+      button.title = "Select in scene";
+      button.onclick = () => { dialog.close(); focus(issue.id); };
+      row.append(button);
+    } else row.textContent = label;
+    list.append(row);
+  }
+  return list;
+}
+
+window.setupInspection = function (api, chooseArea, primary, focus, status, getCamera) {
+  const open = document.getElementById("inspect-game");
+  const dialog = document.getElementById("inspection");
+  const field = name => document.getElementById("inspection-" + name);
+  const launch = field("launch"), message = field("message"), view = field("view");
+  const omit = field("omit"), light = field("light"), report = field("report");
+  const mode = field("mode"), road = field("road"), choose = field("choose");
+  let preparing = false, project, target, camera;
+  const survival = () => mode.value === "survival";
+  function updateControls() {
+    field("fly").hidden = survival();
+    field("survival").hidden = !survival();
+    for (const control of [launch, field("close"), view, light, omit, mode, road, choose]) control.disabled = preparing;
+    if (!road.value) {
+      road.disabled = true;
+      if (survival()) launch.disabled = true;
+    }
+    launch.textContent = survival() ? "Launch survival" : "Launch preview";
+  }
+  mode.onchange = () => { message.textContent = ""; updateControls(); };
+  choose.onclick = async () => {
+    preparing = true;
+    updateControls();
+    message.textContent = "Reading road approaches…";
+    try {
+      const result = await api.choose_test_save();
+      message.textContent = "";
+      if (result.cancelled) return;
+      if (result.error) throw new Error(result.error);
+      choose.textContent = "Change save · " + result.name;
+      road.replaceChildren(...result.roads.map(row => new Option(row.road + " · ~" + row.distance + " m", row.slot)));
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      preparing = false;
+      updateControls();
+    }
+  };
+
+  async function watch() {
+    try {
+      const result = await api.inspection_status();
+      if (result.running) {
+        setTimeout(watch, 1400);
+        return;
+      }
+      if (result.exitCode) status("Game preview exited with code " + result.exitCode + ".");
+      else status("Game preview closed. Press F6 to test your edits.");
+    } catch (error) {
+      status(error.message);
+    }
+    open.disabled = false;
+    open.textContent = "Test in Game";
+  }
+
+  open.hidden = false;
+  open.onclick = () => chooseArea("Test area", (copy,center) => {
+    project = copy;
+    const id = primary()?.id;
+    target = project.objects.find(o => o.id === id);
+    camera = getCamera();
+    if (camera) { camera.x -= center.x; camera.y -= center.y; }
+    field("project").textContent = project.name + " · " + project.objects.length + " placements";
+    const selected = view.querySelector('[value="selection"]');
+    selected.disabled = !target;
+    view.querySelector('[value="camera"]').disabled = !camera;
+    if (view.selectedOptions[0].disabled) view.value = "overview";
+    omit.checked = false;
+    report.replaceChildren();
+    message.textContent = "";
+    updateControls();
+    dialog.showModal();
+  });
+  field("close").onclick = () => dialog.close();
+  dialog.addEventListener("cancel", event => { if (preparing) event.preventDefault(); });
+  launch.onclick = async () => {
+    preparing = true;
+    updateControls();
+    report.replaceChildren();
+    message.textContent = "Building the map and preparing a temporary game copy…";
+    try {
+      const result = await api.test_in_game(project, {
+        view:view.value, light:light.value, omitUnsupported:omit.checked, target:target ?? null, camera,
+        survival:survival(), slot:Number(road.value)
+      });
+      if (result.error) throw new Error(result.error);
+      const map = result.maps[0];
+      if (map.error) {
+        message.textContent = map.error;
+        if (map.unsupported?.length) report.append(placementIssues(map.unsupported, dialog, focus));
+        return;
+      }
+      dialog.close();
+      open.disabled = true;
+      open.textContent = "Preview running";
+      const skipped = map.unsupported?.length || 0;
+      const where = result.road ? " · " + result.road + " · ~" + result.distance + " m away" : "";
+      status("Launching " + map.name + where + (skipped ? " · " + skipped + " skipped" : "") + " · Alt+F4 closes the game preview");
+      setTimeout(watch, 1400);
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      preparing = false;
+      updateControls();
+    }
+  };
+};
+
+window.setupPoiExport = function (request, chooseArea, useExport, focus) {
   const $ = id => document.getElementById("pak-export-" + id);
   const open = document.getElementById("export-pak");
   const dialog = $("dialog"), status = $("status"), report = $("report");
@@ -47,17 +174,14 @@ window.setupPoiExport = function (request, currentProject, useExport) {
     for (const map of result.maps) {
       const row = document.createElement("li");
       row.textContent = map.slot + " · " + map.name + " · " +
-        (map.error ?? (map.meshes + " meshes, " + map.retained + " original actors retained"));
+        (map.error ?? (map.meshes + " meshes" + (map.roads ? " including " + map.roads + " roads" : "") +
+          (map.spawners ? ", " + map.spawners + " item spawners" : "") + ", " + map.retained + " original actors retained"));
       if (map.unsupported?.length) {
         const details = document.createElement("details");
         const summary = document.createElement("summary");
         summary.textContent = map.unsupported.length + (map.error ? " unsupported" : " omitted") + " placements";
-        const issues = document.createElement("ul");
-        for (const issue of map.unsupported) {
-          const line = document.createElement("li");
-          line.textContent = "#" + issue.index + " · " + issue.reason + " · " + issue.asset;
-          issues.append(line);
-        }
+        const active = projects.includes(activeProject) && map.name === activeProject.name.trim();
+        const issues = placementIssues(map.unsupported, dialog, active ? focus : null);
         details.append(summary, issues);
         row.append(details);
       }
@@ -95,12 +219,12 @@ window.setupPoiExport = function (request, currentProject, useExport) {
   }
 
   let activeProject;
-  open.onclick = () => {
-    activeProject = structuredClone(currentProject());
+  open.onclick = () => chooseArea("Check area", project => {
+    activeProject = structuredClone(project);
     projects = [activeProject];
     invalidate();
     dialog.showModal();
-  };
+  });
   open.hidden = false;
   $("add").onclick = () => $("files").click();
   $("files").onchange = async () => {

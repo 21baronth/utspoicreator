@@ -3,6 +3,8 @@
 Usage: python tests/playtest-export.py <stock-pak> <game-save>
 """
 import json
+import math
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -12,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Desktop"))
 
 from playable_pak import OUTPUT, build_playable_pak, read_manifest
-from save_pois import inspect_with_pak, rewrite_save, write_playtest_bundle
+from save_pois import SAVE_CLASS, field, fields, inspect_with_pak, read_world, rewrite_save, write_playtest_bundle
 
 
 def check(stock, save):
@@ -60,6 +62,31 @@ def check(stock, save):
             assert archive.read("SaveGames/" + save.name) == copy
         assert save.read_bytes() == original
         print("Playtest ZIP preserves exact PAK, pinned save and route card.")
+        walk = write_playtest_bundle(bundle, original, stock, output, save.name, output.name,
+                                     target, [assignment], on_foot=True)
+        with ZipFile(bundle) as archive:
+            moved = archive.read("SaveGames/" + save.name)
+            assert "On-foot start" in archive.read("PLAYTEST.txt").decode()
+        template, chunks, position, _ = read_world(moved)
+        assert chunks == read_world(copy)[1] and len(moved) == len(copy)
+        start = nearest["anchor"]["onFoot"]
+        assert walk["walkDistance"] == start["distance"]
+        for coord, key in zip(position, "xyz"):
+            assert abs(coord-100*start[key]) < .1
+        top, _ = fields(moved, moved.index(SAVE_CLASS)+len(SAVE_CLASS), len(moved))
+        hero = field(top, "SavedHero", "StructProperty")
+        player, _ = fields(moved, hero.value, hero.end)
+        transform = field(player, "HeroPosition", "StructProperty", "Transform")
+        pose, _ = fields(moved, transform.value, transform.end)
+        rotation = field(pose, "Rotation", "StructProperty", "Quat")
+        _, _, z, w = struct.unpack_from("<4f", moved, rotation.value)
+        assert math.isclose(2*math.atan2(z,w),start["yaw"],abs_tol=1e-6)
+        restored = bytearray(moved)
+        for name in ("Translation", "Rotation"):
+            tag = pose[name]
+            restored[tag.value:tag.end] = copy[tag.value:tag.end]
+        assert restored == copy and save.read_bytes() == original
+        print("The on-foot ZIP only changes the player pose in its copy of the pinned save.")
 
 
 if __name__ == "__main__":

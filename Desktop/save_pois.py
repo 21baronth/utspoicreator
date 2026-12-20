@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import heapq
 import math
 import re
+import struct
 from pathlib import PurePath
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
@@ -302,6 +303,19 @@ def road_instructions(route, anchor):
     return steps, approach
 
 
+def roadside_start(tile):
+    """Choose a road center sample outside the footprint of the streamed POI."""
+    x, y = tile["anchors"][0][:2]
+    candidates = []
+    for strip in tile["roads"]:
+        for row in strip:
+            u, v, z = ((a+b)/2 for a, b in zip(row[:3], row[3:]))
+            distance = math.hypot(u-x, v-y)
+            if 40 <= distance <= 160 and max(abs(u), abs(v)) <= 374 and math.isfinite(z):
+                candidates.append((distance, u, v, z))
+    return min(candidates) if candidates else None
+
+
 def poi_anchors(stock, chunks, yaws):
     from build_stock_tiles import read_tile
 
@@ -317,17 +331,26 @@ def poi_anchors(stock, chunks, yaws):
         tile = read_tile(CookedBlueprint(data[name], data[name[:-5] + ".uexp"]), name, {}, {})
         if tile and len(tile["anchors"]) == 1:
             x, y, *_ = tile["anchors"][0]
-            anchors[road] = (x + tile["origin"][0], y + tile["origin"][1])
+            anchors[road] = (x, y, tile["origin"], roadside_start(tile))
     result = {}
     for chunk in chunks:
         if chunk["road"] not in anchors or chunk["slot"] not in yaws:
             continue
-        x, y = anchors[chunk["road"]]
+        x, y, origin, start = anchors[chunk["road"]]
         yaw = math.radians(yaws[chunk["slot"]])
         c, s = math.cos(yaw), math.sin(yaw)
-        origin_x, origin_y, _ = chunk["location"]
-        result[chunk["slot"]] = {"x": round(origin_x / 100 + x * c - y * s),
-                                  "y": round(origin_y / 100 + x * s + y * c)}
+        origin_x, origin_y, origin_z = chunk["location"]
+        def world(a, b):
+            u, v = a + origin[0], b + origin[1]
+            return origin_x/100 + u*c - v*s, origin_y/100 + u*s + v*c
+        ax, ay = world(x, y)
+        anchor = {"x": round(ax), "y": round(ay)}
+        if start:
+            distance, u, v, z = start
+            px, py = world(u, v)
+            anchor["onFoot"] = {"x": px, "y": py, "z": origin_z/100 + z + 1.65,
+                                "yaw": math.atan2(ay-py, ax-px), "distance": round(distance)}
+        result[chunk["slot"]] = anchor
     return result
 
 
@@ -406,7 +429,26 @@ def rewrite_save(data, assignments, maps, *, allow_unchanged=False):
     return bytes(output)
 
 
-def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, assignments=()):
+def position_hero(data, start):
+    """Move only the copied player's translation and orientation for an on-foot test."""
+    top, _ = fields(data, data.index(SAVE_CLASS) + len(SAVE_CLASS), len(data))
+    hero = field(top, "SavedHero", "StructProperty")
+    player, _ = fields(data, hero.value, hero.end)
+    transform = field(player, "HeroPosition", "StructProperty", "Transform")
+    pose, _ = fields(data, transform.value, transform.end)
+    location = field(pose, "Translation", "StructProperty", "Vector")
+    rotation = field(pose, "Rotation", "StructProperty", "Quat")
+    vector(data, location)
+    if rotation.end-rotation.value != 16:
+        raise ValueError("This save does not have a supported player orientation.")
+    result = bytearray(data)
+    heading = start["yaw"]/2
+    struct.pack_into("<3f", result, location.value, *(100 * start[k] for k in ("x", "y", "z")))
+    struct.pack_into("<4f", result, rotation.value, 0, 0, math.sin(heading), math.cos(heading))
+    return bytes(result)
+
+
+def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, assignments=(), *, on_foot=False):
     """Write the matched PAK, repeatable test checkpoint and driving instructions."""
     for filename, extension in ((save_name, ".sav"), (pak_name, ".pak")):
         if (not isinstance(filename, str) or PurePath(filename).suffix.casefold() != extension
@@ -435,6 +477,14 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
     if missing:
         raise ValueError("The selected PAK is missing maps used by this save: " + ", ".join(missing))
 
+    start = None
+    if on_foot:
+        target = next(slot for slot in slots if slot["slot"] == destination)
+        start = (target["anchor"] or {}).get("onFoot")
+        if not start:
+            raise ValueError("No reliable starting point on this road. Queue a different road or disable the on-foot start.")
+        edited = position_hero(edited, start)
+        slots = inspect_save(edited, stock)
     checkpoints = []
     slots_by_id = {slot["slot"]: slot for slot in slots}
     for item in assignments:
@@ -447,7 +497,8 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         "1. Close the game and back up the matching save slot and any PAK this ZIP replaces.",
         f"2. Copy PAKs/{pak_name} beside the stock PAK in UnderTheSandREDUX/Content/Paks.",
         f"3. Copy SaveGames/{save_name} to the game's Saved/SaveGames folder using its included filename.",
-        "4. Load that save slot. Use the route below to drive from its saved position.",
+        (f"4. Load the slot on foot about {start['distance']} m from the POI, facing it. Vehicles stay behind."
+         if start else "4. Load that save slot. Use the route below to drive from its saved position."),
         "5. To repeat the same test after driving, close the game and restore the save from this ZIP.", "",
     ]
     for checkpoint in [primary, *(row for row in checkpoints if row is not primary)]:
@@ -457,6 +508,9 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         ])
         if (anchor := checkpoint["anchor"]) is not None:
             lines.append(f"POI attachment X {anchor['x']} m, Y {anchor['y']} m.")
+        if start and checkpoint is primary:
+            lines.extend([f"On-foot start X {start['x']:.1f} m, Y {start['y']:.1f} m. Walk toward the POI.", ""])
+            continue
         if checkpoint["distance"] is None:
             lines.append("No connected route was resolved from the saved player position.")
         else:
@@ -470,4 +524,7 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         archive.write(pak, f"PAKs/{pak_name}", compress_type=ZIP_STORED)
         archive.writestr(f"SaveGames/{save_name}", edited)
         archive.writestr("PLAYTEST.txt", "\n".join(lines))
-    return {"place": place, "name": primary["name"], "road": primary["road"], "slot": destination}
+    summary = {"place": place, "name": primary["name"], "road": primary["road"], "slot": destination}
+    if start:
+        summary["walkDistance"] = start["distance"]
+    return summary

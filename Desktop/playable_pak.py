@@ -16,6 +16,7 @@ from PakKit import (CookedBlueprint, EXPORT_RECORD_SIZE, MAGIC, make_patch_pak,
                     name_hashes, pack, read, read_base_assets, read_string, tag_header, unpack)
 from cooked_properties import export_data, property_list
 from stock_reader import exports, index, extract
+from road_export import panels, clear_road_grass
 
 CONTENT = "UnderTheSandREDUX/Content/"
 CONTROLLER = CONTENT + "_MAPS/CONT_Level"
@@ -195,24 +196,29 @@ def patch_count(controller, total):
     return {CONTROLLER + ".uasset": bytes(c.header), CONTROLLER + ".uexp": bytes(c.exports)}
 
 
-def mesh_import(c, path, name):
+def mesh_import(c, path, name, kind="StaticMesh"):
     """Resolve the full package and object pair, allowing duplicate short names."""
     count, start = unpack("2i", c.header, 65)
     rows = list(struct.iter_unpack("<7i", c.header[start:start + count * 28]))
     package = next((-i for i, row in enumerate(rows, 1)
                     if row[4] == 0 and c.names[row[5]] == path), None)
     mesh = next((-i for i, row in enumerate(rows, 1)
-                 if row[4] == package and c.names[row[5]] == name and c.names[row[2]] == "StaticMesh"), None)
+                 if row[4] == package and c.names[row[5]] == name and c.names[row[2]] == kind), None)
     if mesh:
         return mesh
-    c.append_names([path, name])
+    c.append_names([path, name, kind])
     added = []
     if package is None:
         added.append(c.fname(CORE) + c.fname("Package") + pack("i", 0) + c.fname(path))
         package = -count - 1
         c.imports.append(path)
-    added.append(c.fname(ENGINE) + c.fname("StaticMesh") + pack("i", package) + c.fname(name))
+    added.append(c.fname(ENGINE) + c.fname(kind) + pack("i", package) + c.fname(name))
     c.imports.append(name)
+    append_import_records(c, added)
+    return -len(c.imports)
+
+
+def append_import_records(c, added):
     records = b"".join(added)
     for i in range(c.export_count):
         at = c.export_offset + i * EXPORT_RECORD_SIZE + 36
@@ -223,7 +229,6 @@ def mesh_import(c, path, name):
     struct.pack_into("<i", c.header, 65, len(c.imports))
     c.header[c.export_offset:c.export_offset] = records
     c.export_offset += len(records)
-    return -len(c.imports)
 
 
 def transform_fields(c, obj, origin):
@@ -276,8 +281,12 @@ def append_actors(c, level, keep, count_at, old_count, groups):
     next_dep = dep_base + len(actors)
     next_payload = len(header) + table_growth + 4 * len(new_deps) + len(c.exports) - 4
     for donor, outer, name, body, category_counts, dependencies in entries:
-        at = table + (donor - 1) * EXPORT_RECORD_SIZE
+        number = donor if isinstance(donor, int) else donor[0]
+        at = table + (number - 1) * EXPORT_RECORD_SIZE
         record = bytearray(header[at:at + EXPORT_RECORD_SIZE])
+        if isinstance(donor, tuple):
+            _, cls, template = donor
+            struct.pack_into("<iii", record, 0, cls, 0, template)
         struct.pack_into("<i", record, 12, outer)
         record[16:24] = c.fname(name)
         struct.pack_into("<qq", record, 28, len(body), next_payload)
@@ -315,12 +324,18 @@ def rename_template(c, name, source):
         start += length + 8
 
 
-def mesh_group(c, level, donor, component, label, obj, mesh, first, origin):
+def mesh_group(c, level, donor, component, label, obj, mesh, first, origin, material=None):
     def ref(name, value):
         return tag_header(c, name, "ObjectProperty", 4) + pack("i", value)
     none = c.fname("None")
     actor_body = ref("StaticMeshComponent", first + 1) + ref("RootComponent", first + 1) + none + bytes(4)
-    mesh_body = ref("StaticMesh", mesh) + transform_fields(c, obj, origin) + none + bytes(8)
+    materials = ()
+    override = b""
+    if material:
+        c.append_names(["OverrideMaterials", "ArrayProperty"])
+        materials = (mesh_import(c, *material),)
+        override = tag_header(c, "OverrideMaterials", "ArrayProperty", 8, c.fname("ObjectProperty")) + pack("ii", 1, *materials)
+    mesh_body = ref("StaticMesh", mesh) + override + transform_fields(c, obj, origin) + none + bytes(8)
     def refs(number):
         at = c.export_offset + (number - 1) * EXPORT_RECORD_SIZE
         return unpack("i", c.header, at)[0], unpack("i", c.header, at + 8)[0]
@@ -328,11 +343,54 @@ def mesh_group(c, level, donor, component, label, obj, mesh, first, origin):
     comp_cls, comp_template = refs(component)
     return [(donor, level, label, actor_body, (0, 1, 3, 1),
              (first + 1, actor_cls, actor_template, comp_template, level)),
-            (component, first, "StaticMeshComponent0", mesh_body, (0, 2, 2, 1),
-             (mesh, actor_template, comp_cls, comp_template, first))]
+            (component, first, "StaticMeshComponent0", mesh_body, (0, 2 + len(materials), 2, 1),
+             (mesh, *materials, actor_template, comp_cls, comp_template, first))]
 
 
-def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, report=None):
+ITEM_SPAWNER = "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C"
+
+
+def spawner_group(c, level, source, label, obj, first, origin):
+    """Clone a template's loot actor, including its Blueprint-created component graph."""
+    actor = payload_at(c, source)
+    fields, _ = property_list(c, actor)
+    arrow, cube = (unpack("i", actor, fields[k].value)[0] for k in ("Arrow", "Cube"))
+    remap = {source: first, arrow: first + 1, cube: first + 2}
+    for key, ref in (("Arrow", arrow), ("Cube", cube), ("RootComponent", cube)):
+        struct.pack_into("<i", actor, fields[key].value, remap[ref])
+    components = fields["BlueprintCreatedComponents"]
+    if unpack("3i", actor, components.value) != (2, cube, arrow):
+        raise ValueError("Unrecognized stock item spawner components.")
+    struct.pack_into("<2i", actor, components.value + 4, remap[cube], remap[arrow])
+    if "alwaysSpawn" in obj:
+        if type(obj["alwaysSpawn"]) is not bool:
+            raise ValueError("Invalid item spawner setting.")
+        if "AlwaysSpawn" in fields:
+            actor[fields["AlwaysSpawn"].start+24] = int(obj["alwaysSpawn"])
+        elif obj["alwaysSpawn"]:
+            c.append_names(["AlwaysSpawn", "BoolProperty"])
+            at = fields["RootComponent"].start
+            actor[at:at] = tag_header(c, "AlwaysSpawn", "BoolProperty", 0, b"\x01")
+
+    pointer = payload_at(c, arrow)
+    props, _ = property_list(c, pointer)
+    struct.pack_into("<i", pointer, props["AttachParent"].value, remap[cube])
+    root = payload_at(c, cube)
+    props, _ = property_list(c, root)
+    root[props["RelativeLocation"].start:props["UCSSerializationIndex"].start] = transform_fields(c, obj, origin)
+
+    def entry(donor, outer, name, body):
+        record = c.export_offset + (donor - 1) * EXPORT_RECORD_SIZE
+        offset, *counts = unpack("5i", c.header, record + 84)
+        start = unpack("i", c.header, 189)[0] + 4 * offset
+        dependencies = unpack(f"{sum(counts)}i", c.header, start)
+        return donor, outer, name, body, counts, tuple(remap.get(ref, ref) for ref in dependencies)
+
+    return [entry(source, level, label, actor), entry(arrow, first, "Arrow", pointer),
+            entry(cube, first, "Cube", root)]
+
+
+def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, report=None, preview=None):
     if not isinstance(project, dict) or project.get("schema") != "uts-poi" or project.get("version") != 1:
         raise ValueError("Choose a POI Creator version 1 project.")
     plane = project.get("plane", {})
@@ -346,15 +404,17 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
     stem = CONTENT + tile.removeprefix("/Game/") if tile else TEMPLATE
     c = CookedBlueprint(base[stem + ".umap"], base[stem + ".uexp"])
     originals, holes, expected, origin = {}, [], 95, (0.5, 0)
+    uneven = False
     if tile:
         from build_stock_tiles import read_tile
         terrain = read_tile(c, stem+".umap", None, None, True)
+        uneven = terrain["zRange"] != [0, 0]
         originals = {o["stockRef"]: o for o in terrain["placements"]}
         holes, expected, origin = terrain["holes"], STOCK_TEMPLATES[tile][0], terrain["origin"]
     if project.get("holes", holes) != holes:
         raise ValueError("Painted cuts are preview only. Restore the original openings in Terrain before export.")
     rename_template(c, name, stem.rsplit("/", 1)[-1])
-    c.append_names(["RelativeScale3D", "StaticMeshComponent0"] + [f"POI_Placement_{i}" for i in range(len(objects))])
+    c.append_names(["RelativeScale3D", "StaticMeshComponent0"])
     rows = {row[0]: row for row in exports(c)}
     def kind(i):
         ref = rows[i][3]
@@ -384,7 +444,10 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
         auxiliary = {"BlockingVolume", "PostProcessVolume", "AudioVolume", "PointLight",
                      "DecalActor", "InstancedFoliageActor"}
         keep.extend(i for i in old if i and i not in originals and kind(i) in auxiliary)
-    groups, retained, issues = [], set(), []
+    sources = [i for i in old if i and kind(i) == "BP_ItemSpawner_C"]
+    standard = [i for i in sources if "AlwaysSpawn" not in property_list(c, payload_at(c, i))[0]]
+    meshes, spawners, retained, issues, roads = [], [], set(), [], 0
+    road_surfaces = []
     for i, obj in enumerate(objects):
         if not isinstance(obj, dict):
             raise ValueError(f"Placement {i + 1} is not an object.")
@@ -395,7 +458,7 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
         original = originals.get(ref) if type(ref) is int else None
         if original and ref in old and ref not in retained and obj.get("asset") == original["asset"]:
             defaults = {"pitch": 0, "roll": 0, "scaleX": 1, "scaleY": 1, "scaleZ": 1}
-            if all(obj.get(k, defaults.get(k)) == original.get(k, defaults.get(k))
+            if "lootRef" not in obj and "alwaysSpawn" not in obj and all(obj.get(k, defaults.get(k)) == original.get(k, defaults.get(k))
                    for k in ("x", "y", "z", "yaw", "scale", *defaults)):
                 retained.add(ref)
                 continue
@@ -404,29 +467,62 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
                 or any(not 0 < abs(n) <= 100 for n in values[7:])):
             raise ValueError(f"Placement {i + 1} has an invalid transform.")
         asset = obj.get("asset", "")
-        reference = mesh_resolver(asset) if isinstance(asset, str) else None
-        if not reference:
-            reason = ("Procedural road" if asset == "uts-poi:street"
-                      else "Asset is not an available stock static mesh")
-            issues.append({"index": i + 1, "id": obj.get("id"), "asset": asset, "reason": reason})
-            continue
-        mesh = mesh_import(c, *reference)
-        groups.append(mesh_group(c, level, donor, component, f"POI_Placement_{i}", obj, mesh,
-                                 c.export_count + len(groups) * 2 + 1, origin))
+        try:
+            if asset == ITEM_SPAWNER:
+                source = obj.get("lootRef", ref if original and original["asset"] == asset else None)
+                if source is None and standard:
+                    source = standard[len(spawners) % len(standard)]
+                if type(source) is not int or source not in sources:
+                    raise ValueError("Choose an item from this POI's loot list")
+                spawners.append((obj, source))
+                continue
+            road = asset == "uts-poi:street"
+            parts = panels(obj, uneven) if road else [(obj, None)]
+            resolved = []
+            for part, material in parts:
+                key = part.get("asset")
+                reference = mesh_resolver(key) if isinstance(key, str) else None
+                if not reference:
+                    raise ValueError("Asset is not an available stock static mesh")
+                resolved.append((part, reference, material))
+            meshes.extend(resolved)
+            if road:
+                road_surfaces.extend(part for part, _, _ in resolved)
+            roads += int(road)
+        except ValueError as error:
+            issues.append({"index": i + 1, "id": obj.get("id"), "asset": asset, "reason": str(error)})
+        if len(meshes) > 4000:
+            raise ValueError("Road panels and placements exceed 4,000 meshes. Shorten or remove roads.")
     if report is not None:
-        report.update(meshes=len(groups), retained=len(retained), unsupported=issues)
+        report.update(meshes=len(meshes), roads=roads, spawners=len(spawners), retained=len(retained), unsupported=issues)
     if issues and not omit_unsupported:
         first = issues[0]
         raise ValueError(f"{len(issues)} unsupported placement(s). Placement {first['index']}: "
                          f"{first['reason']} ({first['asset']}).")
-    if not groups and not retained:
+    if not meshes and not spawners and not retained:
         raise ValueError("No playable placements remain.")
+    if not tile and roads:
+        clear_road_grass(c, (rows[i] for i in rows if kind(i) == "LandscapeComponent"), road_surfaces)
+    c.append_names([f"POI_Placement_{i}" for i in range(len(meshes))])
+    groups = []
+    for i, (obj, reference, material) in enumerate(meshes):
+        mesh = mesh_import(c, *reference)
+        groups.append(mesh_group(c, level, donor, component, f"POI_Placement_{i}", obj, mesh,
+                                 c.export_count + i * 2 + 1, origin, material))
     keep = [ref for ref in old if ref in keep or ref in retained]
+    c.append_names([f"POI_Loot_{i}" for i in range(len(spawners))])
+    first = c.export_count + len(meshes) * 2 + 1
+    for i, (obj, source) in enumerate(spawners):
+        groups.append(spawner_group(c, level, source, f"POI_Loot_{i}", obj, first, origin))
+        first += 3
+    if preview is not None:
+        from test_scene import inspection_actors
+        groups.extend(inspection_actors(c, level, donor, component, first, preview, origin))
     append_actors(c, level, keep, count_at, count, groups)
     return bytes(c.header), bytes(c.exports)
 
 
-def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, preserve_slots=True):
+def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, preserve_slots=True, preview=None):
     """Cook a dry run when output is omitted. A failed batch writes no PAK."""
     if not 1 <= len(projects) <= 77:
         raise ValueError("Choose 1–77 projects for the same PAK.")
@@ -442,7 +538,9 @@ def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, pr
             raise ValueError(f"Give each project a distinct name. Duplicate: {name}")
         by_name[key] = project
     installed = pak.parent / OUTPUT
-    if preserve_slots and installed.is_file():
+    if preview is not None and len(projects) != 1:
+        raise ValueError("Test one POI at a time.")
+    if preview is None and preserve_slots and installed.is_file():
         _, existing = read_manifest(installed)
         order = [row["name"].strip().casefold() for row in existing.get("maps", [])]
         missing = [row["name"] for row, key in zip(existing.get("maps", []), order) if key not in by_name]
@@ -474,8 +572,12 @@ def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, pr
             checked[asset] = (path, name) if is_mesh else None
             return checked[asset]
 
-        controller, source, occupied = effective_controller(pak, {key: base[key] for key in CONTROLLER_FILES})
-        payloads = patch_count(controller, len(projects))
+        if preview is None:
+            controller, source, occupied = effective_controller(pak, {key: base[key] for key in CONTROLLER_FILES})
+            payloads = patch_count(controller, len(projects))
+        else:
+            # The inspection map is the only level in its own profile.
+            payloads, source, occupied = {}, None, set()
         maps = []
         occupied = occupied | {key.casefold() for key in entries}
         for number, project in enumerate(projects, 23):
@@ -487,7 +589,7 @@ def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, pr
                 if any(key.endswith(f"/{name.lower()}.{ext}") for key in occupied for ext in ("umap", "uexp")):
                     raise ValueError(f"A mounted PAK already contains files for {name}.")
                 header, body = cook_project(base, mesh_resolver, project, name,
-                                            omit_unsupported=omit_unsupported, report=row)
+                                            omit_unsupported=omit_unsupported, report=row, preview=preview)
                 payloads.update({stem + ".umap": header, stem + ".uexp": body})
             except ValueError as error:
                 row["error"] = str(error)

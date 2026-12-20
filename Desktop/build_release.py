@@ -15,13 +15,13 @@ EDITOR_FILES = (
     "index.html", "style.css", "asset-categories.js", "project.js", "nature-assets.js",
     "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "poi-generator.js",
     "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
-    "export-workflow.js", "save-workflow.js",
+    "export-workflow.js", "save-workflow.js", "area-export.js",
 )
 DESKTOP_FILES = (
     "poi_desktop.py", "playable_pak.py", "PakKit.py", "cooked_properties.py",
     "prepare_game_assets.py", "stock_reader.py", "BadgerGeometry.py", "build_catalog.py",
     "build_previews.py", "build_scene_meshes.py", "build_stock_tiles.py", "stock_materials.py",
-    "save_pois.py",
+    "save_pois.py", "inspection.py", "test_scene.py", "road_export.py",
 )
 LICENSE_PACKAGES = ("bottle", "cffi", "clr-loader", "cryptography", "Pillow", "pycparser",
                     "PyInstaller", "pythonnet", "pywebview", "typing-extensions")
@@ -76,6 +76,9 @@ def build():
         with ZipFile(output, "w", ZIP_DEFLATED) as archive:
             archive.write(stage / "out" / f"{name}.exe", f"{name}.exe")
             archive.write(DESKTOP / "README.txt", "README.txt")
+            for name in ("Windmill Yard", "Roadside Diner"):
+                filename = f"examples/{name}.uts-poi.json"
+                archive.write(ROOT / filename, filename)
             add_licenses(archive)
         print(f"Release: {output} ({output.stat().st_size / 1_000_000:.2f} MB)")
 

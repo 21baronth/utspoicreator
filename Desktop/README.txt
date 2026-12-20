@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.11.0
+UNDER the SAND POI Creator 0.12.0
 Community Windows release
 
 Requirements
@@ -13,8 +13,10 @@ Getting started
 3. Wait for first-run setup to finish. The editor opens in its own window.
    Later launches use the local cache. The editor works offline after setup.
 4. Use Open project and Save project for .uts-poi.json files.
+5. Try examples/Roadside Diner.uts-poi.json and press F6.
 
 Editing
+- Ctrl+Z undoes an edit. Ctrl+Y or Ctrl+Shift+Z redoes it.
 - Layout switches between Classic (default), Studio, Canvas and Survey.
 - Shift-click adds objects. Shift-drag empty space to box-select.
 - Ctrl+G groups, Ctrl+Shift+G ungroups and Alt-click selects one member.
@@ -44,12 +46,29 @@ Workshop. Stock meshes, textures, 258 stock tiles and 22 stock POIs are read
 from your own installation. Optional add-on vehicle previews are excluded
 from this community package.
 
+Test in Game (F6)
+Use your installed game as the source. The editor tests unsaved edits in a
+clean temporary copy with a private profile. Other mods are left out. Allow
+room for the stock archive if Windows temp storage is on another drive.
+- Flying camera opens the POI alone. Choose daylight or low sun and a
+  starting view. Use WASD and the mouse. Survival systems are inactive.
+- Survival starts on a road facing the POI. Choose a stock world saved on
+  foot, then select a road. Vehicles stay at their saved locations. The
+  checkpoint is reused for this session until you choose another file.
+Close with Alt+F4. Progress in the test copy is discarded.
+On larger blank planes, center the 45 x 60 m frame around a selection or
+drag it on the map. Straight roads are trimmed. Red footprints may overhang.
+Save project copy keeps the full design open.
+
 Playable PAK export
 Use a new 45 x 60 m plane or edit a copy of any of the 22 stock POIs.
 Choose Export Playable PAK, add other saved projects to the lineup and run
 Check export. The report shows the names, map IDs and unsupported placements.
-Export supported objects only makes a mesh-only playtest when the design has
-procedural roads or unsupported actors. Stock terrain and openings copy over.
+Flat roads, bends, T junctions and crossings use stock meshes. Select an
+item spawner to choose a template item or set the game's Always Spawn flag.
+Automatic loot generation is experimental. Export supported objects only can
+skip terrain-following roads and unsupported actors. Click a flagged
+placement to review it. Stock terrain and openings copy over.
 With the game closed, copy the generated file beside the stock PAK in
 UnderTheSandREDUX\Content\Paks. Keep the existing project names if re-exporting
 an installed named PAK. Older PAKs require the original project order.
@@ -65,6 +84,8 @@ Create playtest ZIP packages the PAK, repeatable save checkpoint and
 PLAYTEST.txt with driving directions. Queue a specific road or let the bundler
 keep the existing assignment and choose the nearest free road for a new POI.
 Restore the bundled checkpoint to drive the same route again.
+Start on foot near the POI moves only the player in the bundled save copy.
+Use a save made on foot. The normal edited copy leaves the player in place.
 
 Troubleshooting and removal
 Setup writes a log to %LOCALAPPDATA%\UTS POI Creator\setup.log. The first

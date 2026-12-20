@@ -2,7 +2,7 @@ const runtimeURL = "https://cdn.jsdelivr.net/pyodide/v0.28.3/full/";
 const pythonFiles = [
   "playable_pak.py", "cooked_properties.py", "PakKit.py", "stock_reader.py",
   "BadgerGeometry.py", "build_catalog.py", "build_previews.py", "build_scene_meshes.py",
-  "build_stock_tiles.py", "stock_materials.py", "save_pois.py",
+  "build_stock_tiles.py", "stock_materials.py", "save_pois.py", "road_export.py",
 ];
 const previewFiles = [
   "catalog.js", "scene-meshes.js", "scene-materials.js", "stock-tiles.js",
@@ -128,14 +128,14 @@ function playtestBundle(data) {
   fs.mount(fs.filesystems.WORKERFS, {blobs: [{name: "custom.pak", data: data.pak}]}, "/save-input");
   try {
     fs.writeFile("bundle.json", JSON.stringify({
-      save: data.saveName, pak: data.pak.name, place: data.place, assignments: data.assignments,
+      save: data.saveName, pak: data.pak.name, place: data.place, assignments: data.assignments, onFoot:data.onFoot===true,
     }));
     const result = JSON.parse(python.runPython(`
 from save_pois import write_playtest_bundle
 job = json.loads(Path('bundle.json').read_text(encoding='utf-8'))
 json.dumps(write_playtest_bundle(Path('${output}'), save_original, Path('/game/${stockPak}'),
                                 Path('/save-input/custom.pak'), job['save'], job['pak'],
-                                job['place'], job['assignments']))
+                                job['place'], job['assignments'], on_foot=job['onFoot']))
 `));
     return {...result, bytes: fs.readFile(output)};
   } finally {

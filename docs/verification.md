@@ -33,3 +33,11 @@ The separate test mounted Tweaks and Fixes 1.23.2, SIERRA 0.8.18, and their comp
 - Playtest ZIP round trips preserved the exact exported PAK and the save slot. Rebundling the checkpoint kept its pinned road and identical save bytes. Two isolated saves covered different nearest road choices.
 - The game loaded the Windmill Yard bundle at the original saved player position. A scripted pass visited the route checkpoints in order, including the left turn at `CORNER_Biom1_06`, and reached the attachment on `ROAD_Biom1_33`. The game streamed both `PLACE_23` windmill meshes and rendered them in a screenshot.
 - The scripted pass repositioned the player at the road checkpoints. A spawned test car entered its controlled state but did not move under the scripted throttle, so continuous driving remains unverified.
+
+## POI Creator 0.12.0
+
+- The Windows app built a fresh preview cache from a local installation. A WebView2 test loaded a generated diner, edited loot settings, used undo and redo, checked the playable PAK and opened the F6 dialog.
+- The area picker extracted 64 of 65 placements from a 300 × 300 m project and trimmed a 200 m road. The original project stayed open at full size. Geometry tests covered 72 road headings.
+- In a temporary game copy, the inspection map opened directly with a moving camera. Windmill Yard, the diner, road junctions and curved roads were checked in game. The temporary profile was removed after exit.
+- F6 survival loaded a private checkpoint from a test save on an inactive desktop. The player started on `ROAD_Biom1_17` facing the diner about 53 m away. The on-foot ZIP check compared the save against an ordinary pinned copy. Only the player's translation and rotation changed.
+- On builds `24481784` and `27473603`, the export tests read back all 22 stock landscapes and 584 item spawner copies. In a separate instrumented survival run, the five water bottle spawners had the expected positions, item class and Always Spawn flag. Calling the game's item generation event produced all five items. Automatic triggering in the loaded save was not confirmed for either the test spawners or stock controls.

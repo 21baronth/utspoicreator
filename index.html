@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron’s POI Creator · UNDER the SAND</title>
-<link rel="stylesheet" href="style.css?rev=0.11.0">
+<link rel="stylesheet" href="style.css?rev=0.12.0">
 <template id="editor-scripts">
 <script src="export-workflow.js"></script>
 <script src="save-workflow.js"></script>
@@ -25,11 +25,12 @@
 <script defer src="terrain.js"></script>
 <script defer src="infrastructure.js"></script>
 <script defer src="edit-tools.js"></script>
+<script defer src="area-export.js"></script>
 <script defer src="editor.js"></script>
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.11.0"></script>
+<script type="module" src="web/app.js?rev=0.12.0"></script>
 </head>
 <body>
 <header>
@@ -37,7 +38,7 @@
     <span class="mark" aria-hidden="true">B</span>
     <div>
       <small class="brand-series">Baron’s · Under the Sand</small>
-      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.11.0</span></div>
+      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.12.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -47,7 +48,10 @@
     </select>
   </label>
   <details id="project-menu" hidden><summary>Project</summary><div></div></details>
-  <div class="actions" id="project-actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button><button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="export-pak" type="button" hidden>Export Playable PAK</button><button id="save-pois-open" type="button" hidden>Find POIs in a Save</button><button id="forget-game-current" type="button" hidden>Forget saved PAK</button><input id="file" type="file" accept=".json" hidden></div>
+  <div class="actions" id="project-actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button>
+    <button id="redo" type="button" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Redo</button>
+    <button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="inspect-game" type="button" title="Test the current scene (F6)" aria-keyshortcuts="F6" hidden>Test in Game</button>
+    <button id="export-pak" type="button" hidden>Export Playable PAK</button><button id="save-pois-open" type="button" hidden>Find POIs in a Save</button><button id="forget-game-current" type="button" hidden>Forget saved PAK</button><input id="file" type="file" accept=".json" hidden></div>
 </header>
 <main>
   <aside class="library">
@@ -134,6 +138,8 @@
         <button id="save-pois-random" type="button">Randomize remaining custom POIs</button>
       </div>
       <ul id="save-pois-pending"></ul>
+      <label class="checkbox-label"><input id="save-pois-foot" type="checkbox"> Start on foot near the POI in the playtest ZIP</label>
+      <small id="save-pois-foot-note"></small>
       <small>The playtest ZIP includes the PAK, a reusable save checkpoint and a route card. It keeps the selected POI's existing assignment or uses the nearest free stock slot unless you queue another road.</small>
     </section>
     <p id="save-pois-status" role="status" aria-live="polite"></p>
@@ -166,6 +172,72 @@
     </div>
   </div>
 </dialog>
+<dialog id="area-dialog" aria-labelledby="area-title" class="playtest-dialog">
+  <div class="game-setup">
+    <h2 id="area-title">Extract a playable POI</h2>
+    <p>Click or drag to center a 45 × 60 m copy. Objects are included by pivot. Straight roads are trimmed to fit. Red footprints may extend past the edge.</p>
+    <canvas id="area-map" width="900" height="480" aria-label="POI area on the project map"></canvas>
+    <div class="pair">
+      <label>Center X (m)<input id="area-x" type="number" step="any"></label>
+      <label>Center Y (m)<input id="area-y" type="number" step="any"></label>
+      <button id="area-selection" type="button">Use selection</button>
+    </div>
+    <label>POI name<input id="area-name" maxlength="100" required></label>
+    <small id="area-count" role="status"></small>
+    <div class="actions">
+      <button id="area-cancel" type="button">Cancel</button>
+      <button id="area-save" type="button">Save project copy</button>
+      <button id="area-continue" type="button" class="accent">Continue</button>
+    </div>
+  </div>
+</dialog>
+<dialog id="inspection" aria-labelledby="inspection-title" class="playtest-dialog">
+  <div class="game-setup">
+    <h2 id="inspection-title">Test in Game</h2>
+    <strong id="inspection-project"></strong>
+    <label>Test mode
+      <select id="inspection-mode">
+        <option value="inspect">Flying camera · POI only</option>
+        <option value="survival">Survival · start on foot nearby</option>
+      </select>
+    </label>
+    <div id="inspection-fly">
+    <p>Use WASD to fly and move the mouse to look around. Survival systems are inactive.</p>
+    <div class="pair">
+      <label>Starting view
+        <select id="inspection-view">
+          <option value="overview">Overview</option>
+          <option value="camera">Current 3D camera</option>
+          <option value="entry">Eye level</option>
+          <option value="overhead">From above</option>
+          <option value="reverse">Opposite side</option>
+          <option value="selection">Near selected object</option>
+        </select>
+      </label>
+      <label>Lighting
+        <select id="inspection-light">
+          <option value="day">Daylight</option>
+          <option value="low">Low sun</option>
+        </select>
+      </label>
+    </div>
+    </div>
+    <div id="inspection-survival" hidden>
+      <p>Choose a stock world saved on foot. You’ll face the POI from the road. Vehicles stay at their saved positions.</p>
+      <button id="inspection-choose" type="button">Choose test save…</button>
+      <label>Road and distance to POI<select id="inspection-road" disabled></select></label>
+      <small>The editor reuses the selected checkpoint for this session. Choose the file again to refresh it.</small>
+    </div>
+    <label class="checkbox-label"><input id="inspection-omit" type="checkbox"> Skip unsupported placements for this preview</label>
+    <small>Uses a temporary game copy without other mods. Close with Alt+F4. Test progress is discarded.</small>
+    <p id="inspection-message" role="status"></p>
+    <div id="inspection-report"></div>
+    <div class="actions">
+      <button id="inspection-close" type="button">Close</button>
+      <button id="inspection-launch" type="button" class="accent">Launch preview</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="pak-export-dialog" aria-labelledby="pak-export-heading" class="playtest-dialog">
   <div class="game-setup">
     <h2 id="pak-export-heading">Export Playable PAK</h2>
@@ -174,7 +246,7 @@
     <div class="actions"><button id="pak-export-add" type="button">Add saved projects</button><input id="pak-export-files" type="file" accept=".json" multiple hidden></div>
     <label><input id="pak-export-preserve" type="checkbox" checked> Keep slot IDs from the installed POI Creator PAK</label>
     <label><input id="pak-export-omit" type="checkbox"> Export supported objects only</label>
-    <small>For a mesh-only playtest, this can omit procedural roads, spawn points and unavailable assets. Review the omissions before exporting.</small>
+    <small>Flat roads, bends, junctions and item spawners are supported. Review skipped terrain-following roads and unavailable actors before exporting. Click a flagged placement to find it in the current scene.</small>
     <p id="pak-export-status" role="status" aria-live="polite"></p>
     <div id="pak-export-report"></div>
     <div class="actions">

@@ -1,0 +1,133 @@
+"""Run a single POI against a private, short-lived copy of the installed game."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from threading import Thread
+
+from playable_pak import OUTPUT, build_playable_pak
+from prepare_game_assets import PAK
+from save_pois import inspect_save, position_hero, rewrite_save
+
+BIN = Path("UnderTheSandREDUX/Binaries/Win64")
+EXE = "UnderTheSandREDUX-Win64-Shipping.exe"
+CONFIG = """[/Script/EngineSettings.GameMapsSettings]
+GameDefaultMap=/Game/_MAPS/{map_name}
+{mode}
+
+[SystemSettings]
+t.MaxFPS=60
+"""
+
+
+def stage_runtime(stock, root, checkpoint=None):
+    stock = stock.resolve()
+    if len(stock.parents) < 4 or stock.parents[3] / PAK != stock:
+        raise ValueError("Open the stock PAK inside your UNDER the SAND installation to test in game.")
+    game = stock.parents[3]
+    binary = root / BIN
+    binary.mkdir(parents=True)
+    for name in (EXE, "OpenImageDenoise.dll", "tbb12.dll"):
+        source = game / BIN / name
+        if not source.is_file():
+            raise ValueError(f"Missing game file {name}. Select the installed game's stock PAK.")
+        shutil.copyfile(source, binary / name)
+    for source in (game / "Engine/Binaries/ThirdParty").rglob("*.dll"):
+        destination = root / source.relative_to(game)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    archive = root / PAK
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(stock, archive)
+    except OSError:
+        # Cross-volume launches need a private copy of the stock archive.
+        shutil.copyfile(stock, archive)
+    profile = root / "Profile"
+    config = profile / "Saved/Config/WindowsNoEditor"
+    config.mkdir(parents=True)
+    if checkpoint is None:
+        settings = CONFIG.format(map_name="_PLACES/PLACE_23", mode="GlobalDefaultGameMode=/Script/Engine.GameModeBase")
+    else:
+        settings = CONFIG.format(map_name="MAP_Game", mode="")
+        saves = profile / "Saved/SaveGames"
+        saves.mkdir()
+        (saves / "UTSR_SaveSlot_1.sav").write_bytes(checkpoint)
+    (config / "Engine.ini").write_text(settings, encoding="utf-8")
+    return [str(binary / EXE), f"-UserDir={profile}", "-windowed", "-ResX=1280", "-ResY=720",
+            "-NoSplash", "-NoSteam", "-NoHMD", "-NoController"]
+
+
+class Inspection:
+    def __init__(self):
+        self.process = None
+        self.checkpoint = None
+        self.roads = {}
+
+    def load_save(self, stock, path):
+        if path.stat().st_size > 64 * 1024 * 1024:
+            raise ValueError("The selected save is too large.")
+        data = path.read_bytes()
+        slots = inspect_save(data, stock)
+        if any(int(row["place"][-2:]) > 23 for row in slots):
+            raise ValueError("This save uses multiple custom slots. Choose a stock test world or use the playtest ZIP.")
+        roads = [row for row in slots if (row["anchor"] or {}).get("onFoot")]
+        if not roads:
+            raise ValueError("No road with a known approach in this save. Choose another test world.")
+        roads.sort(key=lambda row: row["place"] != "PLACE_23")
+        self.roads = {r["slot"]: r for r in roads}
+        self.checkpoint = data
+        return {"name": path.name, "roads": [
+            {"slot": r["slot"], "road": r["road"], "distance": r["anchor"]["onFoot"]["distance"]}
+            for r in roads]}
+
+    def status(self):
+        code = self.process.poll() if self.process else 0
+        return {"running": code is None, "exitCode": code}
+
+    def launch(self, stock, project, options):
+        if self.status()["running"]:
+            raise ValueError("Close the previous inspection window with Alt+F4 before testing again.")
+        checkpoint = None
+        if options.get("survival") is True:
+            slot = options.get("slot")
+            if type(slot) is not int or slot not in self.roads:
+                raise ValueError("Choose a test save and road first.")
+            road = self.roads[slot]
+            assigned = rewrite_save(self.checkpoint, [{"slot": slot, "place": "PLACE_23"}],
+                                    ["PLACE_23"], allow_unchanged=True)
+            checkpoint = position_hero(assigned, road["anchor"]["onFoot"])
+        session = tempfile.TemporaryDirectory(prefix="POI-Inspection-", ignore_cleanup_errors=True)
+        try:
+            root = Path(session.name)
+            target = root / PAK.parent / OUTPUT
+            target.parent.mkdir(parents=True)
+            # A survival preview needs the ordinary world controller from the clean copy.
+            if checkpoint is not None:
+                command = stage_runtime(stock, root, checkpoint)
+                stock = root / PAK
+            result = build_playable_pak(stock, [project], target, preview=options if checkpoint is None else None,
+                                        omit_unsupported=options.get("omitUnsupported") is True)
+            result.pop("path", None)
+            if not result["ready"]:
+                session.cleanup()
+                return result
+            if checkpoint is None:
+                command = stage_runtime(stock, root)
+            else:
+                result["road"] = road["road"]
+                result["distance"] = road["anchor"]["onFoot"]["distance"]
+            process = subprocess.Popen(command, cwd=root / BIN, env=dict(os.environ, SteamAppId="1062960"),
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.process = process
+        except Exception:
+            session.cleanup()
+            raise
+
+        def clean_on_exit():
+            process.wait()
+            session.cleanup()
+
+        Thread(target=clean_on_exit, name="POI inspection", daemon=False).start()
+        return {**result, "running": True}

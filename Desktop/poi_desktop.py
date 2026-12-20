@@ -11,9 +11,10 @@ from pathlib import Path
 from threading import Lock
 
 from prepare_game_assets import PAK, find_pak
+from inspection import Inspection
 
-VERSION = "0.11.0"
-ASSET_CACHE_VERSION = "0.9.0"
+VERSION = "0.12.0"
+ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
 
@@ -99,6 +100,39 @@ class DesktopApi:
         self._lock = Lock()
         self._save_pois = {}
         self._recent_pak = None
+        self._inspection = Inspection()
+
+    def inspection_status(self):
+        return self._inspection.status()
+
+    def choose_test_save(self):
+        import webview
+        if not self._lock.acquire(blocking=False):
+            return {"error": "A game file operation is already running."}
+        try:
+            if not self._pak:
+                raise ValueError("Open the editor against the installed game first.")
+            chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
+                                                      file_types=("Game saves (*.sav)",))
+            if not chosen:
+                return {"cancelled": True}
+            return self._inspection.load_save(self._pak, Path(chosen if isinstance(chosen, str) else chosen[0]))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return {"error": str(error)}
+        finally:
+            self._lock.release()
+
+    def test_in_game(self, project, options):
+        if not self._lock.acquire(blocking=False):
+            return {"error": "A game file operation is already running."}
+        try:
+            if not self._pak:
+                raise ValueError("Open the editor against the installed game first.")
+            return self._inspection.launch(self._pak, project, options)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return {"error": str(error)}
+        finally:
+            self._lock.release()
 
     @staticmethod
     def _pak_identity(path):
@@ -183,7 +217,8 @@ class DesktopApi:
                 with tempfile.TemporaryDirectory(prefix="poi-playtest-", dir=output.parent) as staging:
                     temporary = Path(staging) / output.name
                     result = write_playtest_bundle(temporary, data, self._pak, pak, source.name, pak.name,
-                                                   payload["place"], payload["assignments"])
+                                                   payload["place"], payload["assignments"],
+                                                   on_foot=payload.get("onFoot") is True)
                     if self._pak_identity(pak) != before:
                         raise ValueError("The PAK changed while creating the bundle. Select it again and retry.")
                     temporary.rename(output)

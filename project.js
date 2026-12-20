@@ -162,6 +162,9 @@
           obj.scale !== 1 || [obj.scaleX,obj.scaleY,obj.scaleZ].some(v=>v!==undefined && v!==1) || obj.pitch || obj.roll || (obj.drape !== undefined && typeof obj.drape !== "boolean") || (obj.roadType !== undefined && !Object.hasOwn(roadTypes, obj.roadType)) ||
           (obj.roadShape !== undefined && !Object.hasOwn(roadShapes, obj.roadShape))))
         throw new Error("The project contains an invalid street.");
+      if ((obj.lootRef !== undefined && (!Number.isSafeInteger(obj.lootRef) || obj.lootRef <= 0)) ||
+          (obj.alwaysSpawn !== undefined && typeof obj.alwaysSpawn !== "boolean"))
+        throw new Error("An item spawner has invalid loot settings.");
       ids.add(obj.id);
     }
     return project;

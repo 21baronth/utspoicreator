@@ -599,7 +599,11 @@
       const z=dot(forward)*tan;
       return z>0 ? [(1+dot(right)/(aspect*z))*canvas.clientWidth/2,(1-dot(up)/z)*canvas.clientHeight/2] : null;
     }
-    return {draw,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter};
+    function gameCamera() {
+      const {eye:[x,y,z], forward:[dx,dy,dz]} = camera();
+      return {x,y,z, yaw:Math.atan2(dy,dx)*180/Math.PI, pitch:Math.atan2(dz,Math.hypot(dx,dy))*180/Math.PI};
+    }
+    return {draw,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter,gameCamera};
   }
 
   window.createPoi3D = create;

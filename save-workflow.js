@@ -63,6 +63,15 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
     const slot = selectedSlot();
     const current = slots.find(row => row.place === map.value);
     const staged = Array.from(pending).find(([, place]) => place === map.value);
+    const destination = staged ? slots.find(row => row.slot === staged[0]) :
+      current && !pending.has(current.slot) ? current :
+      slots.find(row => row.distance != null && !pending.has(row.slot) && Number(row.place.slice(-2))<=22);
+    const start = destination?.anchor?.onFoot;
+    $("foot").disabled = busy || !start;
+    if (!start) $("foot").checked = false;
+    $("foot-note").textContent = start ?
+      "ZIP start on " + destination.road + " · about " + start.distance + " m away, facing the POI. Use a save made on foot. Vehicles stay at their saved positions." :
+      "Queue a road with a known approach to enable the on-foot start.";
     const summary = current ? "In this save at " + current.road + "." : "No current assignment in this save.";
     $("location").textContent = title(map.value) + " · " + summary +
       (staged ? " Queued for " + slots.find(row => row.slot === staged[0]).road + "." : "") +
@@ -107,6 +116,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
   }
 
   async function inspect() {
+    $("foot").checked = false;
     choices.hidden = true;
     slots = [];
     maps = [];
@@ -242,6 +252,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
     try {
       const payload = {
         place: map.value,
+        onFoot: $("foot").checked,
         assignments: Array.from(pending, ([slot, place]) => ({slot, place})),
       };
       if (!native) Object.assign(payload, {pak: inputs.pak, saveName: inputs.save.name});
@@ -253,7 +264,9 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       const filename = inputs.save.name.replace(/\.sav$/i, "") + ".playtest.zip";
       if (download) download(result.bytes, filename);
       status.textContent = (result.path ? "Playtest ZIP saved to " + result.path : "Downloaded " + filename) +
-        ". " + result.name + " is assigned to " + result.road + ". Open PLAYTEST.txt for setup and directions.";
+        ". " + result.name + " is assigned to " + result.road +
+        (result.walkDistance ? " with a start about " + result.walkDistance + " m away" : "") +
+        ". Open PLAYTEST.txt for setup and directions.";
     } catch (error) {
       status.textContent = error.message;
     } finally {

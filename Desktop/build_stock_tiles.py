@@ -250,6 +250,13 @@ def read_tile(c, file, catalog, actors, editable=False):
 
     if editable:
         result.update(kind="POI",biome="POIs",placements=placements,holes=sorted(holes))
+        result["loot"] = {}
+        for ref, row in rows.items():
+            if cls(row) == "BP_ItemSpawner_C" and row[6] in levels:
+                item = props(ref)
+                result["loot"][ref] = dict(name=c.imports[-item["ItemToSpawn"]-1],
+                                           always=item.get("AlwaysSpawn", False),
+                                           fixed=item.get("SpawnWithoutPhysics", False))
     props.cache_clear()  # Release property views before the exporter resizes the package.
     return result
 

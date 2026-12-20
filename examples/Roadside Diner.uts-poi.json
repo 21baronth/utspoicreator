@@ -1,0 +1,589 @@
+{
+  "schema": "uts-poi",
+  "version": 1,
+  "name": "Roadside Diner",
+  "plane": {
+    "width": 45,
+    "depth": 60
+  },
+  "objects": [
+    {
+      "asset": "uts-poi:street",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "length": 59.98,
+      "width": 7,
+      "roadType": "street",
+      "roadShape": "straight",
+      "id": "p0"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Buildings/SM_Bld_Diner_01.SM_Bld_Diner_01",
+      "x": -11.01,
+      "y": -4,
+      "z": 0,
+      "yaw": 0,
+      "scale": 1,
+      "id": "p1"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Buildings/SM_Bld_Junk_Shelter_01.SM_Bld_Junk_Shelter_01",
+      "x": -6.881,
+      "y": -19,
+      "z": 0,
+      "yaw": 0,
+      "scale": 1,
+      "id": "p2"
+    },
+    {
+      "asset": "uts-poi:street",
+      "x": -4.475,
+      "y": -3.982,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "length": 1.95,
+      "width": 3.8,
+      "roadType": "town",
+      "roadShape": "straight",
+      "id": "p3"
+    },
+    {
+      "asset": "/Game/PolygonFarm/Meshes/Buildings/SM_Bld_Garage_01.SM_Bld_Garage_01",
+      "x": 8.941,
+      "y": 0,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p4"
+    },
+    {
+      "asset": "/Game/PolygonWestern/Meshes/Buildings/SM_Bld_Shed_01.SM_Bld_Shed_01",
+      "x": -8.733,
+      "y": 9.64,
+      "z": 0,
+      "yaw": -90,
+      "scale": 1,
+      "id": "p5"
+    },
+    {
+      "asset": "/Game/Polygon_BattleRoyale/Meshes/Buildings/SM_Bld_SmallBuilding_02.SM_Bld_SmallBuilding_02",
+      "x": 8.199,
+      "y": -14.46,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p6"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Buildings/SM_Bld_Industrial_Small_01.SM_Bld_Industrial_Small_01",
+      "x": 8.354,
+      "y": 14.46,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p7"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Buildings/SM_Bld_Village_House_06.SM_Bld_Village_House_06",
+      "x": -7.091,
+      "y": 23.193,
+      "z": 0,
+      "yaw": -90,
+      "scale": 1,
+      "id": "p8"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Props/SM_Prop_Fence_Gate_01.SM_Prop_Fence_Gate_01",
+      "x": -3.931,
+      "y": -25.833,
+      "z": 0.516,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p9"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Props/SM_Prop_Fence_Gate_01.SM_Prop_Fence_Gate_01",
+      "x": 11.891,
+      "y": -9.296,
+      "z": 0.516,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p10"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Pallet_01.SM_Prop_Pallet_01",
+      "x": -13.964,
+      "y": 9.583,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p11"
+    },
+    {
+      "asset": "/Game/PolygonStreetRacer/Meshes/Props/SM_Prop_Barrier_Cone_03.SM_Prop_Barrier_Cone_03",
+      "x": -13.965,
+      "y": 11.323,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p12"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Props/SM_Prop_Fence_Gate_01.SM_Prop_Fence_Gate_01",
+      "x": 11.149,
+      "y": -20.472,
+      "z": 0.516,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p13"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Props/SM_Prop_Fence_Gate_01.SM_Prop_Fence_Gate_01",
+      "x": 10.512,
+      "y": 9.515,
+      "z": 0.516,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p14"
+    },
+    {
+      "asset": "/Game/PolygonFarm/Meshes/Props/SM_Prop_Crate_01.SM_Prop_Crate_01",
+      "x": -19.415,
+      "y": -8.05,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p15"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Dumpster_01.SM_Prop_Dumpster_01",
+      "x": -19.223,
+      "y": -5.308,
+      "z": 0,
+      "yaw": 45,
+      "scale": 1,
+      "id": "p16"
+    },
+    {
+      "asset": "/Game/_OBJECTS/Containers/Meshes/SM_Container_Cardboard1.SM_Container_Cardboard1",
+      "x": -14.385,
+      "y": 6.799,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p17"
+    },
+    {
+      "asset": "/Game/PolygonFarm/Meshes/Props/SM_Prop_Bench_01.SM_Prop_Bench_01",
+      "x": -11.48,
+      "y": -23.049,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p18"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Barrel_Old_01.SM_Prop_Barrel_Old_01",
+      "x": -6.583,
+      "y": -24.232,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p19"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Pallet_01.SM_Prop_Pallet_01",
+      "x": -11.937,
+      "y": -17.649,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p20"
+    },
+    {
+      "asset": "/Game/PolygonShops/Meshes/Props/SM_Prop_Cafe_Table_Small_02.SM_Prop_Cafe_Table_Small_02",
+      "x": -11.387,
+      "y": -14.95,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p21"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Props/SM_Prop_Crate_Cube_03.SM_Prop_Crate_Cube_03",
+      "x": 15.122,
+      "y": -4.05,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p22"
+    },
+    {
+      "asset": "/Game/PolygonCity/Meshes/Props/SM_Prop_TrashCan_01.SM_Prop_TrashCan_01",
+      "x": 15.425,
+      "y": -1.35,
+      "z": 0.434,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p23"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Crate_Open_04.SM_Prop_Crate_Open_04",
+      "x": 14.9,
+      "y": 1.35,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p24"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Deckchair_01.SM_Prop_Deckchair_01",
+      "x": 16.004,
+      "y": 4.05,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p25"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Chair_Plastic_01.SM_Prop_Chair_Plastic_01",
+      "x": -15.587,
+      "y": 8.29,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p26"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Camp_Chair_01.SM_Prop_Camp_Chair_01",
+      "x": 13.632,
+      "y": -18.51,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p27"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Pallet_02.SM_Prop_Pallet_02",
+      "x": 14.235,
+      "y": -15.818,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p28"
+    },
+    {
+      "asset": "/Game/_ITEMS/Barrels/Meshes/SM_Item_Barrel_Water.SM_Item_Barrel_Water",
+      "x": 14.51,
+      "y": -13.11,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p29"
+    },
+    {
+      "asset": "/Game/PolygonShops/Meshes/Props/SM_Prop_Bench_02.SM_Prop_Bench_02",
+      "x": 9.856,
+      "y": -19.565,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p30"
+    },
+    {
+      "asset": "/Game/PolygonPirates/Meshes/Items/SM_Item_Bag_02.SM_Item_Bag_02",
+      "x": 9.079,
+      "y": 21.363,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p31"
+    },
+    {
+      "asset": "/Game/_ITEMS/Barrels/Meshes/SM_Item_Barrel_Water.SM_Item_Barrel_Water",
+      "x": 12.671,
+      "y": 13.11,
+      "z": 0,
+      "yaw": 45,
+      "scale": 1,
+      "id": "p32"
+    },
+    {
+      "asset": "/Game/_OBJECTS/Containers/Meshes/SM_Container_Cardboard1.SM_Container_Cardboard1",
+      "x": 7.674,
+      "y": 21.139,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p33"
+    },
+    {
+      "asset": "/Game/PolygonFarm/Meshes/Props/SM_Prop_Crate_01.SM_Prop_Crate_01",
+      "x": 12.963,
+      "y": 18.51,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p34"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Dumpster_01.SM_Prop_Dumpster_01",
+      "x": -10.243,
+      "y": 26.246,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p35"
+    },
+    {
+      "asset": "/Game/PolygonFarm/Meshes/Props/SM_Prop_Bench_01.SM_Prop_Bench_01",
+      "x": -17.574,
+      "y": 17.93,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p36"
+    },
+    {
+      "asset": "/Game/PolygonCity/Meshes/Props/SM_Prop_TrashCan_01.SM_Prop_TrashCan_01",
+      "x": -16.652,
+      "y": 20.63,
+      "z": 0.434,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p37"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Crate_Open_04.SM_Prop_Crate_Open_04",
+      "x": -16.889,
+      "y": 23.33,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p38"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_ShopCounter_02.SM_Prop_ShopCounter_02",
+      "x": -12.571,
+      "y": 2.643,
+      "z": 0.461,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p39"
+    },
+    {
+      "asset": "/Game/PolygonShops/Meshes/Props/SM_Prop_Cafe_Chair_01.SM_Prop_Cafe_Chair_01",
+      "x": -13.821,
+      "y": 0.893,
+      "z": 0.461,
+      "yaw": 0,
+      "scale": 1,
+      "id": "p40"
+    },
+    {
+      "asset": "/Game/PolygonShops/Meshes/Props/SM_Prop_Cafe_Table_Small_02.SM_Prop_Cafe_Table_Small_02",
+      "x": -13.571,
+      "y": -0.857,
+      "z": 0.461,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p41"
+    },
+    {
+      "asset": "/Game/PolygonTown/Meshes/Props/SM_Prop_Workbench_01.SM_Prop_Workbench_01",
+      "x": 10.007,
+      "y": -4.069,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p42"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_WorkShelf_01.SM_Prop_WorkShelf_01",
+      "x": 7.507,
+      "y": -3.069,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p43"
+    },
+    {
+      "asset": "/Game/AssetsvilleTown/Meshes/InteriorProps/Office/SM_metalShelf_01.SM_metalShelf_01",
+      "x": -8.591,
+      "y": 11.018,
+      "z": 0,
+      "yaw": -90,
+      "scale": 1,
+      "id": "p44"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Props/SM_Prop_Crate_Cube_01.SM_Prop_Crate_Cube_01",
+      "x": -8.341,
+      "y": 9.268,
+      "z": 0,
+      "yaw": 0,
+      "scale": 1,
+      "id": "p45"
+    },
+    {
+      "asset": "/Game/AssetsvilleTown/Meshes/InteriorProps/Office/SM_metalShelf_01.SM_metalShelf_01",
+      "x": 9.023,
+      "y": -14.697,
+      "z": 0.357,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p46"
+    },
+    {
+      "asset": "/Game/AssetsvilleTown/Meshes/InteriorProps/Office/SM_metalShelf_01.SM_metalShelf_01",
+      "x": 8.249,
+      "y": 13.159,
+      "z": 0.132,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p47"
+    },
+    {
+      "asset": "/Game/PolygonMilitary/Meshes/Props/SM_Prop_Crate_Cube_01.SM_Prop_Crate_Cube_01",
+      "x": 7.749,
+      "y": 15.659,
+      "z": 0.132,
+      "yaw": 270,
+      "scale": 1,
+      "id": "p48"
+    },
+    {
+      "asset": "/Game/PolygonWestern/Meshes/Props/SM_Prop_Bed_01.SM_Prop_Bed_01",
+      "x": -11.703,
+      "y": 18.898,
+      "z": 0,
+      "yaw": -90,
+      "scale": 1,
+      "id": "p49"
+    },
+    {
+      "asset": "/Game/PolygonTown/Meshes/Props/SM_Prop_CoffeeTable_01.SM_Prop_CoffeeTable_01",
+      "x": -8.453,
+      "y": 17.398,
+      "z": 0,
+      "yaw": 0,
+      "scale": 1,
+      "id": "p50"
+    },
+    {
+      "asset": "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C",
+      "x": 8.757,
+      "y": -5.569,
+      "z": 0.2,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p51",
+      "lootRef": 38
+    },
+    {
+      "asset": "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C",
+      "x": 9.023,
+      "y": -13.697,
+      "z": 0.2,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p52",
+      "lootRef": 45
+    },
+    {
+      "asset": "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C",
+      "x": 8.499,
+      "y": 14.659,
+      "z": 0.2,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p53",
+      "lootRef": 46
+    },
+    {
+      "asset": "/Game/_ITEMS/Wheels/Meshes/SM_Item_WheelTire_2_old.SM_Item_WheelTire_2_old",
+      "x": 12.801,
+      "y": -27.248,
+      "z": 0.466,
+      "yaw": 225,
+      "scale": 1,
+      "id": "p54"
+    },
+    {
+      "asset": "/Game/_OBJECTS/Containers/Meshes/SM_Container_Cardboard1.SM_Container_Cardboard1",
+      "x": -20.265,
+      "y": 7.455,
+      "z": 0,
+      "yaw": 45,
+      "scale": 1,
+      "id": "p55"
+    },
+    {
+      "asset": "/Game/_OBJECTS/Containers/Meshes/SM_Container_Cardboard1.SM_Container_Cardboard1",
+      "x": 8.494,
+      "y": -28.449,
+      "z": 0,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p56"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Pallet_02.SM_Prop_Pallet_02",
+      "x": 17.262,
+      "y": -26.058,
+      "z": 0,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p57"
+    },
+    {
+      "asset": "/Game/PolygonWestern/Meshes/Props/SM_Prop_Bush_01.SM_Prop_Bush_01",
+      "x": 17.469,
+      "y": -5.647,
+      "z": 0.035,
+      "yaw": 45,
+      "scale": 1,
+      "id": "p58"
+    },
+    {
+      "asset": "/Game/PolygonDungeons/Meshes/Environments/Rocks/SM_Env_Rock_Round_01.SM_Env_Rock_Round_01",
+      "x": 18.45,
+      "y": 11.174,
+      "z": 0.444,
+      "yaw": 180,
+      "scale": 1,
+      "id": "p59"
+    },
+    {
+      "asset": "/Game/PolygonWestern/Meshes/Environment/SM_Env_Rocks_03.SM_Env_Rocks_03",
+      "x": 16.841,
+      "y": 15.709,
+      "z": 0,
+      "yaw": 225,
+      "scale": 1,
+      "id": "p60"
+    },
+    {
+      "asset": "/Game/PolygonApocalypse/Meshes/Props/SM_Prop_Barrel_Old_01.SM_Prop_Barrel_Old_01",
+      "x": -19.121,
+      "y": 22.354,
+      "z": 0,
+      "yaw": 270,
+      "scale": 1,
+      "id": "p61"
+    },
+    {
+      "asset": "/Game/PolygonWestern/Meshes/Props/SM_Prop_Bush_01.SM_Prop_Bush_01",
+      "x": -17.658,
+      "y": -27.078,
+      "z": 0.035,
+      "yaw": 90,
+      "scale": 1,
+      "id": "p62"
+    }
+  ]
+}
