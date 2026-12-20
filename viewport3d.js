@@ -556,7 +556,9 @@
       gl.uniform3fv(uniforms.directLight, light.direct);
       gl.uniform1i(uniforms.textures, Number(textures));
       gl.uniform1i(uniforms.stockTexturesReady, Number(stockTexturesReady));
-      gl.clearColor(.19, .19, .19, 1);
+      if (document.body.dataset.layout!=="architect") gl.clearColor(.19, .19, .19, 1);
+      else if (document.body.dataset.theme==="light") gl.clearColor(.84,.867,.85,1);
+      else gl.clearColor(.063,.137,.22,1);
       gl.viewport(0,0,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const {eye, right, up, forward, aspect} = camera();

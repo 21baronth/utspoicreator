@@ -43,7 +43,7 @@
   let savedScene = JSON.stringify(scene);
   let zoom = 1, cx = 0, cy = 0, hover = null, gesture = null;
   const canvas = $("map"), ctx = canvas.getContext("2d"), canvas3d = $("map3d");
-  let view, gesture3d = null, fitted2d = false, fitted3d = false;
+  let view, mapSize, gesture3d = null, fitted2d = false, fitted3d = false;
   try { view = window.createPoi3D(canvas3d, byId, () => { if (in3d) draw(); }); }
   catch (error) { console.warn("3D viewport unavailable", error); }
   let in3d = Boolean(view);
@@ -337,6 +337,7 @@
     $("size").textContent = scene.plane.width + " × " + scene.plane.depth + " m" + (tile ? " · " + tile.name : "");
     const picked=chosen();
     $("count").textContent=selection.size ? selection.size+" / "+scene.objects.length : scene.objects.length+" placed";
+    $("arch-empty").hidden=scene.objects.length>0;
     $("group").disabled=selection.size<2 || !movable(picked);
     $("ungroup").disabled=!picked.some(o=>o.group) || picked.some(o=>o.locked);
     $("hide").disabled=$("lock").disabled=!selection.size;
@@ -646,13 +647,14 @@
   function fit() {
     if (in3d) {
       view.fit(scene.plane);
-      if (["studio","canvas"].includes(document.body.dataset.layout)) view.zoom(-165);
+      if (["architect","studio","canvas"].includes(document.body.dataset.layout)) view.zoom(-165);
       fitted3d = true;
       draw();
       return;
     }
     fitted2d = true;
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    mapSize={width:w,height:h};
     cx = w / 2;
     cy = h / 2;
     zoom = Math.max(.00001, Math.min((w - 84) / scene.plane.width, (h - 84) / scene.plane.depth));
@@ -758,8 +760,22 @@
       canvas.height = Math.round(h*dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#161c19";
+    const drafting=document.body.dataset.layout==="architect";
+    const light=drafting && document.body.dataset.theme==="light";
+    const grid = 10 ** Math.floor(Math.log10(55 / zoom));
+    const step = grid * ([1, 2, 5, 10].find(factor => grid * factor * zoom >= 24) || 10);
+    ctx.fillStyle = drafting ? (light ? "#d6ddd9" : "#102338") : "#161c19";
     ctx.fillRect(0, 0, w, h);
+    if (drafting) {
+      // Extend the plan grid into the margins at the current world scale.
+      const unit=step*zoom;
+      ctx.strokeStyle=light?"#182f4618":"#acc0ce16";
+      ctx.lineWidth=1;
+      ctx.beginPath();
+      for (let px=cx%unit; px<w; px+=unit) { ctx.moveTo(px,0); ctx.lineTo(px,h); }
+      for (let py=cy%unit; py<h; py+=unit) { ctx.moveTo(0,py); ctx.lineTo(w,py); }
+      ctx.stroke();
+    }
     const {width, depth} = scene.plane;
     const [x, y] = toScreen(-width/2, -depth/2);
     ctx.fillStyle = "#41392b";
@@ -771,8 +787,6 @@
     }
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, width*zoom, depth*zoom); ctx.clip();
-    const grid = 10 ** Math.floor(Math.log10(55 / zoom));
-    const step = grid * ([1, 2, 5, 10].find(factor => grid * factor * zoom >= 24) || 10);
     ctx.strokeStyle = "#e4c39126";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -796,7 +810,11 @@
     const picked = scene.objects.find(obj => obj.id === selected && obj.asset !== STREET);
     if (picked && isVisible(picked)) paintPlacement(picked);
     for (const ghost of previewItems()) paintPlacement(ghost,true);
-    ctx.fillStyle = "#acb6a6";
+    if (drafting) {
+      ctx.fillStyle=light?"#fff9e9eb":"#182f46eb";
+      ctx.fillRect(4,4,104,44);
+    }
+    ctx.fillStyle = drafting ? (light?"#182f46":"#faefce") : "#acb6a6";
     ctx.font = "12px Segoe UI";
     ctx.fillText("+X →   +Y ↓", 12, 21);
     ctx.fillText("Grid " + step + " m", 12, 39);
@@ -926,7 +944,17 @@
     changeView(false);
     status("3D context lost. Reload the editor to restore 3D.");
   });
-  const resize = new ResizeObserver(draw);
+  const resize = new ResizeObserver(()=>{
+    if (!in3d && canvas.clientWidth && canvas.clientHeight) {
+      // Keep the same world point centered when resizing the docks in plan view.
+      if (document.body.dataset.layout==="architect" && mapSize) {
+        cx+=(canvas.clientWidth-mapSize.width)/2;
+        cy+=(canvas.clientHeight-mapSize.height)/2;
+      }
+      mapSize={width:canvas.clientWidth,height:canvas.clientHeight};
+    }
+    draw();
+  });
   resize.observe(canvas);
   resize.observe(canvas3d);
 
@@ -1469,6 +1497,7 @@
   document.addEventListener("keydown", e => {
     if (document.querySelector("dialog[open]") || $("bcWorkshop")?.shadowRoot?.querySelector("dialog[open]")) return;
     if (handleDrag) { e.preventDefault(); return; }
+    if (architect.shortcut(e)) return;
     if (menu.open && e.key==="Escape") { menu.open=false; return; }
     if (e.key === "F6" && !$("inspect-game").hidden) {
       e.preventDefault();
@@ -2147,11 +2176,13 @@
   $("scene-filter").oninput=scenePanel;
   const projectActions=[...$("project-actions").children];
   const menu=$("project-menu");
+  const architect=setupArchitect(draw);
   document.addEventListener("click",e=>{
     if (!menu.contains(e.target) || e.target.closest("button")) menu.open=false;
   });
   function switchLayout(name) {
-    const layout=["studio","canvas","survey"].includes(name) ? name : "classic";
+    const layout=["classic","studio","canvas","survey"].includes(name) ? name : "architect";
+    architect.detach();
     menu.hidden=layout==="classic";
     menu.open=false;
     $("project-actions").replaceChildren(...projectActions);
@@ -2161,13 +2192,15 @@
     document.body.classList.remove("scene-closed");
     $("layout").value=layout;
     $("toggle-scene").setAttribute("aria-pressed","true");
-    try { localStorage.setItem("poi-layout",layout); } catch {}
+    if (layout==="architect") architect.attach();
+    try { localStorage.setItem("poi-layout",layout); localStorage.setItem("poi-layout-v2","1"); } catch {}
     library();
     properties();
     requestAnimationFrame(()=>{ if (room && house()) focusItem(house()); else if (!walking) fit(); });
   }
   $("layout").onchange=e=>switchLayout(e.target.value);
   $("toggle-scene").onclick=()=>{
+    if (document.body.dataset.layout==="architect") return architect.toggleScene();
     const closed=document.body.classList.toggle("scene-closed");
     $("toggle-scene").setAttribute("aria-pressed",String(!closed));
     requestAnimationFrame(draw);
@@ -2191,7 +2224,13 @@
       surveyView.draw(data,null,null,viewAppearance);
     } catch { preview.hidden=true; }
   }
-  try { switchLayout(localStorage.getItem("poi-layout")); } catch { switchLayout("classic"); }
+  let initialLayout;
+  try {
+    initialLayout=localStorage.getItem("poi-layout");
+    // Earlier builds wrote Classic even if the user never chose a layout.
+    if (initialLayout==="classic" && !localStorage.getItem("poi-layout-v2")) initialLayout=null;
+  } catch {}
+  switchLayout(initialLayout);
   $("dock-filter").onchange=()=>{$("assets").scrollLeft=0; library();};
   $("assets").addEventListener("wheel",e=>{
     if (document.body.dataset.layout==="canvas" && !e.deltaX && e.deltaY) {

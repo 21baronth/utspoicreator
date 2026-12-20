@@ -322,3 +322,159 @@ body[data-layout=canvas] .inspector #details{flex-shrink:0}
 #sculpt-ring{position:absolute;inset:0;pointer-events:none;z-index:3;display:none}
 .sculpting #sculpt-ring{display:block}
 .sculpting .viewport canvas{cursor:crosshair}
+
+/* Architect uses the field guide palette. Layout controls stay out of the legacy workspaces. */
+body:not([data-layout=architect]) .arch{display:none!important}
+body[data-layout=architect]{
+  min-width:0;
+  --bg:#102338;--panel:#182f46;--field:#203b54;--line:#34516a;--gold:#f0b255;--green:#96d7c3;
+  --muted:#acc0ce;--text:#f5f2e7;--paper:#faefce;--highlight:#3b4144;--red:#ff967c;
+  --arch-ink:var(--text);--arch-field:var(--field);--arch-rule:var(--line);
+  --arch-highlight:var(--highlight);--arch-accent:var(--gold);
+  --raised:#1d374f;--hot:#f0b255;--on-hot:#182f46;
+  accent-color:var(--gold);scrollbar-color:var(--line) var(--panel);scrollbar-width:thin;
+}
+body[data-layout=architect][data-theme=light]{
+  color-scheme:light;--bg:#e5e9e5;--panel:#fff9e9;--field:#fffcf3;--line:#cac9bd;
+  --text:#182f46;--muted:#475e6b;--paper:#182f46;--green:#16645e;--gold:#a6341d;
+  --highlight:#faefce;--red:#a42d17;--raised:#f4eedc;--hot:#ad3721;--on-hot:#fff9e9;
+}
+body[data-layout=architect] :is(aside,header,dialog,#sculpt-bar){background:var(--panel);color:var(--text);border-color:var(--line)}
+body[data-layout=architect] :is(button:not(.accent),input,select){background:var(--field);color:var(--text);border-color:var(--line)}
+body[data-layout=architect] button{font-size:12px;line-height:1.35}
+body[data-layout=architect] :is(button,input,select){border-radius:5px}
+body[data-layout=architect] :is(summary,.asset-submenu>summary){color:var(--text)}
+body[data-layout=architect] :is(.asset-group[open]>summary,#objects details:has(.object[aria-pressed=true])>summary,#quality,#brush-height,#sculpt-bar output){color:var(--gold)}
+body[data-layout=architect] .asset-submenu{border-color:var(--line)}
+body[data-layout=architect] :is(.asset,.object){background:transparent;border-color:transparent}
+body[data-layout=architect] .asset-preview{box-shadow:inset 0 0 0 1px var(--line);background-color:var(--bg)}
+body[data-layout=architect] .asset{padding:5px;gap:10px}
+body[data-layout=architect] .asset small{margin-top:3px}
+body[data-layout=architect] button:not(.accent):is(:hover:not(:disabled),[aria-pressed=true]),body[data-layout=architect] #project-menu[open] summary{
+  background:var(--highlight);color:var(--gold);border-color:var(--gold)}
+body[data-layout=architect] :is(button.accent,#export-pak){
+  background:var(--hot);color:var(--on-hot);border-color:var(--hot);font-weight:700}
+body[data-layout=architect] :is(button.accent,#export-pak):hover{filter:brightness(1.1)}
+body[data-layout=architect] #inspect-game{color:var(--green);border-color:var(--green)}
+body[data-layout=architect] #save{background:var(--field);color:var(--text);border-color:var(--line)}
+body[data-layout=architect] svg.arch{height:16px;width:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;vertical-align:-3px;flex:none;pointer-events:none}
+body[data-layout=architect] header{min-height:64px;padding:8px 15px;gap:9px;justify-content:flex-start;flex-wrap:wrap;box-shadow:inset 0 3px var(--hot)}
+body[data-layout=architect] .mark{border-radius:50%;background:var(--highlight);color:var(--gold);border:1px solid var(--gold);font:italic bold 27px Georgia}
+body[data-layout=architect] .brand{margin-right:9px}
+body[data-layout=architect] h1{font-size:17px;color:var(--paper);letter-spacing:-.03em}
+body[data-layout=architect] .brand-series{font-size:9px;letter-spacing:.2em}
+body[data-layout=architect] .app-version{border:none;padding:0;font-size:10px}
+body[data-layout=architect] #project-menu{order:1}
+body[data-layout=architect] #arch-search{order:2;display:flex;align-items:center;gap:7px;color:var(--muted)}
+body[data-layout=architect] kbd{font:11px Consolas,monospace;border:1px solid var(--line);padding:1px 4px;color:var(--muted);border-radius:4px}
+body[data-layout=architect] .layout-choice{order:3;font-size:0;gap:0;margin-left:auto}
+body[data-layout=architect] #arch-theme{order:4;padding:0;width:32px}
+body[data-layout=architect] #project-actions{order:5;gap:6px}
+body[data-layout=architect] header :is(button,select,#project-menu summary){height:32px;padding:6px 10px;font-size:12px;white-space:nowrap}
+body[data-layout=architect] #project-menu>div{max-height:70vh;overflow:auto}
+body[data-layout=architect] #project-actions :is(#undo,#redo){font-size:0;padding:6px;width:32px}
+body[data-layout=architect] :is(#save,#export-pak,#fit,#arch-tabs button) svg{margin-right:6px}
+body[data-layout=architect] main{
+  grid-template-columns:var(--library-width,272px) var(--library-gutter,6px) minmax(0,1fr) var(--scene-gutter,6px) var(--scene-width,278px);
+  grid-template-rows:minmax(0,1fr)}
+body[data-layout=architect] .library{grid-column:1}
+body[data-layout=architect] #library-split{grid-column:2}
+body[data-layout=architect] .workspace{grid-column:3;position:relative}
+body[data-layout=architect] #scene-split{grid-column:4}
+body[data-layout=architect] .inspector{grid-column:5}
+body[data-layout=architect] .splitter{background:var(--bg);cursor:col-resize;touch-action:none;position:relative}
+body[data-layout=architect] .splitter::before{content:"";position:absolute;inset:calc(50% - 22px) 2px;background:var(--line);border-radius:3px}
+body[data-layout=architect] .splitter:is(:hover,:focus-visible,:active){background:var(--gold)}
+body[data-layout=architect].library-closed :is(.library,#library-split),
+body[data-layout=architect].scene-closed #scene-split{display:none}
+body[data-layout=architect] .panel-title{min-height:45px;padding:0 13px}
+body[data-layout=architect] .panel-title h2,body[data-layout=architect] #arch-properties{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--paper)}
+body[data-layout=architect] .panel-title small{font:11px Consolas,monospace}
+body[data-layout=architect] #arch-properties{border-top:1px solid var(--line);padding:9px 12px;background:var(--raised)}
+body[data-layout=architect] .library #tabs{flex-wrap:wrap;gap:3px;margin:0 10px 9px}
+body[data-layout=architect] #tabs button{padding:6px 4px;font-size:11px}
+body[data-layout=architect] :is(#search,#scene-filter){margin:0 10px 9px;width:calc(100% - 20px);background:var(--bg);font-size:12px;padding:8px}
+body[data-layout=architect] input::placeholder{color:var(--muted)}
+body[data-layout=architect] #bcWorkshop{padding:0 10px 6px}
+body[data-layout=architect] .selection-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 10px 9px}
+body[data-layout=architect] .selection-bar button{padding:4px 0;font-size:11px}
+body[data-layout=architect] #details{flex:none;max-height:54%;padding:10px 12px}
+body[data-layout=architect] #details .path{font:10px Consolas,monospace}
+body[data-layout=architect] #details h2{font-size:14px}
+body[data-layout=architect] #details .pair label{color:var(--muted)}
+body[data-layout=architect] #details :is([data-axis=x],[data-axis=roll]){color:var(--red)}
+body[data-layout=architect] #details :is([data-axis=y],[data-axis=pitch]){color:var(--green)}
+body[data-layout=architect] #details :is([data-axis=z],[data-axis=yaw]){color:var(--gold)}
+body[data-layout=architect] .inspector:has(#arch-empty:not([hidden])) :is(#objects,.selection-bar,#scene-filter){display:none}
+body[data-layout=architect] #arch-empty:not([hidden]){padding:17px 15px;flex:1;border-top:1px solid var(--line)}
+body[data-layout=architect] #arch-empty p{margin:7px 0 16px;line-height:1.6;color:var(--muted);font-size:12px}
+body[data-layout=architect] #arch-empty button{width:100%;text-align:left;margin-bottom:6px}
+body[data-layout=architect] #arch-empty button::after{content:"+";float:right;color:var(--gold)}
+body[data-layout=architect] .toolbar{background:var(--panel);padding:6px 8px;min-height:46px;gap:8px}
+body[data-layout=architect] .toolbar>div:has(#title){min-width:0;flex:1 1 85px}
+body[data-layout=architect] :is(#title,#size){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-layout=architect] #title{font-size:13px}
+body[data-layout=architect] #size{font:11px Consolas,monospace;margin-top:2px}
+body[data-layout=architect] .view-tools{justify-content:flex-end;flex:0 1 auto}
+body[data-layout=architect] :is(.toolbar, #arch-ribbon) :is(button,select){height:29px;font-size:12px;padding:4px 7px;white-space:nowrap}
+body[data-layout=architect] .toolbar #toggle-scene{font-size:0}
+body[data-layout=architect] .toolbar :is(#arch-library,#toggle-scene)[aria-pressed=true]{background:var(--field);color:var(--green);border-color:var(--line)}
+body[data-layout=architect] #arch-ribbon{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;background:var(--raised);padding:6px 8px;border-bottom:1px solid var(--line)}
+body[data-layout=architect] #arch-tabs{display:flex;gap:3px}
+body[data-layout=architect] #arch-tabs button{background:transparent;border-color:transparent;font-weight:600}
+body[data-layout=architect] #arch-tabs button[aria-pressed=true]{background:var(--panel);color:var(--gold);border-color:var(--line);box-shadow:inset 0 -2px var(--gold)}
+body[data-layout=architect] #arch-ribbon:has(#street[aria-pressed=true]) [data-tools=roads],
+body[data-layout=architect].sculpting [data-tools=terrain]{color:var(--gold);border-bottom-color:var(--gold)}
+body[data-layout=architect] #arch-tools{flex:auto;min-width:0}
+body[data-layout=architect] #arch-tools>div:not([hidden]),
+body[data-layout=architect] #view-appearance:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+body[data-layout=architect] #arch-tools>div:not([hidden]){justify-content:flex-end}
+body[data-layout=architect] #view-appearance{padding:0;border:0}
+body[data-layout=architect] #view-appearance :is(input,output,label){font-size:11px}
+body[data-layout=architect] #view-time{width:72px}
+body[data-layout=architect] #view-tools:has(#view-appearance[hidden])::after{content:"Switch to 3D for lighting controls";font-size:12px;color:var(--muted)}
+body[data-layout=architect] .road-tools{flex-wrap:wrap}
+body[data-layout=architect] .toolstrip{display:none}
+body[data-layout=architect] #sculpt-bar small{color:var(--muted)}
+body[data-layout=architect] #hint{color:var(--muted);background:var(--panel);max-width:calc(100% - 24px)}
+body[data-layout=architect] footer{height:35px;padding:0 8px;background:var(--panel);gap:9px}
+body[data-layout=architect] #status{color:var(--text);flex:1}
+body[data-layout=architect] #coords{font-family:Consolas,monospace}
+body[data-layout=architect] #issues{font-size:11px;padding:3px 8px}
+body[data-layout=architect] #arch-restore{display:none}
+body[data-layout=architect].arch-focused :is(header,.library,.inspector,.splitter,.toolbar,#arch-ribbon,footer){display:none}
+body[data-layout=architect].arch-focused main{grid-template-columns:0 0 1fr 0 0}
+body[data-layout=architect].arch-focused #arch-restore{display:block;position:absolute;right:12px;bottom:12px;z-index:5}
+#arch-palette{width:min(520px,89vw);padding:13px;box-shadow:0 20px 80px #0006;border-color:var(--line)}
+#arch-query{width:100%;padding:12px 14px;font-size:15px}
+#arch-results{max-height:49vh;overflow:auto;margin:10px 0}
+#arch-results button{width:100%;border:0;display:flex;align-items:center;justify-content:space-between;background:transparent;text-align:left;font-size:14px;padding:9px 12px}
+#arch-results button[aria-selected=true]{color:var(--on-hot);background:var(--hot)}
+#arch-results button[aria-selected=true] kbd{color:inherit;border-color:currentColor}
+@media(max-width:1240px){
+  body[data-layout=architect] :is(.app-version,#arch-search kbd){display:none}
+  body[data-layout=architect] header{gap:5px;padding-inline:9px}
+  body[data-layout=architect] header button#arch-search.arch{font-size:0;gap:0}
+  body[data-layout=architect] #arch-tabs button svg{display:none}
+}
+@media(max-width:1020px){
+  body[data-layout=architect] header{min-height:0}
+  body[data-layout=architect] .brand :is(.brand-series,.mark){display:none}
+  body[data-layout=architect] .brand{margin-right:0}
+  body[data-layout=architect] .view-tools{flex-wrap:wrap;justify-content:flex-start}
+  body[data-layout=architect] .workspace .toolbar #fit{font-size:0}
+  body[data-layout=architect] .toolbar #fit svg{margin:0}
+  body[data-layout=architect] #arch-tools>div:not([hidden]){justify-content:flex-start}
+  body[data-layout=architect] #arch-ribbon{max-height:18vh;overflow:auto}
+  body[data-layout=architect] #details .pair{flex-wrap:wrap}
+  body[data-layout=architect] #details .pair label{min-width:64px}
+}
+@media(max-width:920px){
+  body[data-layout=architect] .brand-title{display:none}
+  body[data-layout=architect] .brand .mark{display:grid;width:30px;height:30px;font-size:21px}
+  body[data-layout=architect] header :is(button,select,#project-menu summary){padding-inline:6px}
+  body[data-layout=architect] #project-actions{gap:4px}
+  body[data-layout=architect] #project-actions :is(#save,#export-pak) svg{display:none}
+  body[data-layout=architect] .toolbar{gap:4px}
+  body[data-layout=architect] #hint{font-size:10px;bottom:5px;padding:4px}
+}

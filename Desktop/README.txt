@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.12.3
+Baron's POI Creator - Under the Sand Edition 0.13.0
 Community Windows release
 
 Requirements
@@ -17,7 +17,14 @@ Getting started
 
 Editing
 - Ctrl+Z undoes an edit. Ctrl+Y or Ctrl+Shift+Z redoes it.
-- Layout switches between Classic (default), Studio, Canvas and Survey.
+- Architect is the default. Project holds file actions, generation, recovery
+  and the save finder. Choose Build, Roads, Terrain or View above the map.
+- Ctrl+K searches commands. Shift+Space focuses the viewport. Esc restores it.
+- Drag a divider to resize a panel or double-click to reset its width.
+  Panel buttons collapse each side. Narrow windows show one side at a time.
+- The sun or moon switches Workshop Dark and Architect Light. The editor
+  remembers your theme, panels and layout. Classic, Studio, Canvas and Survey
+  remain available. Choose Classic again after upgrading if you prefer it.
 - Shift-click adds objects. Shift-drag empty space to box-select.
 - Ctrl+G groups, Ctrl+Shift+G ungroups and Alt-click selects one member.
 - Save a selection under Prefabs. Choose Place, rotate with R and click.

@@ -6,7 +6,13 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**[Baron's POI Creator - Under the Sand Edition · Field Guide v0.10.0](docs/POI_Creator_Field_Guide_0.10.0.pdf)** · Illustrated PDF, 20 pages. Build a roadside diner, sculpt terrain, generate settlements and export a playable PAK.
+**New in v0.13.0** · [Architect](#workspaces-and-editing) is the default workspace. Press **Ctrl+K** to find a command or **Shift+Space** to focus on your map. Choose Classic to follow the toolbar screenshots in the field guide.
+
+**[Baron's POI Creator - Under the Sand Edition · Field Guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf)** · Illustrated PDF, 24 pages. Follow Roadside Diner from layout to F6 testing, export a playable PAK, find your POI in a save and refresh missing spawns. Includes a measured site plan, marker spacing diagrams and a clickable troubleshooting index.
+
+<a href="docs/POI_Creator_Field_Guide_0.12.3.pdf"><img src="docs/poi-creator-field-guide-cover.png" width="590" alt="Open the illustrated POI Creator field guide featuring a vintage architectural drawing of Roadside Diner"></a>
+
+Created with Codex assistance. The guide cover uses an AI-generated illustration of Roadside Diner.
 
 ## In your browser
 
@@ -118,7 +124,14 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 
 ## Workspaces and editing
 
-**Classic** is the default. The Layout menu remembers your choice locally. **Studio** uses a two-column library and an amber inspector. **Canvas** moves the library to a horizontal dock with a category filter. Toggle Scene to free up the right side. **Survey** has a light interface and shows the 3D generator preview beside the map when WebGL 2 is available. In the new layouts the Project menu holds New, Open and stock imports.
+**Architect** is the default in v0.13.0. Open **Project** for new planes, stock imports, generation, recovery and the save finder. The **Build**, **Roads**, **Terrain** and **View** tabs switch tool groups above the map. **Validate** stays beside the status line. Use the sun or moon button to switch between Workshop Dark and Architect Light.
+
+- Press **Ctrl+K** to find a command. Use the arrow keys and Enter to run it, or Esc to close.
+- Press **Shift+Space** to focus the viewport. Press it again or use Esc to restore the workspace.
+- Drag either divider to resize a panel, or focus it and press the arrow keys. Double-click to reset its width. The panel buttons beside the project name and viewport controls hide or show the library and scene. Narrow windows display one panel at a time.
+- The editor saves the layout, theme and panel preferences locally. Earlier versions saved Classic automatically, so the first upgrade from Classic opens Architect. Select Classic again to keep it. Existing Studio, Canvas and Survey choices carry over.
+
+**Classic** keeps the original toolbars shown in the v0.12.3 field guide. **Studio** uses a two-column library and an amber inspector. **Canvas** moves the library to a horizontal dock with a category filter. **Survey** has a light interface and shows the 3D generator preview beside the map when WebGL 2 is available.
 
 | Tool | How to use it |
 | --- | --- |

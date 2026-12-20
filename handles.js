@@ -10,7 +10,7 @@
  button:hover{outline:2px solid white}button:active{cursor:grabbing}button:focus-visible{outline:2px solid white}
  #tool{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:6px}
  #tool button{position:static;transform:none;width:auto;height:30px;padding:0 10px;background:#1a2425eb;color:#fff;cursor:pointer}
- #tool button[aria-pressed=true]{background:#efbb73;color:#182326}
+ #tool button[aria-pressed=true]{background:var(--hot,#efbb73);color:var(--on-hot,#182326)}
  #status{color:#fff;background:#111d20e8;padding:6px 9px;border-radius:5px;font:12px system-ui;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #pivot{position:absolute;width:0;height:0}
  .arm{position:absolute;height:3px;transform-origin:left center;box-shadow:0 0 2px #000;top:-1.5px}
