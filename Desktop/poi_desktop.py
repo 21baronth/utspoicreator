@@ -12,7 +12,7 @@ from threading import Lock
 
 from prepare_game_assets import PAK, find_pak
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 ASSET_CACHE_VERSION = "0.9.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -100,6 +100,11 @@ class DesktopApi:
         self._save_pois = {}
         self._recent_pak = None
 
+    @staticmethod
+    def _pak_identity(path):
+        stat = path.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
     def export_playable_pak(self, projects, options, check=False):
         import webview
         from playable_pak import OUTPUT, build_playable_pak
@@ -131,7 +136,7 @@ class DesktopApi:
 
     def save_workflow(self, action, payload):
         import webview
-        from save_pois import inspect_with_pak, rewrite_save
+        from save_pois import inspect_with_pak, rewrite_save, write_playtest_bundle
 
         if not self._lock.acquire(blocking=False):
             return {"error": "A game file operation is already running."}
@@ -155,9 +160,34 @@ class DesktopApi:
                 if source.stat().st_size > 64 * 1024 * 1024:
                     raise ValueError("The selected save is too large.")
                 data = source.read_bytes()
-                result = inspect_with_pak(data, self._pak, self._save_pois["pak"])
-                self._save_pois.update(data=data, maps=[row["slot"] for row in result["maps"]])
+                pak = self._save_pois["pak"]
+                result = inspect_with_pak(data, self._pak, pak)
+                self._save_pois.update(data=data, maps=[row["slot"] for row in result["maps"]],
+                                       inspected_pak=pak, pak_stat=self._pak_identity(pak))
                 return result
+            if action == "bundle":
+                source = self._save_pois["save"]
+                data = self._save_pois["data"]
+                pak = self._save_pois["pak"]
+                destination = self._window.create_file_dialog(webview.FileDialog.SAVE,
+                    save_filename=source.stem + ".playtest.zip", file_types=("Playtest bundles (*.zip)",))
+                if not destination:
+                    return {"cancelled": True}
+                output = Path(destination if isinstance(destination, str) else destination[0])
+                if output.suffix.casefold() != ".zip" or output.exists():
+                    raise ValueError("Choose a new filename with a .zip extension.")
+                before = self._pak_identity(pak)
+                if (source.read_bytes() != data or pak != self._save_pois["inspected_pak"]
+                        or before != self._save_pois["pak_stat"]):
+                    raise ValueError("The save or PAK changed. Select it again to refresh the playtest.")
+                with tempfile.TemporaryDirectory(prefix="poi-playtest-", dir=output.parent) as staging:
+                    temporary = Path(staging) / output.name
+                    result = write_playtest_bundle(temporary, data, self._pak, pak, source.name, pak.name,
+                                                   payload["place"], payload["assignments"])
+                    if self._pak_identity(pak) != before:
+                        raise ValueError("The PAK changed while creating the bundle. Select it again and retry.")
+                    temporary.rename(output)
+                return {**result, "path": str(output)}
             if action == "edit-save":
                 source = self._save_pois["save"]
                 data = self._save_pois["data"]

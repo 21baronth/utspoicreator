@@ -121,6 +121,31 @@ Path('/export/modified.sav').write_bytes(rewrite_save(save_original, assignments
   }
 }
 
+function playtestBundle(data) {
+  if (data.pak.size > 256 * 1024 * 1024) throw new Error("Use the Windows app to bundle a PAK larger than 256 MB.");
+  const fs = python.FS;
+  const output = "/export/playtest.zip";
+  fs.mount(fs.filesystems.WORKERFS, {blobs: [{name: "custom.pak", data: data.pak}]}, "/save-input");
+  try {
+    fs.writeFile("bundle.json", JSON.stringify({
+      save: data.saveName, pak: data.pak.name, place: data.place, assignments: data.assignments,
+    }));
+    const result = JSON.parse(python.runPython(`
+from save_pois import write_playtest_bundle
+job = json.loads(Path('bundle.json').read_text(encoding='utf-8'))
+json.dumps(write_playtest_bundle(Path('${output}'), save_original, Path('/game/${stockPak}'),
+                                Path('/save-input/custom.pak'), job['save'], job['pak'],
+                                job['place'], job['assignments']))
+`));
+    return {...result, bytes: fs.readFile(output)};
+  } finally {
+    fs.unmount("/save-input");
+    for (const path of ["bundle.json", output]) {
+      if (fs.analyzePath(path).exists) fs.unlink(path);
+    }
+  }
+}
+
 onmessage = async ({data}) => {
   try {
     if (data.action === "load") {
@@ -135,6 +160,9 @@ onmessage = async ({data}) => {
     } else if (data.action === "edit-save") {
       const bytes = editSave(data.assignments);
       postMessage({id: data.id, bytes}, [bytes.buffer]);
+    } else if (data.action === "bundle") {
+      const result = playtestBundle(data);
+      postMessage({id: data.id, ...result}, [result.bytes.buffer]);
     }
   } catch (error) {
     const message = error.message?.trim().split("\n").filter(Boolean).at(-1) || String(error);

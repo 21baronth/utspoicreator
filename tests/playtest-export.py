@@ -6,12 +6,13 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Desktop"))
 
 from playable_pak import OUTPUT, build_playable_pak, read_manifest
-from save_pois import inspect_with_pak, rewrite_save
+from save_pois import inspect_with_pak, rewrite_save, write_playtest_bundle
 
 
 def check(stock, save):
@@ -42,6 +43,23 @@ def check(stock, save):
         changed = [a for a, b in zip(after["slots"], before["slots"]) if a != b]
         assert len(changed) == (2 if any(row["place"] == target for row in before["slots"]) else 1)
         print(f"{target} assigned to {nearest['road']}. Route and POI anchor round-trip passed.")
+
+        bundle = Path(temp) / "playtest.zip"
+        assignment = {"slot": nearest["slot"], "place": target}
+        plan = write_playtest_bundle(bundle, original, stock, output, save.name, output.name, target, [assignment])
+        assert plan["slot"] == nearest["slot"]
+        with ZipFile(bundle) as archive:
+            assert archive.testzip() is None
+            assert archive.read("PAKs/" + output.name) == output.read_bytes()
+            assert archive.read("SaveGames/" + save.name) == copy
+            guide = archive.read("PLAYTEST.txt").decode()
+            assert nearest["road"] in guide and nearest["route"][0]["instruction"] in guide
+        repinned = write_playtest_bundle(bundle, copy, stock, output, save.name, output.name, target)
+        assert repinned == plan
+        with ZipFile(bundle) as archive:
+            assert archive.read("SaveGames/" + save.name) == copy
+        assert save.read_bytes() == original
+        print("Playtest ZIP preserves exact PAK, pinned save and route card.")
 
 
 if __name__ == "__main__":

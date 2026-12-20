@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import heapq
 import math
 import re
+from pathlib import PurePath
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from PakKit import CookedBlueprint, disk_string, read_base_assets, unpack
 from cooked_properties import property_list
@@ -268,6 +270,38 @@ def road_point(chunk):
     return {"road": chunk["road"], "x": round(x / 100), "y": round(y / 100)}
 
 
+def road_instructions(route, anchor):
+    steps = []
+    for index, point in enumerate(route):
+        if index == len(route) - 1:
+            instruction = "Reach the destination road"
+        else:
+            following = route[index + 1]
+            dx, dy = following["x"] - point["x"], following["y"] - point["y"]
+            heading = f"{dx:+} m along X" if abs(dx) > abs(dy) else f"{dy:+} m along Y"
+            if index == 0:
+                maneuver = "Follow the road"
+            else:
+                previous = route[index - 1]
+                turn = (point["x"] - previous["x"]) * dy - (point["y"] - previous["y"]) * dx
+                maneuver = "Turn right" if turn > 0 else "Turn left" if turn < 0 else "Continue straight"
+            instruction = f"{maneuver} toward {following['road']} ({heading})"
+        steps.append({**point, "instruction": instruction})
+    approach = None
+    if anchor and len(route) >= 2 and route[-1]["road"].startswith("ROAD_"):
+        last, prior = route[-1], route[-2]
+        dx, dy = last["x"] - prior["x"], last["y"] - prior["y"]
+        length = math.hypot(dx, dy)
+        if length:
+            ax, ay = anchor["x"] - last["x"], anchor["y"] - last["y"]
+            across = (dx * ay - dy * ax) / length
+            along = round((dx * ax + dy * ay) / length)
+            if abs(across) >= 5:
+                station = f"about {abs(along)} m {'past' if along > 0 else 'before'} the road center" if abs(along) >= 5 else "near the road center"
+                approach = f"Look {'right' if across > 0 else 'left'} on approach, {station}."
+    return steps, approach
+
+
 def poi_anchors(stock, chunks, yaws):
     from build_stock_tiles import read_tile
 
@@ -307,6 +341,8 @@ def inspect_save(data, stock):
               "anchor": anchors.get(c["slot"]),
               **routes.get(c["slot"], {"distance": None, "route": []})}
              for c in assigned]
+    for slot in slots:
+        slot["route"], slot["approach"] = road_instructions(slot["route"], slot["anchor"])
     if not slots:
         raise ValueError("This save has no assigned roadside POIs.")
     return sorted(slots, key=lambda row: (row["distance"] is None, row["distance"] or 0, row["slot"]))
@@ -320,7 +356,7 @@ def inspect_with_pak(data, stock, pak):
     return {"maps": maps, "slots": slots, "missing": missing}
 
 
-def rewrite_save(data, assignments, maps):
+def rewrite_save(data, assignments, maps, *, allow_unchanged=False):
     _, chunks, _, history = read_world(data)
     original = {c["slot"]: c["place"] for c in chunks if POI.fullmatch(c["place"])}
     pending = {item["slot"]: item["place"] for item in assignments}
@@ -341,6 +377,8 @@ def rewrite_save(data, assignments, maps):
         raise ValueError("The requested POI movements conflict.")
     changes = {slot: name for slot, name in result.items() if name != original[slot]}
     if not changes:
+        if allow_unchanged:
+            return data
         raise ValueError("These POIs are already in their selected slots.")
     replaced = {original[slot]: name for slot, name in changes.items()}
     output = bytearray(data)
@@ -366,3 +404,70 @@ def rewrite_save(data, assignments, maps):
         if at != history.end:
             raise ValueError("Unexpected saved POI history size.")
     return bytes(output)
+
+
+def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, assignments=()):
+    """Write the matched PAK, repeatable test checkpoint and driving instructions."""
+    for filename, extension in ((save_name, ".sav"), (pak_name, ".pak")):
+        if (not isinstance(filename, str) or PurePath(filename).suffix.casefold() != extension
+                or any(char in filename for char in '/\\:\n\r\0') or len(filename) > 255):
+            raise ValueError(f"Choose a file with a valid {extension} filename.")
+    maps = {row["slot"]: row["name"] for row in pak_places(pak)}
+    if place not in maps:
+        raise ValueError("The selected POI is missing from the custom PAK.")
+    slots = inspect_save(data, stock)
+    assignments = list(assignments)
+    destination = next((item["slot"] for item in assignments if item["place"] == place), None)
+    if destination is None:
+        claimed = {item["slot"] for item in assignments}
+        selected = next((slot for slot in slots if slot["place"] == place and slot["slot"] not in claimed), None)
+        if selected is None:
+            selected = next((slot for slot in slots if slot["distance"] is not None and slot["slot"] not in claimed
+                             and int(slot["place"][-2:]) <= 22), None)
+        if selected is None:
+            raise ValueError("No connected stock road slot is free. Assign a road to this POI first.")
+        destination = selected["slot"]
+        assignments.append({"slot": destination, "place": place})
+    edited = rewrite_save(data, assignments, maps, allow_unchanged=True)
+    _, chunks, _, _ = read_world(edited)
+    missing = sorted({chunk["place"] for chunk in chunks if POI.fullmatch(chunk["place"])
+                      and int(chunk["place"][-2:]) >= 23} - maps.keys())
+    if missing:
+        raise ValueError("The selected PAK is missing maps used by this save: " + ", ".join(missing))
+
+    checkpoints = []
+    slots_by_id = {slot["slot"]: slot for slot in slots}
+    for item in assignments:
+        slot_id, map_id = item["slot"], item["place"]
+        checkpoints.append({**slots_by_id[slot_id], "place": map_id, "name": maps[map_id]})
+    primary = next(checkpoint for checkpoint in checkpoints if checkpoint["slot"] == destination)
+    lines = [
+        "UNDER the SAND POI playtest", "",
+        f"Start with {primary['name']} ({place}) on {primary['road']}.", "",
+        "1. Close the game and back up the matching save slot and any PAK this ZIP replaces.",
+        f"2. Copy PAKs/{pak_name} beside the stock PAK in UnderTheSandREDUX/Content/Paks.",
+        f"3. Copy SaveGames/{save_name} to the game's Saved/SaveGames folder using its included filename.",
+        "4. Load that save slot. Use the route below to drive from its saved position.",
+        "5. To repeat the same test after driving, close the game and restore the save from this ZIP.", "",
+    ]
+    for checkpoint in [primary, *(row for row in checkpoints if row is not primary)]:
+        lines.extend([
+            f"{checkpoint['name']} ({checkpoint['place']}) on {checkpoint['road']} · save road slot {checkpoint['slot']}",
+            f"Road center X {checkpoint['x']} m, Y {checkpoint['y']} m.",
+        ])
+        if (anchor := checkpoint["anchor"]) is not None:
+            lines.append(f"POI attachment X {anchor['x']} m, Y {anchor['y']} m.")
+        if checkpoint["distance"] is None:
+            lines.append("No connected route was resolved from the saved player position.")
+        else:
+            lines.append(f"Approximate distance to road center: {checkpoint['distance']:,} m.")
+            for i, step in enumerate(checkpoint["route"], 1):
+                lines.append(f"{i}. {step['road']} at X {step['x']} m, Y {step['y']} m. {step['instruction']}.")
+        if checkpoint["approach"]:
+            lines.append(checkpoint["approach"])
+        lines.append("")
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        archive.write(pak, f"PAKs/{pak_name}", compress_type=ZIP_STORED)
+        archive.writestr(f"SaveGames/{save_name}", edited)
+        archive.writestr("PLAYTEST.txt", "\n".join(lines))
+    return {"place": place, "name": primary["name"], "road": primary["road"], "slot": destination}

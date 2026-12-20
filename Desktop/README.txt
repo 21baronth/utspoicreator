@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.10.0
+UNDER the SAND POI Creator 0.11.0
 Community Windows release
 
 Requirements
@@ -61,6 +61,10 @@ entrance coordinates when known. To place one near the starting area, generate
 a world, save there and use Assign to nearest road slot. Save an edited copy.
 Close the game, back up the original save and put the edited copy in its slot
 using the original filename. Keep the matching PAK installed.
+Create playtest ZIP packages the PAK, repeatable save checkpoint and
+PLAYTEST.txt with driving directions. Queue a specific road or let the bundler
+keep the existing assignment and choose the nearest free road for a new POI.
+Restore the bundled checkpoint to drive the same route again.
 
 Troubleshooting and removal
 Setup writes a log to %LOCALAPPDATA%\UTS POI Creator\setup.log. The first

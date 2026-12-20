@@ -37,6 +37,8 @@ In the Windows app or browser, choose **Find POIs in a Save** and select your `.
 
 To playtest nearby, generate a new world and save in the starting area, then use **Assign to nearest road slot**. You can also assign one POI to a specific road, fill the nearest available stock slots with remaining POIs, or distribute them at random. The editor writes a separate edited copy. Close the game, back up the original, and put the copy in its slot using the original filename. Keep the matching PAK installed. Moving a POI already in the world swaps the old and new assignments.
 
+**Create playtest ZIP** packages the exact PAK, the test checkpoint under its original save-slot filename, and `PLAYTEST.txt` with installation steps, ordered road turns and an approach side when known. Queue a road to choose where the POI goes, or let the bundle keep its current road and choose the nearest free stock slot for a POI that has yet to spawn. To run the same route again, restore the bundled checkpoint. To test a new PAK version on the same road, open that checkpoint with the new PAK and keep the POI's slot ID.
+
 ## Verification
 
 On Steam build `24481784`, an unmodified New Game autosave selected `PLACE_23` on `ROAD_Biom1_17` alongside five stock POIs. The isolated game had only its stock PAK and a locally exported POI PAK. A separate test streamed the custom POI and a stock POI with Tweaks and Fixes 1.23.2 and SIERRA 0.8.18 enabled. [Verification details](docs/verification.md)

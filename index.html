@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron’s POI Creator · UNDER the SAND</title>
-<link rel="stylesheet" href="style.css?rev=0.10.0">
+<link rel="stylesheet" href="style.css?rev=0.11.0">
 <template id="editor-scripts">
 <script src="export-workflow.js"></script>
 <script src="save-workflow.js"></script>
@@ -29,7 +29,7 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.10.0"></script>
+<script type="module" src="web/app.js?rev=0.11.0"></script>
 </head>
 <body>
 <header>
@@ -37,7 +37,7 @@
     <span class="mark" aria-hidden="true">B</span>
     <div>
       <small class="brand-series">Baron’s · Under the Sand</small>
-      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.10.0</span></div>
+      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.11.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -134,11 +134,13 @@
         <button id="save-pois-random" type="button">Randomize remaining custom POIs</button>
       </div>
       <ul id="save-pois-pending"></ul>
+      <small>The playtest ZIP includes the PAK, a reusable save checkpoint and a route card. It keeps the selected POI's existing assignment or uses the nearest free stock slot unless you queue another road.</small>
     </section>
     <p id="save-pois-status" role="status" aria-live="polite"></p>
     <div class="actions">
       <button id="save-pois-close" type="button">Close</button>
-      <button id="save-pois-download" type="button" class="accent" disabled>Download edited save</button>
+      <button id="save-pois-download" type="button" disabled>Download edited save</button>
+      <button id="save-pois-bundle" type="button" class="accent" disabled>Create playtest ZIP</button>
     </div>
   </div>
 </dialog>

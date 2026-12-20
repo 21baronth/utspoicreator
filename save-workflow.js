@@ -68,15 +68,14 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       (staged ? " Queued for " + slots.find(row => row.slot === staged[0]).road + "." : "") +
       (slot?.anchor ? " POI entrance area near X " + slot.anchor.x.toLocaleString() + " m, Y " +
         slot.anchor.y.toLocaleString() + " m." :
-        slot ? " Selected road center X " + slot.x.toLocaleString() + " m, Y " + slot.y.toLocaleString() + " m." : "");
+        slot ? " Selected road center X " + slot.x.toLocaleString() + " m, Y " + slot.y.toLocaleString() + " m." : "") +
+      (slot?.approach ? " " + slot.approach : "");
     const route = slot?.route ?? [];
     drawRoute(route, slot?.anchor);
     $("directions").hidden = !route.length;
-    $("steps").replaceChildren(...route.map((step, index) => {
+    $("steps").replaceChildren(...route.map(step => {
       const row = document.createElement("li");
-      row.textContent = step.road + " · X " + step.x + " m, Y " + step.y + " m" +
-        (index === 0 ? " · closest road chunk" : "") +
-        (index === route.length - 1 ? " · destination road" : "");
+      row.textContent = step.road + " · X " + step.x + " m, Y " + step.y + " m. " + step.instruction + ".";
       return row;
     }));
   }
@@ -95,6 +94,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       return item;
     }));
     output.disabled = busy || !pending.size;
+    $("bundle").disabled = busy || !slots.length;
     if (slots.length) followSelection();
   }
 
@@ -230,6 +230,30 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       if (download) download(result.bytes, filename.replace(/\.sav$/i, "") + ".edited.sav");
       status.textContent = (result.path ? "Edited copy saved to " + result.path + ". " : "Edited copy downloaded. ") +
         "With the game closed, back up " + filename + " and replace it with the edited copy using the original filename. Keep the matching PAK installed.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      setBusy(false);
+    }
+  };
+  $("bundle").onclick = async () => {
+    setBusy(true);
+    status.textContent = "Preparing the playtest bundle…";
+    try {
+      const payload = {
+        place: map.value,
+        assignments: Array.from(pending, ([slot, place]) => ({slot, place})),
+      };
+      if (!native) Object.assign(payload, {pak: inputs.pak, saveName: inputs.save.name});
+      const result = await request("bundle", payload);
+      if (result.cancelled) {
+        status.textContent = "Playtest bundle cancelled.";
+        return;
+      }
+      const filename = inputs.save.name.replace(/\.sav$/i, "") + ".playtest.zip";
+      if (download) download(result.bytes, filename);
+      status.textContent = (result.path ? "Playtest ZIP saved to " + result.path : "Downloaded " + filename) +
+        ". " + result.name + " is assigned to " + result.road + ". Open PLAYTEST.txt for setup and directions.";
     } catch (error) {
       status.textContent = error.message;
     } finally {
