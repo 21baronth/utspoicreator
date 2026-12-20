@@ -13,7 +13,7 @@ from threading import Lock
 from prepare_game_assets import PAK, find_pak
 from inspection import Inspection
 
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -100,6 +100,7 @@ class DesktopApi:
         self._lock = Lock()
         self._save_pois = {}
         self._recent_pak = None
+        self._recent_digest = None
         self._inspection = Inspection()
 
     def inspection_status(self):
@@ -163,6 +164,7 @@ class DesktopApi:
                                         expected_sha256=options.get("expectedSha256") if not check else None)
             if "path" in result:
                 self._recent_pak = path
+                self._recent_digest = result["sha256"]
             return result
         except (OSError, ValueError, KeyError, TypeError) as error:
             return {"error": str(error)}
@@ -180,7 +182,7 @@ class DesktopApi:
 
     def save_workflow(self, action, payload):
         import webview
-        from save_pois import inspect_with_pak, write_playtest_bundle
+        from save_pois import inspect_with_pak, prepare_playtest
         from save_loot import prepare_save
 
         if not self._lock.acquire(blocking=False):
@@ -193,27 +195,57 @@ class DesktopApi:
                 if not chosen:
                     return {"cancelled": True}
                 path = Path(chosen if isinstance(chosen, str) else chosen[0])
+                self._save_pois.pop("test", None)
                 self._save_pois[kind] = path
                 return {"name": path.name}
             if action == "use-export":
                 if not self._recent_pak:
                     raise ValueError("Export a PAK first.")
                 self._save_pois["pak"] = self._recent_pak
+                self._save_pois.pop("test", None)
                 return {"name": self._recent_pak.name}
             if action == "inspect-save":
+                self._save_pois.pop("test", None)
                 source = self._save_pois["save"]
                 if source.stat().st_size > 64 * 1024 * 1024:
                     raise ValueError("The selected save is too large.")
                 data = source.read_bytes()
                 pak = self._save_pois["pak"]
+                before = self._pak_identity(pak)
                 result = inspect_with_pak(data, self._pak, pak)
+                if before != self._pak_identity(pak):
+                    raise ValueError("The PAK changed while reading it. Choose the file again.")
                 self._save_pois.update(data=data, maps=[row["slot"] for row in result["maps"]],
-                                       inspected_pak=pak, pak_stat=self._pak_identity(pak))
+                                       inspected_pak=pak, pak_stat=before)
                 return result
-            if action == "bundle":
+            if action in ("prepare-test", "launch-test", "bundle"):
                 source = self._save_pois["save"]
                 data = self._save_pois["data"]
                 pak = self._save_pois["pak"]
+                before = self._save_pois["pak_stat"]
+
+                def validate():
+                    if (pak != self._save_pois["inspected_pak"] or self._pak_identity(pak) != before
+                            or source.stat().st_size != len(data) or source.read_bytes() != data):
+                        raise ValueError("The save or PAK changed. Choose the files again and prepare a new test.")
+
+                validate()
+                can_launch = pak == self._recent_pak and bool(self._recent_digest)
+                if action == "prepare-test":
+                    self._save_pois.pop("test", None)
+                    test = prepare_playtest(data, self._pak, pak, source.name, pak.name,
+                                            payload["place"], payload["assignments"],
+                                            on_foot=payload.get("onFoot") is True)
+                    validate()
+                    self._save_pois["test"] = test
+                    return {**test.summary, "canLaunch": can_launch, "card": test.card}
+                test = self._save_pois.get("test")
+                if not test:
+                    raise ValueError("Prepare a test checkpoint first.")
+                if action == "launch-test":
+                    if not can_launch:
+                        raise ValueError("Use the last verified export to launch a temporary test.")
+                    return self._inspection.launch_checkpoint(self._pak, pak, self._recent_digest, test.data)
                 destination = self._window.create_file_dialog(webview.FileDialog.SAVE,
                     save_filename=source.stem + ".playtest.zip", file_types=("Playtest bundles (*.zip)",))
                 if not destination:
@@ -221,19 +253,13 @@ class DesktopApi:
                 output = Path(destination if isinstance(destination, str) else destination[0])
                 if output.suffix.casefold() != ".zip" or output.exists():
                     raise ValueError("Choose a new filename with a .zip extension.")
-                before = self._pak_identity(pak)
-                if (source.read_bytes() != data or pak != self._save_pois["inspected_pak"]
-                        or before != self._save_pois["pak_stat"]):
-                    raise ValueError("The save or PAK changed. Select it again to refresh the playtest.")
+                validate()
                 with tempfile.TemporaryDirectory(prefix="poi-playtest-", dir=output.parent) as staging:
                     temporary = Path(staging) / output.name
-                    result = write_playtest_bundle(temporary, data, self._pak, pak, source.name, pak.name,
-                                                   payload["place"], payload["assignments"],
-                                                   on_foot=payload.get("onFoot") is True)
-                    if self._pak_identity(pak) != before:
-                        raise ValueError("The PAK changed while creating the bundle. Select it again and retry.")
+                    test.write(temporary, pak)
+                    validate()
                     temporary.rename(output)
-                return {**result, "path": str(output)}
+                return {**test.summary, "path": str(output)}
             if action == "edit-save":
                 source = self._save_pois["save"]
                 data = self._save_pois["data"]
@@ -254,6 +280,8 @@ class DesktopApi:
                     raise ValueError("Save the edited copy with a .sav extension.")
                 if output.exists():
                     raise ValueError("Choose a new filename for the edited copy.")
+                if source.read_bytes() != data or self._pak_identity(pak) != self._save_pois["pak_stat"]:
+                    raise ValueError("The save or PAK changed. Choose both files again.")
                 with output.open("xb") as stream:
                     stream.write(edited)
                 return {"path": str(output), "lootAdded": added, "objectsAdded": objects}

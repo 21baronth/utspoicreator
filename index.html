@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.16.0">
+<link rel="stylesheet" href="style.css?rev=0.17.0">
 <template id="editor-scripts">
 <script src="export-plan.js"></script>
 <script src="export-workflow.js"></script>
+<script src="save-route.js"></script>
 <script src="save-workflow.js"></script>
 <script defer src="catalog.js"></script>
 <script defer src="asset-previews.js"></script>
@@ -37,14 +38,14 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.16.0"></script>
+<script type="module" src="web/app.js?rev=0.17.0"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.16.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.17.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -237,42 +238,90 @@
   <div id="tool-body"></div>
   <small role="status" id="tool-message"></small>
 </dialog>
-<dialog id="save-pois-dialog" aria-labelledby="save-pois-heading" class="playtest-dialog">
-  <div class="game-setup">
+<dialog id="save-pois-dialog" aria-labelledby="save-pois-heading">
+  <div class="pak-head">
     <h2 id="save-pois-heading">Find POIs in a Save</h2>
-    <p>Open a save and its custom PAK to look up roadside POIs by project name. For a test drive from the starting area, generate a new world and save there first.</p>
-    <label id="save-pois-source-label">Game save <input id="save-pois-source" type="file" accept=".sav"></label>
-    <label id="save-pois-pak-label">Custom PAK <input id="save-pois-pak" type="file" accept=".pak"></label>
-    <div class="actions">
-      <button id="save-pois-choose-save" type="button" hidden>Choose game save</button>
-      <button id="save-pois-choose-pak" type="button" hidden>Choose custom PAK</button>
-      <button id="save-pois-use-export" type="button" hidden>Use last export</button>
+    <div class="pak-buttons">
+      <input id="save-pois-source" type="file" accept=".sav" hidden>
+      <input id="save-pois-pak" type="file" accept=".pak" hidden>
+      <button id="save-pois-choose-save">Choose game save</button>
+      <button id="save-pois-choose-pak">Choose custom PAK</button>
+      <button id="save-pois-use-export" hidden>Use last export</button>
+      <button id="save-pois-close">Close</button>
     </div>
     <small id="save-pois-files"></small>
-    <section id="save-pois-choices" hidden>
-      <label>Custom POI <select id="save-pois-map"></select></label>
-      <label>Road slot <select id="save-pois-slot"></select></label>
-      <p id="save-pois-location" role="status"></p>
-      <canvas id="save-pois-route-map" width="620" height="210" aria-hidden="true" hidden></canvas>
-      <details id="save-pois-directions" hidden><summary>Route by road chunk</summary><ol id="save-pois-steps"></ol></details>
-      <div class="actions">
-        <button id="save-pois-assign" type="button">Assign to selected slot</button>
-        <button id="save-pois-first" type="button">Assign to nearest road slot</button>
-        <button id="save-pois-nearby" type="button">Assign remaining POIs nearby</button>
-        <button id="save-pois-random" type="button">Randomize remaining custom POIs</button>
-      </div>
-      <ul id="save-pois-pending"></ul>
-      <small>Assign a Creator POI to its current road to refresh loot, buried secrets, vending machines and eligible vehicles. Trailers require world loop 3. Existing vehicles stay in place. Collected items and fully dug secrets can return.</small>
-      <label class="checkbox-label"><input id="save-pois-foot" type="checkbox"> Start on foot near the POI in the playtest ZIP</label>
-      <small id="save-pois-foot-note"></small>
-      <small>The playtest ZIP includes the PAK, a reusable save checkpoint and a route card. It keeps the selected POI's existing assignment or uses the nearest free stock slot unless you queue another road.</small>
-    </section>
-    <p id="save-pois-status" role="status" aria-live="polite"></p>
-    <div class="actions">
-      <button id="save-pois-close" type="button">Close</button>
-      <button id="save-pois-download" type="button" disabled>Download edited save</button>
-      <button id="save-pois-bundle" type="button" class="accent" disabled>Create playtest ZIP</button>
+  </div>
+  <div id="save-pois-empty">
+    <h3>Plan a route or build a test checkpoint</h3>
+    <p>Choose a world save (.sav) and its matching custom PAK. The editor reads both files locally and leaves the originals untouched.</p>
+    <div class="finder-guide">
+      <div><strong>01 · Locate</strong>Find an existing POI or pick a road for a new one.</div>
+      <div><strong>02 · Review</strong>Check the approach and queue any other stops.</div>
+      <div><strong>03 · Playtest</strong>Prepare a checkpoint and review what was added before saving the ZIP.</div>
     </div>
+  </div>
+  <div id="save-pois-choices" class="pak-main" hidden>
+    <section class="pak-lineup">
+      <label>Custom POI<select id="save-pois-map"></select></label>
+      <small id="save-pois-current"></small>
+      <div class="pak-heading"><h3>Roads</h3><small id="save-pois-count"></small></div>
+      <div class="finder-filters">
+        <input id="save-pois-search" type="search" placeholder="Road, slot or POI" aria-label="Search roads">
+        <select id="save-pois-filter" aria-label="Filter roads">
+          <option value="all">All roads</option><option value="connected">Connected</option>
+          <option value="walk">On foot</option><option value="free">Free stock</option>
+          <option value="custom">Custom</option><option value="queued">Queued</option>
+        </select>
+      </div>
+      <div id="save-pois-roads" role="group" aria-label="Roads by estimated driving distance"></div>
+      <div class="pak-buttons">
+        <button id="save-pois-first">Nearest free road</button>
+        <button id="save-pois-reset">Show selected</button>
+      </div>
+      <details id="save-pois-batch"><summary>Assign remaining POIs</summary>
+        <p>Fill unqueued stock roads with unplaced POIs. Random includes disconnected roads.</p>
+        <div class="pak-buttons"><button id="save-pois-nearby">Nearby</button><button id="save-pois-random">Random</button></div>
+      </details>
+    </section>
+    <section id="save-pois-detail">
+      <div id="save-pois-alert" class="pak-error" hidden></div>
+      <div id="save-pois-route">
+        <div class="pak-heading">
+          <h3 id="save-pois-road"></h3>
+          <div class="pak-buttons"><button id="save-pois-overview" aria-pressed="false">All roads</button>
+          <button id="save-pois-print">Save route</button></div>
+        </div>
+        <div id="save-pois-stats" class="pak-stats"></div>
+        <canvas id="save-pois-route-map" width="1060" height="350" aria-label="Route from the saved position to the selected road"></canvas>
+        <small id="save-pois-legend"></small>
+        <p id="save-pois-location"></p>
+        <details id="save-pois-directions"><summary>Driving directions</summary><ol id="save-pois-steps"></ol></details>
+        <div class="pak-heading">
+          <button id="save-pois-assign">Assign to selected slot</button>
+          <div class="pak-buttons"><button id="save-pois-undo">Undo</button><button id="save-pois-clear">Clear queue</button></div>
+        </div>
+        <ul id="save-pois-pending"></ul>
+        <label class="checkbox-label"><input id="save-pois-foot" type="checkbox"> Start the test on foot near the POI</label>
+        <small id="save-pois-foot-note"></small>
+        <small>Edited copies use only queued roads and keep your position. Tests also include the selected POI on the displayed road. Refreshing a POI can restore collected loot and fully dug secrets.</small>
+      </div>
+      <div id="save-pois-review" hidden>
+        <div class="pak-heading"><h3>Test checkpoint</h3><button id="save-pois-back">Back to route</button></div>
+        <div id="save-pois-checkpoint" class="pak-success"></div>
+        <canvas id="save-pois-test-map" width="1060" height="350" aria-label="Checkpoint approach"></canvas>
+        <small id="save-pois-start"></small>
+        <div id="save-pois-changes"></div>
+        <small id="save-pois-launch-note"></small>
+        <details><summary>Setup and directions · PLAYTEST.txt</summary><pre id="save-pois-card"></pre></details>
+      </div>
+    </section>
+  </div>
+  <div class="pak-bottom">
+    <p id="save-pois-status" role="status" aria-live="polite"></p>
+    <button id="save-pois-download" disabled>Save edited copy</button>
+    <button id="save-pois-prepare" class="accent" disabled>Prepare test</button>
+    <button id="save-pois-bundle" class="accent" hidden>Create playtest ZIP</button>
+    <button id="save-pois-launch" class="accent" hidden>Launch test</button>
   </div>
 </dialog>
 <dialog id="local-game-dialog" aria-labelledby="local-game-title">
@@ -350,6 +399,7 @@
       <p>Choose a world saved on foot. The temporary copy can preview a car and trailer before they unlock. Existing vehicles stay in place. A trailer already in the world prevents a second one.</p>
       <button id="inspection-choose" type="button">Choose test save…</button>
       <label>Road and distance to POI<select id="inspection-road" disabled></select></label>
+      <div id="inspection-approach" class="pak-counts" hidden></div>
       <small>The editor reuses the selected checkpoint for this session. Choose the file again to refresh it.</small>
     </div>
     <label class="checkbox-label"><input id="inspection-omit" type="checkbox"> Skip unsupported placements for this preview</label>

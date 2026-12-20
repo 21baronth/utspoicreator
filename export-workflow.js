@@ -33,6 +33,17 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
   const launch = field("launch"), message = field("message"), view = field("view");
   const omit = field("omit"), light = field("light"), report = field("report");
   const mode = field("mode"), road = field("road"), choose = field("choose");
+  let approaches = [];
+  function showApproach() {
+    const row = approaches.find(r => String(r.slot) === road.value);
+    field("approach").hidden = !row;
+    if (!row) return;
+    field("approach").textContent = "Road #" + row.slot + " · " + row.place + " → " + project.name +
+      " · " + poiSaveRoute.coords(row.anchor) + ". Start on foot " + row.distance +
+      " m away, facing the POI. " + (row.driving == null ? "No connected driving route." :
+        "From the saved position by road · " + poiSaveRoute.meters(row.driving) + ".");
+  }
+  road.onchange = showApproach;
   let preparing = false, project, target, camera;
   const survival = () => mode.value === "survival";
   function updateControls() {
@@ -56,7 +67,9 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
       if (result.cancelled) return;
       if (result.error) throw new Error(result.error);
       choose.textContent = "Change save · " + result.name;
-      road.replaceChildren(...result.roads.map(row => new Option(row.road + " · ~" + row.distance + " m", row.slot)));
+      approaches = result.roads;
+      road.replaceChildren(...approaches.map(row => new Option("#" + row.slot + " · " + row.road + " · ~" + row.distance + " m", row.slot)));
+      showApproach();
     } catch (error) {
       message.textContent = error.message;
     } finally {
@@ -65,18 +78,27 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
     }
   };
 
+  function startWatch() {
+    open.disabled = true;
+    open.textContent = "Preview running";
+    window.dispatchEvent(new CustomEvent("poi-preview", {detail:{running:true}}));
+    setTimeout(watch, 1400);
+  }
+  window.addEventListener("poi-checkpoint-started", startWatch);
   async function watch() {
+    let text;
     try {
       const result = await api.inspection_status();
       if (result.running) {
         setTimeout(watch, 1400);
         return;
       }
-      if (result.exitCode) status("Game preview exited with code " + result.exitCode + ".");
-      else status("Game preview closed. Press F6 to test your edits.");
+      text = result.exitCode ? "Game preview exited with code " + result.exitCode + "." : "Game preview closed. Test progress discarded.";
     } catch (error) {
-      status(error.message);
+      text = error.message;
     }
+    status(text);
+    window.dispatchEvent(new CustomEvent("poi-preview", {detail:{running:false,message:text}}));
     open.disabled = false;
     open.textContent = "Test in Game";
   }
@@ -84,6 +106,7 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
   open.hidden = false;
   open.onclick = () => chooseArea("Test area", (copy,center) => {
     project = copy;
+    showApproach();
     const id = primary()?.id;
     target = project.objects.find(o => o.id === id);
     camera = getCamera();
@@ -119,13 +142,11 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
         return;
       }
       dialog.close();
-      open.disabled = true;
-      open.textContent = "Preview running";
+      startWatch();
       const skipped = map.unsupported?.length || 0;
       const where = result.road ? " · " + result.road + " · ~" + result.distance + " m away · " +
         window.poiSpawnSummary(result) : "";
       status("Launching " + map.name + where + (skipped ? " · " + skipped + " skipped" : "") + " · Alt+F4 closes the game preview");
-      setTimeout(watch, 1400);
     } catch (error) {
       message.textContent = error.message;
     } finally {
@@ -336,6 +357,7 @@ window.setupPoiExport = function (request, chooseArea, useExport, focus, {sessio
       if(!check&&response.ready&&(!response.verified||response.sha256!==opts.expectedSha256||!response.path))
         throw new Error("The PAK could not be verified. Check export again.");
       result=response;failure="";
+      if(verified())window.dispatchEvent(new Event("poi-export-ready"));
       const first=result.maps.find(m=>m.error)??result.maps.find(m=>m.unsupported?.length);
       if(first&&!verified())selected=projects[first.sourceIndex];
       render();

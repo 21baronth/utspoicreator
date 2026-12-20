@@ -15,7 +15,7 @@ EDITOR_FILES = (
     "index.html", "style.css", "asset-categories.js", "project.js", "nature-assets.js",
     "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "poi-generator.js",
     "sculpt.js", "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
-    "export-plan.js", "export-workflow.js", "save-workflow.js", "area-export.js", "architect.js",
+    "export-plan.js", "export-workflow.js", "save-route.js", "save-workflow.js", "area-export.js", "architect.js",
     "asset-browser.js", "drafting.js", "spawners.js", "spawn-inspector.js",
 )
 DESKTOP_FILES = (

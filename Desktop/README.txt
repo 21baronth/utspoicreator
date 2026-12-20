@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.16.0
+Baron's POI Creator - Under the Sand Edition 0.17.0
 Community Windows release
 
 Requirements
@@ -129,18 +129,25 @@ UnderTheSandREDUX\Content\Paks. Keep the existing project names if re-exporting
 an installed named PAK. Older PAKs require the original project order.
 
 Find POIs in a Save
-Open a saved game and the exported PAK, or open the finder from the export
-report. Choose a POI to see its current road, approximate driving route and
-entrance coordinates when known. To place one near the starting area, generate
-a world, save there and use Assign to nearest road slot. Save an edited copy.
-Close the game, back up the original save and put the edited copy in its slot
-using the original filename. Keep the matching PAK installed.
-Create playtest ZIP packages the PAK, repeatable save checkpoint and
-PLAYTEST.txt with driving directions. Queue a specific road or let the bundler
-keep the existing assignment and choose the nearest free road for a new POI.
-Restore the bundled checkpoint to drive the same route again.
-Start on foot near the POI moves only the player in the bundled save copy.
-Use a save made on foot. The normal edited copy leaves the player in place.
+Choose a saved game and matching custom PAK, or open the finder from the
+export screen. Search roads or select a numbered dot on All roads. Use
+Nearest free road for a connected stock road. Save route writes directions.
+
+For a test, select a POI and road, then choose Prepare test. To start close
+to the POI, use a world saved on foot and enable Start the test on foot near
+the POI. Vehicles stay behind. The checkpoint uses the displayed destination
+and any other queued POIs. Review road changes, spawns and directions.
+
+- Launch test runs the last verified export from this session in a private
+  game copy. Close with Alt+F4. Launch again from the same review to replay
+  the checkpoint. Use F6 instead to preview unsaved changes.
+- Create playtest ZIP saves the matching PAK, reviewed checkpoint and
+  PLAYTEST.txt. Read the setup steps and back up original files first.
+- To edit a save separately, use Assign to selected slot or Refresh on this
+  road. Check swaps and use Undo to reverse queue changes. Save edited copy
+  uses only the queue, retains the player position and rolls spawns again.
+  Close the game and back up the original before replacing it with the copy
+  under its original filename. Keep the matching PAK installed.
 
 Troubleshooting and removal
 Setup writes a log to %LOCALAPPDATA%\UTS POI Creator\setup.log. The first

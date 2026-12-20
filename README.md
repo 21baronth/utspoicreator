@@ -6,7 +6,7 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.16.0** · [Export Playable PAK](#export-a-playable-poi) now previews each map, saves reusable lineups and verifies the finished PAK. Choose a map after export to open it in the save finder. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
+**New in v0.17.0** · [Pick a road and prepare a checkpoint](#pick-a-road-and-prepare-a-checkpoint) in the interactive save finder. Review road swaps and spawns, then download a repeatable playtest ZIP. On Windows, [launch the latest export](#launch-the-exported-poi-on-windows) in a temporary game copy. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
 
 **[Baron's POI Creator - Under the Sand Edition · Field Guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf)** · Illustrated PDF, 24 pages. Follow Roadside Diner from layout to F6 testing, export a playable PAK, find your POI in a save and refresh missing spawns. Includes a measured site plan, marker spacing diagrams and a clickable troubleshooting index.
 
@@ -103,7 +103,7 @@ From v0.12.2, **edited saves and playtest ZIPs** populate the queued Creator POI
 
 Survival restores loose items from the save. Replacing a PAK or changing a road assignment alone won't roll new loot. From v0.12.1, **F6 Survival**, **Create playtest ZIP** and edited saves read active spawners from the matching named Creator PAK. The editor adds guaranteed items and a repeatable selection of ordinary items using the save's More Items setting. The flight camera only previews the scene.
 
-To repair an empty POI, open the save and its PAK, select the POI and click **Assign to selected slot** on its current road. Save a new copy. The editor keeps existing items, including loose items from a previous layout. It skips matching items within 50 cm of each placement. Refreshing can replenish collected or moved items, so keep your original save.
+To repair an empty POI, open the save and its PAK, select the POI and click **Refresh on this road**. Save a new copy. The editor keeps existing items, including loose items from a previous layout. It skips matching items within 50 cm of each placement. Refreshing can replenish collected or moved items, so keep your original save.
 - **Export supported objects only** can omit roads that follow uneven terrain, other unsupported actors and unavailable meshes. Click a flagged placement from the open project to select it. The project keeps every placement. Restore hand-painted cuts before export. World-tile edits remain project-only.
 
 The PAK records each project's name. By default, re-exporting against an installed PAK made with this version keeps its named projects in their existing slots and appends new POIs. Keep the existing project names and include all of them. Older PAKs show slot IDs and require the original project order. In the browser, select the full Paks folder to check installed mods and preserve named slots.
@@ -129,11 +129,25 @@ The PAK records each project's name. By default, re-exporting against an install
 
 In the Windows app or browser, choose **Find POIs in a Save** and select your `.sav` and the custom PAK. The export report can open the finder with the new PAK already selected. Choose a POI by name to jump to its current road, view the route from your saved position, and see the entrance coordinates when the stock road has a single identifiable attachment point. The route estimates distance to the road chunk and lists the chunks in travel order.
 
-To playtest nearby, generate a new world and save in the starting area, then use **Assign to nearest road slot**. You can also assign one POI to a specific road, fill the nearest available stock slots with remaining POIs, or distribute them at random. The editor writes a separate edited copy. Close the game, back up the original, and put the copy in its slot using the original filename. Keep the matching PAK installed. Moving a POI already in the world swaps the old and new assignments.
+### Pick a road and prepare a checkpoint
 
-**Create playtest ZIP** packages the exact PAK, the test checkpoint under its original save-slot filename, and `PLAYTEST.txt` with installation steps, ordered road turns and an approach side when known. Queue a road to choose where the POI goes, or let the bundle keep its current road and choose the nearest free stock slot for a POI that has yet to spawn. To run the same route again, restore the bundled checkpoint. To test a new PAK version on the same road, open that checkpoint with the new PAK and keep the POI's slot ID.
+1. Search by road name, road number, POI name or PLACE ID. Switch to **All roads** above the map to select a numbered dot. **Focus route** shows just the selected approach. **Save route** downloads a text itinerary without editing anything. Distances follow road centers from the saved position and are approximate.
+2. Choose **Nearest free road** to select the closest connected stock slot outside the queue. The **On foot** filter shows roads with a known walking start. Disconnected roads have no driving directions.
+3. For a single test, select the road and choose **Prepare test**. To start close to the POI, use a world saved on foot and check **Start the test on foot near the POI** first. Only the checkpoint player moves. Vehicles stay behind.
+4. Check the destination, changed roads, spawn counts and setup card. The checkpoint includes the selected POI on the displayed road plus any other queued POIs. If you select a different road for a queued POI, that road takes priority for the test. Resolve any conflicting assignment first.
+5. **Create playtest ZIP** saves the matching PAK, the reviewed checkpoint under its original slot filename and `PLAYTEST.txt`. Back up the original files with the game closed before installation. Restore the bundled checkpoint to repeat the test. Repeated downloads from the same review keep the same checkpoint. Preparing a new test can roll different loot.
 
-For a shorter walk, enable **Start on foot near the POI** before creating the ZIP. This option needs a known approach and a save made on foot. Only the bundled checkpoint moves the player. The normal edited-save command keeps the original player position.
+### Launch the exported POI on Windows
+
+Export a PAK in this session and open **Find POIs in a Save** from the export screen or choose **Use last export**. After **Prepare test**, choose **Launch test**. The editor checks the exported file against its original checksum and runs the reviewed checkpoint in a temporary game copy with a private profile. No other mod PAKs are copied. Close with **Alt+F4** to discard progress. Launch again from the same review to restart with the same spawns.
+
+**F6** still tests the current editor project, including unsaved edits. Choose Survival to see the approach coordinates, walking distance and original road assignment for a test save. Use the finder for a complete exported lineup. The browser and previously saved PAKs support the ZIP workflow.
+
+### Save an edited copy
+
+Use **Assign to selected slot** for a new destination or **Refresh on this road** to repopulate an existing POI. Moving an existing POI swaps its previous assignment with the destination. Check both sides of the swap. **Assign remaining POIs** fills stock slots nearby or at random. **Undo** reverses the last queue change, including a batch.
+
+**Save edited copy** uses only the queued changes, keeps the original player position and rolls spawns separately. Close the game, back up the original and install the copy under the original filename. Keep the matching PAK installed. Refreshing can restore collected items and fully excavated secrets.
 
 ## Verification
 

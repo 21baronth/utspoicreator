@@ -17,7 +17,8 @@ sys.path.insert(0, str(ROOT / "Desktop"))
 
 from playable_pak import EXTERNAL, ITEM_SPAWNER, OUTPUT, SAND_SECRET, build_playable_pak, read_manifest
 from save_loot import prepare_save, seed_loot
-from save_pois import SAVE_CLASS, field, fields, inspect_with_pak, read_world, rewrite_save, write_playtest_bundle
+from save_pois import (SAVE_CLASS, field, fields, inspect_with_pak, prepare_playtest, read_world,
+                       rewrite_save, write_playtest_bundle)
 
 
 def check(stock, save):
@@ -59,6 +60,8 @@ def check(stock, save):
         assert manifest["maps"] == [{"slot": "PLACE_23", "name": first["name"]},
                                     {"slot": "PLACE_24", "name": second["name"]}]
         before = inspect_with_pak(original, stock, output)
+        assert before["world"] == read_world(original)[0]
+        assert before["player"] == dict(zip("xy", (round(n/100) for n in read_world(original)[2])))
         nearest = before["slots"][0]
         assert nearest["route"] and nearest["route"][-1]["road"] == nearest["road"]
         assert nearest["anchor"] and nearest["distance"] >= 0
@@ -88,6 +91,19 @@ def check(stock, save):
             assert archive.read("SaveGames/" + save.name) == copy
         assert save.read_bytes() == original
         print("Playtest ZIP preserves exact PAK, pinned save and route card.")
+        other = next(r for r in before["slots"] if r["slot"] != nearest["slot"])
+        moved_test = prepare_playtest(copy, stock, output, save.name, output.name, target,
+                                      [{"slot": other["slot"], "place": target}])
+        assert moved_test.summary["slot"] == other["slot"]
+        assert {r["slot"]: r["after"] for r in moved_test.summary["changes"]} == {
+            other["slot"]: target, nearest["slot"]: other["place"]}
+        assert moved_test.summary["size"] == len(moved_test.data)
+        for _ in range(2):
+            moved_test.write(bundle, output)
+            with ZipFile(bundle) as archive:
+                assert archive.read("SaveGames/" + save.name) == moved_test.data
+                assert archive.read("PLAYTEST.txt").decode() == moved_test.card
+        print("Explicit road, both sides of the swap and identical checkpoint replays passed.")
         walk = write_playtest_bundle(bundle, original, stock, output, save.name, output.name,
                                      target, [assignment], on_foot=True)
         with ZipFile(bundle) as archive:

@@ -95,6 +95,7 @@ function inspectSave(save, pak) {
 import json
 from pathlib import Path
 from save_pois import inspect_with_pak
+prepared_test = None
 save_original = Path('/save-input/game.sav').read_bytes()
 save_inspection = inspect_with_pak(save_original, Path('/game/${stockPak}'), Path('/save-input/custom.pak'))
 save_maps = [row['slot'] for row in save_inspection['maps']]
@@ -129,22 +130,28 @@ json.dumps(dict(lootAdded=added, objectsAdded=objects_added))
 }
 
 function playtestBundle(data) {
-  if (data.pak.size > 256 * 1024 * 1024) throw new Error("Use the Windows app to bundle a PAK larger than 256 MB.");
+  if (data.action === "bundle" && data.pak.size > 256 * 1024 * 1024) throw new Error("Use the Windows app to bundle a PAK larger than 256 MB.");
   const fs = python.FS;
   const output = "/export/playtest.zip";
   fs.mount(fs.filesystems.WORKERFS, {blobs: [{name: "custom.pak", data: data.pak}]}, "/save-input");
   try {
+    if (data.action === "bundle") {
+      python.runPython(`prepared_test.write(Path('${output}'), Path('/save-input/custom.pak'))`);
+      return {bytes: fs.readFile(output)};
+    }
     fs.writeFile("bundle.json", JSON.stringify({
       save: data.saveName, pak: data.pak.name, place: data.place, assignments: data.assignments, onFoot:data.onFoot===true,
     }));
     const result = JSON.parse(python.runPython(`
-from save_pois import write_playtest_bundle
+from save_pois import prepare_playtest
+prepared_test = None
 job = json.loads(Path('bundle.json').read_text(encoding='utf-8'))
-json.dumps(write_playtest_bundle(Path('${output}'), save_original, Path('/game/${stockPak}'),
+prepared_test = prepare_playtest(save_original, Path('/game/${stockPak}'),
                                 Path('/save-input/custom.pak'), job['save'], job['pak'],
-                                job['place'], job['assignments'], on_foot=job['onFoot']))
+                                job['place'], job['assignments'], on_foot=job['onFoot'])
+json.dumps(dict(prepared_test.summary, card=prepared_test.card))
 `));
-    return {...result, bytes: fs.readFile(output)};
+    return result;
   } finally {
     fs.unmount("/save-input");
     for (const path of ["bundle.json", output]) {
@@ -167,9 +174,9 @@ onmessage = async ({data}) => {
     } else if (data.action === "edit-save") {
       const result = editSave(data.assignments, data.pak);
       postMessage({id: data.id, ...result}, [result.bytes.buffer]);
-    } else if (data.action === "bundle") {
+    } else if (data.action === "bundle" || data.action === "prepare-test") {
       const result = playtestBundle(data);
-      postMessage({id: data.id, ...result}, [result.bytes.buffer]);
+      postMessage({id: data.id, ...result}, result.bytes ? [result.bytes.buffer] : []);
     }
   } catch (error) {
     const message = error.message?.trim().split("\n").filter(Boolean).at(-1) || String(error);

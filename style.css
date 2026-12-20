@@ -100,14 +100,6 @@ button:disabled{cursor:default;opacity:.5}
 #remembered-game-actions[hidden]{display:none}
 .game-setup a{color:var(--gold)}
 #local-game-status{color:var(--muted);overflow-wrap:anywhere}
-#save-pois-dialog{width:min(560px,95vw)}
-#save-pois-choices:not([hidden]){display:grid;gap:10px}
-#save-pois-pending{margin:0;padding-left:20px;max-height:145px;overflow:auto}
-#save-pois-pending li{margin-block:4px}
-#save-pois-pending button{margin-inline-start:8px;padding:2px 5px}
-#save-pois-status{color:var(--muted);overflow-wrap:anywhere}
-#save-pois-dialog .checkbox-label { display:flex; margin-block:8px 4px }
-#save-pois-foot-note { display:block; color:var(--green); margin-bottom:6px }
 
 .generator-options,.generator-preview{max-height:62vh;overflow:auto;padding-right:7px}
 #settlement-rules summary{cursor:pointer;font-weight:bold;padding:8px 0}
@@ -287,11 +279,6 @@ body[data-layout=canvas] .inspector #details{flex-shrink:0}
   margin-block: .5rem;
 }
 .playtest-dialog label[hidden] { display: none; }
-#save-pois-route-map {
-  width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
 #inspect-game { color:var(--green); border-color:var(--green) }
 #area-dialog { width:min(570px,95vw) }
 #area-map { width:100%; display:block; border-radius:6px; touch-action:none; cursor:crosshair }
@@ -659,4 +646,61 @@ body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;c
   .pak-lineup{border:0}
   #pak-export-projects{max-height:205px}
   #pak-export-steps{display:none}
+}
+
+/* Road finder and repeatable checkpoint review */
+#save-pois-dialog{padding:0;width:min(1010px,96vw);height:min(780px,94vh);max-height:96vh;overflow:hidden;font-size:13px;line-height:1.42}
+#save-pois-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#save-pois-dialog [hidden],#inspection-approach[hidden]{display:none!important}
+#save-pois-dialog:has(#save-pois-choices[hidden]){height:auto}
+#save-pois-dialog :is(small,p,span,pre,strong),#inspection-approach{overflow-wrap:anywhere}
+#save-pois-dialog :is(small,summary,button,input,select){font-size:12px}
+#save-pois-dialog h2{font-size:18px}
+#save-pois-dialog h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.07em}
+#save-pois-dialog :is(input,select){min-width:0;max-width:100%}
+#save-pois-files{flex:1 0 100%}
+#save-pois-files:empty,#save-pois-pending:empty{display:none}
+#save-pois-empty{display:grid;gap:14px;padding:28px;overflow:auto}
+.finder-guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.finder-guide>div{background:var(--bg);border-radius:6px;padding:16px}
+.finder-guide strong{display:block;color:var(--gold);margin-bottom:6px}
+#save-pois-dialog summary{cursor:pointer;color:var(--gold);font-weight:600}
+#save-pois-map{display:block;width:100%;margin-top:5px}
+.finder-filters{display:grid;grid-template-columns:1fr minmax(100px,40%);gap:6px}
+#save-pois-roads{display:flex;flex-direction:column;gap:5px;flex:1 0 128px;overflow:auto;padding-right:4px}
+#save-pois-roads button{display:grid;gap:4px;text-align:left;padding:10px}
+#save-pois-roads button div,#save-pois-pending li,#save-pois-changes>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+#save-pois-roads button span{color:var(--green);font-variant-numeric:tabular-nums}
+#save-pois-dialog button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--panel));color:var(--gold)}
+#save-pois-batch p{margin:6px 0;color:var(--muted);font-size:12px}
+#save-pois-route,#save-pois-review{display:grid;gap:10px;min-width:0}
+#save-pois-route-map,#save-pois-test-map{display:block;width:100%;height:auto;border-radius:6px}
+#save-pois-dialog #save-pois-road{text-transform:none}
+#save-pois-route:has(#save-pois-overview[aria-pressed=true]) canvas{cursor:crosshair}
+#save-pois-stats{gap:8%}
+#save-pois-stats strong{font-size:19px}
+#save-pois-legend{margin-top:-6px}
+#save-pois-directions ol{padding-left:24px;line-height:1.7}
+#save-pois-pending{padding:0;margin:0}
+#save-pois-pending li,#save-pois-changes>div{padding:6px 0;border-bottom:1px solid var(--line)}
+#save-pois-pending button{padding:3px 7px}
+#save-pois-dialog .checkbox-label{display:flex;align-items:center;gap:6px}
+#save-pois-foot-note{color:var(--green);margin-top:-6px}
+#save-pois-card{font:12px/1.6 Consolas,monospace;white-space:pre-wrap;user-select:text}
+#save-pois-alert{margin-bottom:10px}
+#save-pois-status{flex:1 1 176px;max-height:72px;overflow:auto;font-size:12px;color:var(--muted);user-select:text}
+#save-pois-status[data-tone=error]{color:var(--red,#ff987e)}
+#save-pois-status[data-tone=good]{color:var(--green)}
+#inspection-approach{margin:8px 0;font-size:12px}
+@media(max-width:800px),(max-height:670px){
+  #save-pois-dialog :is(.pak-head,.pak-bottom,.pak-main>section){padding:10px;gap:7px}
+  #save-pois-dialog :is(button,select,input){padding:5px 7px}
+  #save-pois-dialog h2{font-size:16px}
+  #save-pois-stats strong{font-size:16px}
+  #save-pois-stats{gap:6%}
+  #save-pois-roads button{padding:6px}
+}
+@media(max-width:600px){
+  #save-pois-roads{max-height:180px}
+  #save-pois-dialog .pak-bottom{gap:4px}
 }

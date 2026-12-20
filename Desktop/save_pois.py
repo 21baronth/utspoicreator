@@ -395,7 +395,9 @@ def inspect_with_pak(data, stock, pak):
     maps = pak_places(pak)
     available = {row["slot"] for row in maps}
     missing = sorted({row["place"] for row in slots if int(row["place"][-2:]) >= 23} - available)
-    return {"maps": maps, "slots": slots, "missing": missing}
+    template, _, hero, _ = read_world(data)
+    return {"maps": maps, "slots": slots, "missing": missing, "world": template,
+            "player": {"x": round(hero[0]/100), "y": round(hero[1]/100)} if hero else None}
 
 
 def rewrite_save(data, assignments, maps, *, allow_unchanged=False):
@@ -467,8 +469,23 @@ def position_hero(data, start):
     return bytes(result)
 
 
-def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, assignments=(), *, on_foot=False):
-    """Write the matched PAK, repeatable test checkpoint and driving instructions."""
+@dataclass(frozen=True)
+class Checkpoint:
+    data: bytes
+    save_name: str
+    pak_name: str
+    card: str
+    summary: dict
+
+    def write(self, output, pak):
+        with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+            archive.write(pak, f"PAKs/{self.pak_name}", compress_type=ZIP_STORED)
+            archive.writestr(f"SaveGames/{self.save_name}", self.data)
+            archive.writestr("PLAYTEST.txt", self.card)
+
+
+def prepare_playtest(data, stock, pak, save_name, pak_name, place, assignments=(), *, on_foot=False):
+    """Roll spawners once. The review, temporary game and ZIP share this checkpoint."""
     for filename, extension in ((save_name, ".sav"), (pak_name, ".pak")):
         if (not isinstance(filename, str) or PurePath(filename).suffix.casefold() != extension
                 or any(char in filename for char in '/\\:\n\r\0') or len(filename) > 255):
@@ -498,6 +515,8 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
     if missing:
         raise ValueError("The selected PAK is missing maps used by this save: " + ", ".join(missing))
 
+    original_slots = slots
+    assigned_ids = {item["slot"] for item in assignments}
     start = None
     if on_foot:
         target = next(slot for slot in slots if slot["slot"] == destination)
@@ -512,7 +531,13 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         slot_id, map_id = item["slot"], item["place"]
         checkpoints.append({**slots_by_id[slot_id], "place": map_id, "name": maps[map_id]})
     primary = next(checkpoint for checkpoint in checkpoints if checkpoint["slot"] == destination)
-    changes = [f"Added {added} loot items to this checkpoint. Existing items were preserved."]
+    affected = []
+    for row in original_slots:
+        before, after = row["place"], chunks[row["slot"]]["place"]
+        if before != after or row["slot"] in assigned_ids:
+            affected.append({"slot": row["slot"], "road": row["road"], "before": before, "after": after})
+    changes = [f"Road {r['slot']} · {r['road']} · {r['before']} → {r['after']}" for r in affected]
+    changes.append(f"Added {added} loot items to this checkpoint. Existing items were preserved.")
     if objects:
         changes.extend([f"Cars added {objects['cars']} · Trailers added {objects['trailers']} · "
                         f"Vending machines added {objects['vending']} · Buried secrets added {objects['secrets']}",
@@ -547,12 +572,15 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         if checkpoint["approach"]:
             lines.append(checkpoint["approach"])
         lines.append("")
-    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-        archive.write(pak, f"PAKs/{pak_name}", compress_type=ZIP_STORED)
-        archive.writestr(f"SaveGames/{save_name}", edited)
-        archive.writestr("PLAYTEST.txt", "\n".join(lines))
     summary = {"place": place, "name": primary["name"], "road": primary["road"], "slot": destination,
                "lootAdded": added, "objectsAdded": objects}
     if start:
         summary["walkDistance"] = start["distance"]
-    return summary
+    return Checkpoint(edited, save_name, pak_name, "\n".join(lines),
+                      {**summary, "changes": affected, "size": len(edited)})
+
+
+def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, assignments=(), *, on_foot=False):
+    test = prepare_playtest(data, stock, pak, save_name, pak_name, place, assignments, on_foot=on_foot)
+    test.write(output, pak)
+    return {k: v for k, v in test.summary.items() if k not in ("changes", "size")}

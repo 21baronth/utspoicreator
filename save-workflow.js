@@ -1,296 +1,270 @@
-window.setupPoiSave = function ({request, download, lastExport, native = false}) {
-  const $ = id => document.getElementById("save-pois-" + id);
-  const dialog = $("dialog"), source = $("source"), pak = $("pak");
-  const map = $("map"), road = $("slot"), choices = $("choices"), status = $("status");
-  const output = $("download"), first = $("first"), canvas = $("route-map");
-  const pending = new Map();
-  let inputs = {}, slots = [], maps = [], busy = false, missing = [], preferredSlot;
-
-  function title(id) {
-    return maps.find(item => item.slot === id)?.name ?? id;
+window.setupPoiSave = function ({request, download, lastExport, native=false}) {
+  const $ = id => document.getElementById("save-pois-"+id);
+  const dialog=$("dialog"), map=$("map"), canvas=$("route-map"), foot=$("foot");
+  const route=poiSaveRoute, {meters,coords}=route;
+  const inputs={}, history=[];
+  let slots=[], names=new Map(), pending=new Map(), selected, preferredSlot, player, world;
+  let busy=false, overview=false, hit, prepared, running=false;
+  const title = id => names.get(id) ?? id;
+  const assignments = queue => Array.from(queue, ([slot,place]) => ({slot,place}));
+  const testQueue = () => pending.get(selected.slot)===map.value ? pending : route.assign(pending,selected.slot,map.value);
+  const status = (text,tone="") => { $("status").textContent=text; $("status").dataset.tone=tone; };
+  const make = (tag,text) => {
+    const node=document.createElement(tag);
+    if (text!=null) node.textContent=text;
+    return node;
+  };
+  function controls() {
+    dialog.setAttribute("aria-busy",String(busy));
+    for (const el of dialog.querySelectorAll("button,select,input")) el.disabled=busy;
+    const loaded=!!selected;
+    $("empty").hidden=loaded;
+    $("choices").hidden=!loaded;
+    $("route").hidden=!!prepared;
+    $("review").hidden=!prepared;
+    $("prepare").hidden=$("download").hidden=!loaded || !!prepared;
+    $("bundle").hidden=!prepared;
+    $("launch").hidden=!prepared?.canLaunch;
+    $("launch").disabled=busy || running;
+    $("launch").textContent=running?"Test running":"Launch test";
+    if (!loaded || busy) return;
+    $("undo").disabled=!history.length;
+    $("clear").disabled=!pending.size;
+    $("assign").disabled=pending.get(selected.slot)===map.value;
+    $("first").disabled=!route.nearest(slots,pending);
+    foot.disabled=!selected.anchor?.onFoot;
+    const plan=route.preview(slots,testQueue(),names);
+    const conflict=pending.has(selected.slot) && pending.get(selected.slot)!==map.value;
+    const warning=plan.duplicate ? "Duplicate POI IDs in the save. Routes are available, but changes cannot be applied safely." :
+      conflict ? "Another POI is queued here. Replace that assignment or choose another road." :
+      plan.missing.length ? "Test blocked. The selected PAK lacks "+plan.missing.join(", ")+". Choose a matching PAK or replace those assignments." : "";
+    $("alert").hidden=!warning;
+    $("alert").textContent=warning;
+    $("prepare").disabled=!!warning;
+    $("download").disabled=!pending.size || plan.duplicate;
+    $("download").textContent="Save edited copy"+(pending.size?" ("+pending.size+")":"");
   }
-
-  function selectedSlot() {
-    return slots.find(slot => String(slot.slot) === road.value);
+  async function task(text,run) {
+    if (busy) return;
+    busy=true; controls(); status(text);
+    try { await run(); }
+    catch (error) { status(error.message,"error"); }
+    finally { busy=false; controls(); }
   }
-
-  function drawRoute(route, anchor) {
-    canvas.hidden = route.length === 0;
-    if (!route.length) return;
-    const ctx = canvas.getContext("2d");
-    const {width, height} = canvas;
-    const points = anchor ? [...route, anchor] : route;
-    const xs = points.map(point => point.x), ys = points.map(point => point.y);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const scale = Math.min((width - 84) / Math.max(1, x1 - x0), (height - 64) / Math.max(1, y1 - y0));
-    const point = ({x, y}) => [width / 2 + (x - (x0 + x1) / 2) * scale, height / 2 + (y - (y0 + y1) / 2) * scale];
-    ctx.fillStyle = "#202823";
-    ctx.fillRect(0, 0, width, height);
-    ctx.beginPath();
-    route.forEach((step, i) => i ? ctx.lineTo(...point(step)) : ctx.moveTo(...point(step)));
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "#e3b870";
-    ctx.stroke();
-    route.forEach((step, i) => {
-      const [x, y] = point(step);
-      const end = i === route.length - 1;
-      ctx.beginPath();
-      ctx.arc(x, y, end ? 8 : 5, 0, Math.PI * 2);
-      ctx.fillStyle = end ? "#f7cc80" : i ? "#dbc8a5" : "#aaf0c5";
-      ctx.fill();
-      ctx.font = "13px system-ui";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#f5ecdc";
-      ctx.fillText(String(i + 1), x, y - 12);
-    });
-    if (anchor) {
-      const [x, y] = point(anchor);
-      ctx.beginPath();
-      ctx.setLineDash([4, 4]);
-      ctx.moveTo(...point(route.at(-1)));
-      ctx.lineTo(x, y);
-      ctx.strokeStyle = "#bee6cb";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = "#bee6cb";
-      ctx.fillRect(x - 4, y - 4, 8, 8);
-      ctx.fillText("POI", x, y + 18);
-    }
+  function resetFilters() {
+    $("search").value="";
+    $("filter").value="all";
   }
-
-  function followSelection() {
-    const slot = selectedSlot();
-    const current = slots.find(row => row.place === map.value);
-    const staged = Array.from(pending).find(([, place]) => place === map.value);
-    const destination = staged ? slots.find(row => row.slot === staged[0]) :
-      current && !pending.has(current.slot) ? current :
-      slots.find(row => row.distance != null && !pending.has(row.slot) && Number(row.place.slice(-2))<=22);
-    const start = destination?.anchor?.onFoot;
-    $("foot").disabled = busy || !start;
-    if (!start) $("foot").checked = false;
-    $("foot-note").textContent = start ?
-      "ZIP start on " + destination.road + " · about " + start.distance + " m away, facing the POI. Use a save made on foot. Vehicles stay at their saved positions." :
-      "Queue a road with a known approach to enable the on-foot start.";
-    const summary = current ? "In this save at " + current.road + "." : "No current assignment in this save.";
-    $("location").textContent = title(map.value) + " · " + summary +
-      (staged ? " Queued for " + slots.find(row => row.slot === staged[0]).road + "." : "") +
-      (slot?.anchor ? " POI entrance area near X " + slot.anchor.x.toLocaleString() + " m, Y " +
-        slot.anchor.y.toLocaleString() + " m." :
-        slot ? " Selected road center X " + slot.x.toLocaleString() + " m, Y " + slot.y.toLocaleString() + " m." : "") +
-      (slot?.approach ? " " + slot.approach : "");
-    const route = slot?.route ?? [];
-    drawRoute(route, slot?.anchor);
-    $("directions").hidden = !route.length;
-    $("steps").replaceChildren(...route.map(step => {
-      const row = document.createElement("li");
-      row.textContent = step.road + " · X " + step.x + " m, Y " + step.y + " m. " + step.instruction + ".";
-      return row;
+  function showRoads(scroll=false) {
+    const shown=slots.filter(r=>route.matches(r,$("filter").value,$("search").value,pending,title));
+    $("count").textContent=shown.length+" / "+slots.length+" · nearest first";
+    $("roads").replaceChildren(...shown.map(r=>{
+      const button=make("button"), queued=pending.get(r.slot);
+      button.setAttribute("aria-pressed",String(selected===r));
+      const top=make("div");
+      top.append(make("strong","#"+r.slot+" · "+r.road),make("span",meters(r.distance)));
+      button.append(top,make("small",title(r.place)+(queued?" → "+title(queued):"")+(r.anchor?.onFoot?" · On foot":"")));
+      button.onclick=()=>select(r);
+      return button;
     }));
+    if (!shown.length) $("roads").append(make("small","No matching roads. Choose Show selected to reset the filters."));
+    if (scroll) $("roads").querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest"});
   }
-
-  function renderPending() {
-    $("pending").replaceChildren(...Array.from(pending, ([slot, name]) => {
-      const item = document.createElement("li");
-      const destination = slots.find(row => row.slot === slot);
-      item.append(title(name) + " → " + destination.road + " (was " + title(destination.place) + ")");
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "Remove";
-      remove.disabled = busy;
-      remove.onclick = () => { pending.delete(slot); renderPending(); };
-      item.append(remove);
+  function draw() {
+    hit=route.draw(canvas,slots,selected,player,overview,pending);
+    $("overview").setAttribute("aria-pressed",String(overview));
+    $("overview").textContent=overview?"Focus route":"All roads";
+    $("legend").textContent=overview?"Select a numbered road · Blue stock · Mint custom · Purple queued":
+      "Mint saved position · Gold road centers · White POI attachment when known";
+  }
+  function showQueue() {
+    const plan=route.preview(slots,pending,names);
+    const changes=[...pending,...[...plan.result].filter(([id,place])=>
+      !pending.has(id) && slots.find(row=>row.slot===id).place!==place)];
+    $("pending").replaceChildren(...changes.map(([id,place])=>{
+      const r=slots.find(row=>row.slot===id);
+      const item=make("li"), remove=make("button","Remove");
+      item.append(make("span","#"+id+" · "+(r.place===place?"Refresh "+title(place):title(r.place)+" → "+title(place))),
+        pending.has(id)?remove:make("small","Swap"));
+      remove.onclick=()=>{ const next=new Map(pending); next.delete(id); change(next); };
       return item;
     }));
-    output.disabled = busy || !pending.size;
-    $("bundle").disabled = busy || !slots.length;
-    if (slots.length) followSelection();
   }
-
-  function setBusy(value) {
-    busy = value;
-    for (const id of ["choose-save", "choose-pak", "use-export", "assign", "nearby", "random", "close", "map", "slot", "source", "pak"])
-      $(id).disabled = value;
-    first.disabled = value || slots[0]?.distance == null;
-    renderPending();
+  function select(row,reset=false) {
+    selected=row;
+    prepared=null;
+    if (reset) resetFilters();
+    const current=slots.find(r=>r.place===map.value);
+    const staged=slots.find(r=>pending.get(r.slot)===map.value);
+    $("current").textContent=(current?"Saved on #"+current.slot+" · "+current.road:"Unassigned in this save")+
+      (staged?" · Queued on #"+staged.slot:"");
+    $("road").textContent="Road #"+row.slot+" · "+row.road;
+    const start=row.anchor?.onFoot;
+    $("stats").replaceChildren(...[[meters(row.distance),"By road"],[row.route.length || "—","Road chunks"],
+      [start?meters(start.distance):"—","On foot"]].map(([n,label])=>{
+      const node=make("div"); node.append(make("strong",n),make("small",label)); return node;
+    }));
+    const same=row.place===map.value;
+    const taken=pending.has(row.slot) && pending.get(row.slot)!==map.value;
+    $("assign").textContent=taken?"Replace queued POI":same?"Refresh on this road":"Assign to selected slot";
+    const change=same?"Refresh "+title(map.value):title(row.place)+" → "+title(map.value);
+    $("location").textContent=change+" · "+(row.anchor?"POI near ":"Road center ")+coords(row.anchor??row)+". "+
+      (row.approach??(row.distance==null?"No connected route from this save.":""));
+    $("directions").hidden=!row.route.length;
+    $("steps").replaceChildren(...row.route.map(step=>make("li",step.road+" · "+coords(step)+" · "+step.instruction+".")));
+    if (!start) foot.checked=false;
+    $("foot-note").textContent=start?"Start about "+meters(start.distance)+" away, facing the POI. Use a world saved on foot. Vehicles stay behind.":
+      "No reliable walking start here. Choose the On foot filter for compatible roads.";
+    controls(); showRoads(true); showQueue(); draw();
+    $("detail").scrollTop=0;
+    status("Test "+title(map.value)+" on road #"+row.slot+" · "+pending.size+" queued for the edited copy.");
   }
-
-  async function inspect() {
-    $("foot").checked = false;
-    choices.hidden = true;
-    slots = [];
-    maps = [];
-    missing = [];
-    pending.clear();
-    $("files").textContent = [inputs.save?.name, inputs.pak?.name].filter(Boolean).join(" · ");
-    renderPending();
-    if (!inputs.save || !inputs.pak) {
-      status.textContent = "Select both files to see available slots.";
-      return;
+  function change(next) {
+    history.push(pending);
+    if (history.length>50) history.shift();
+    pending=next;
+    select(selected);
+  }
+  function fill(random) {
+    const placed=new Set([...route.preview(slots,pending,names).result.values()]);
+    const todo=[...names.keys()].filter(id=>!placed.has(id));
+    const roads=slots.filter(r=>route.stock(r) && !pending.has(r.slot) && (random || r.distance!=null));
+    if (!todo.length || !roads.length) return status(todo.length?"No eligible stock roads.":"All POIs have assignments.");
+    if (random) for (let i=roads.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [roads[i],roads[j]]=[roads[j],roads[i]];
     }
-    setBusy(true);
-    status.textContent = "Reading saved road slots…";
-    try {
-      const result = await request("inspect-save", inputs);
-      slots = result.slots;
-      maps = result.maps;
-      missing = result.missing;
-      map.replaceChildren(...maps.map(({slot, name}) => new Option(name === slot ? slot : name + " · " + slot, slot)));
-      if(maps.some(row=>row.slot===preferredSlot))map.value=preferredSlot;
+    const next=new Map(pending), count=Math.min(todo.length,roads.length);
+    for (let i=0;i<count;i++) next.set(roads[i].slot,todo[i]);
+    map.value=todo[0]; selected=roads[0]; resetFilters(); change(next);
+    status("Queued "+count+" of "+todo.length+" remaining POIs. Review each road before saving.");
+  }
+  async function choose(kind,action,file) {
+    await task("Reading game files…",async()=>{
+      const input=file ?? await request(action,{});
+      if (input.cancelled) return status("Selection cancelled.");
+      if (kind==="pak" && action!=="use-export") preferredSlot=undefined;
+      inputs[kind]=input;
+      selected=prepared=null; pending.clear(); history.length=0;
+      slots=[]; names.clear(); foot.checked=false; overview=false;
+      $("directions").open=$("batch").open=false;
+      $("files").textContent=[inputs.save?.name,inputs.pak?.name].filter(Boolean).join(" · ");
+      controls();
+      if (!inputs.save || !inputs.pak) return status(inputs.save?"Choose the matching custom PAK.":"Choose a game save.");
+      const result=await request("inspect-save",inputs);
+      slots=result.slots; player=result.player; world=result.world;
+      names=new Map(result.maps.map(r=>[r.slot,r.name]));
+      map.replaceChildren(...result.maps.map(r=>new Option(r.name===r.slot?r.slot:r.name+" · "+r.slot,r.slot)));
+      if (names.has(preferredSlot)) map.value=preferredSlot;
       preferredSlot=undefined;
-      road.replaceChildren(...slots.map(slot => {
-        const distance = slot.distance == null ? " · no connected route" : " · ~" + slot.distance.toLocaleString() + " m by road";
-        return new Option(slot.road + " · " + title(slot.place) + distance, slot.slot);
-      }));
-      selectCurrent();
-      choices.hidden = false;
-      status.textContent = slots.length + " roadside assignments. " +
-        (missing.length ? "The selected PAK lacks " + missing.join(", ") + ". Keep their matching PAK installed." :
-          "Routes estimate travel between road centers from the saved position.");
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      setBusy(false);
-    }
+      $("files").textContent+=" · "+world+" · "+slots.filter(r=>r.distance!=null).length+" connected";
+      select(route.destination(slots,pending,map.value),true);
+    });
   }
-
-  function selectCurrent() {
-    const current = slots.find(slot => slot.place === map.value);
-    const staged = Array.from(pending).find(([, place]) => place === map.value);
-    road.value = String(staged?.[0] ?? current?.slot ?? slots[0].slot);
-    followSelection();
+  for (const [kind,id] of [["save","source"],["pak","pak"]]) {
+    const input=$(id);
+    $("choose-"+kind).onclick=()=>native ? choose(kind,"choose-"+kind) : input.click();
+    input.onchange=()=>{
+      const file=input.files[0]; input.value="";
+      if (file) void choose(kind,"choose-"+kind,file);
+    };
   }
-
-  function queue(slot) {
-    for (const [previous, name] of pending) {
-      if (name === map.value) pending.delete(previous);
-    }
-    if (slots.find(row => row.slot === slot)?.place === map.value && !pending.has(slot)) {
-      pending.set(slot, map.value);
-      status.textContent = "Queued a spawner refresh for " + title(map.value) + " at its current road.";
-    } else {
-      pending.set(slot, map.value);
-      status.textContent = "Assignment queued for " + selectedSlot().road + ".";
-    }
-    renderPending();
-  }
-
-  function assignRemaining(random) {
-    const placed = new Set([...slots.map(slot => slot.place), ...pending.values()]);
-    const remaining = maps.filter(({slot}) => !placed.has(slot));
-    const candidates = slots.filter(slot => /^PLACE_(?:0[1-9]|1\d|2[0-2])$/.test(slot.place) &&
-      !pending.has(slot.slot) && (random || slot.distance != null));
-    if (!remaining.length || !candidates.length) {
-      status.textContent = !remaining.length ? "All custom POIs from this PAK have an assignment." : "No eligible stock road slots are available.";
-      return;
-    }
-    if (random) {
-      for (let i = candidates.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-      }
-    }
-    const count = Math.min(remaining.length, candidates.length);
-    for (let i = 0; i < count; i++) pending.set(candidates[i].slot, remaining[i].slot);
-    map.value = remaining[0].slot;
-    selectCurrent();
-    renderPending();
-    status.textContent = "Queued " + count + " of " + remaining.length + " remaining custom POIs.";
-  }
-
-  async function choose(kind, action) {
-    setBusy(true);
-    try {
-      const file = await request(action, {});
-      if (file.cancelled) return;
-      if(action==="choose-pak")preferredSlot=undefined;
-      inputs[kind] = file;
-      await inspect();
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (native) {
-    for (const kind of ["save", "pak"]) {
-      $(kind === "save" ? "source-label" : "pak-label").hidden = true;
-      const button = $("choose-" + kind);
-      button.hidden = false;
-      button.onclick = () => choose(kind, "choose-" + kind);
-    }
-    output.textContent = "Save edited copy";
-  } else {
-    source.onchange = () => { inputs.save = source.files[0]; void inspect(); };
-    pak.onchange = () => { preferredSlot=undefined; inputs.pak = pak.files[0]; void inspect(); };
-  }
-  map.onchange = selectCurrent;
-  road.onchange = followSelection;
-  $("assign").onclick = () => queue(Number(road.value));
-  first.onclick = () => {
-    road.value = String(slots[0].slot);
-    queue(slots[0].slot);
+  $("use-export").onclick=()=>choose("pak","use-export",native?null:lastExport());
+  $("open").onclick=()=>dialog.showModal();
+  $("open").hidden=false;
+  $("close").onclick=()=>dialog.close();
+  dialog.addEventListener("cancel",event=>{ if(busy) event.preventDefault(); });
+  map.onchange=()=>select(route.destination(slots,pending,map.value),true);
+  $("filter").onchange=$("search").oninput=()=>showRoads();
+  $("reset").onclick=()=>{ resetFilters(); showRoads(true); };
+  $("overview").onclick=()=>{ overview=!overview; draw(); };
+  canvas.onclick=e=>{
+    if (!overview || busy) return;
+    const box=canvas.getBoundingClientRect();
+    const row=hit((e.clientX-box.left)*canvas.width/2/box.width,(e.clientY-box.top)*canvas.height/2/box.height);
+    if (row) select(row,true);
   };
-  $("nearby").onclick = () => assignRemaining(false);
-  $("random").onclick = () => assignRemaining(true);
-  output.onclick = async () => {
-    setBusy(true);
-    try {
-      const assignments = Array.from(pending, ([slot, place]) => ({slot, place}));
-      const result = await request("edit-save", native ? {assignments} : {assignments, pak: inputs.pak});
-      if (result.cancelled) return;
-      const filename = inputs.save.name;
-      if (download) download(result.bytes, filename.replace(/\.sav$/i, "") + ".edited.sav");
-      status.textContent = (result.path ? "Edited copy saved to " + result.path + ". " : "Edited copy downloaded. ") +
-        window.poiSpawnSummary(result) + ". With the game closed, back up " + filename +
-        " and replace it with the edited copy using the original filename. Keep the matching PAK installed.";
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      setBusy(false);
+  $("first").onclick=()=>select(route.nearest(slots,pending),true);
+  $("assign").onclick=()=>change(testQueue());
+  $("undo").onclick=()=>{ pending=history.pop(); select(selected); };
+  $("clear").onclick=()=>change(new Map());
+  $("nearby").onclick=()=>fill(false);
+  $("random").onclick=()=>fill(true);
+  $("print").onclick=()=>{
+    const r=selected;
+    const lines=[world+" · "+inputs.save.name,inputs.pak.name,"Planned route to "+title(map.value)+" ("+map.value+")",
+      "Road #"+r.slot+" · "+r.road+" · "+meters(r.distance),$("location").textContent,
+      ...Array.from($("steps").children,(el,i)=>(i+1)+". "+el.textContent)];
+    const link=make("a");
+    link.href=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/plain;charset=utf-8"}));
+    link.download=map.value+"-road-"+r.slot+".txt";
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+  function review(test) {
+    prepared=test;
+    const walking=!!test.walkDistance;
+    route.draw($("test-map"),slots,selected,player,false,pending,walking);
+    $("start").textContent=walking ? "Start at "+coords(selected.anchor.onFoot)+" · facing the POI at "+
+      coords(selected.anchor)+". The dotted line shows the direction. Vehicles stay at their saved positions." :
+      selected.distance==null?"No connected route from your saved position. Choose an on-foot start or another road." :
+      meters(selected.distance)+" by road from the saved position. "+(selected.approach??"");
+    $("checkpoint").replaceChildren(make("strong",test.name+" · "+test.place),
+      make("span","Road #"+test.slot+" · "+test.road+" · "+(test.walkDistance?"Start on foot · "+meters(test.walkDistance):"Start at saved position")),
+      make("span",window.poiSpawnSummary(test)),make("small",inputs.save.name+" · "+poiExportPlan.bytes(test.size)+" · "+inputs.pak.name));
+    $("changes").replaceChildren(make("h3","Road changes · "+test.changes.length),...test.changes.map(r=>{
+      const line=make("div");
+      line.append(make("strong","#"+r.slot+" · "+r.road),
+        make("span",r.before===r.after?"Refresh "+title(r.after):title(r.before)+" → "+title(r.after)));
+      return line;
+    }));
+    $("card").textContent=test.card;
+    $("launch-note").textContent="The ZIP includes the PAK, checkpoint and directions. Back up your originals before installing. "+
+      (test.canLaunch?"Launch test runs this checkpoint in a temporary game copy with only the exported PAK. Alt+F4 closes it and discards progress.":
+        native?"For a temporary launch, use the last PAK exported in this editor session.":"");
+    $("detail").scrollTop=0;
+    status("Checkpoint ready. The original save is unchanged.","good");
+  }
+  $("back").onclick=()=>select(selected);
+  $("prepare").onclick=()=>task("Preparing a separate checkpoint…",async()=>{
+    const payload={place:map.value,assignments:assignments(testQueue()),onFoot:foot.checked};
+    if (!native) Object.assign(payload,{pak:inputs.pak,saveName:inputs.save.name});
+    const test=await request("prepare-test",payload);
+    if (test.slot!==selected.slot || test.place!==map.value) throw new Error("Destination changed. Select the files again.");
+    review(test);
+  });
+  $("download").onclick=()=>task("Preparing an edited save…",async()=>{
+    const result=await request("edit-save",{assignments:assignments(pending),...(native?{}:{pak:inputs.pak})});
+    if (result.cancelled) return status("Save cancelled. Queue retained.");
+    const filename=inputs.save.name;
+    if (download) download(result.bytes,filename.replace(/\.sav$/i,"")+".edited.sav");
+    status((result.path?"Saved "+result.path:"Download started")+". "+window.poiSpawnSummary(result)+
+      ". Close the game and back up "+filename+" before replacing it. Keep its original name and matching PAK.","good");
+  });
+  $("bundle").onclick=()=>task("Packaging the reviewed checkpoint…",async()=>{
+    const result=await request("bundle",native?{}:{pak:inputs.pak});
+    if (result.cancelled) return status("ZIP cancelled. Checkpoint retained.");
+    const filename=inputs.save.name.replace(/\.sav$/i,"")+".playtest.zip";
+    if (download) download(result.bytes,filename);
+    status((result.path?"Saved "+result.path:"Download started · "+filename)+". See PLAYTEST.txt for installation and directions.","good");
+  });
+  $("launch").onclick=()=>task("Staging the verified export and checkpoint…",async()=>{
+    const result=await request("launch-test",{});
+    if (result.running) {
+      status("Testing "+prepared.name+" · Alt+F4 ends the test. Progress is temporary.","good");
+      window.dispatchEvent(new Event("poi-checkpoint-started"));
     }
-  };
-  $("bundle").onclick = async () => {
-    setBusy(true);
-    status.textContent = "Preparing the playtest bundle…";
-    try {
-      const payload = {
-        place: map.value,
-        onFoot: $("foot").checked,
-        assignments: Array.from(pending, ([slot, place]) => ({slot, place})),
-      };
-      if (!native) Object.assign(payload, {pak: inputs.pak, saveName: inputs.save.name});
-      const result = await request("bundle", payload);
-      if (result.cancelled) {
-        status.textContent = "Playtest bundle cancelled.";
-        return;
-      }
-      const filename = inputs.save.name.replace(/\.sav$/i, "") + ".playtest.zip";
-      if (download) download(result.bytes, filename);
-      status.textContent = (result.path ? "Playtest ZIP saved to " + result.path : "Downloaded " + filename) +
-        ". " + result.name + " is assigned to " + result.road +
-        (result.walkDistance ? " with a start about " + result.walkDistance + " m away" : "") +
-        ". " + window.poiSpawnSummary(result) + ". Open PLAYTEST.txt for setup and directions.";
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      setBusy(false);
-    }
-  };
-  $("close").onclick = () => dialog.close();
-  $("open").onclick = () => dialog.showModal();
-  $("open").hidden = false;
-  dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
-  $("use-export").onclick = () => {
-    if (native) return choose("pak", "use-export");
-    inputs.pak = lastExport();
-    pak.value = "";
-    return inspect();
-  };
+  });
+  window.addEventListener("poi-preview",event=>{
+    running=event.detail.running;
+    if (prepared && !running) status(event.detail.message);
+    controls();
+  });
+  window.addEventListener("poi-export-ready",()=>{ $("use-export").hidden=false; });
+  controls();
   return function useExport(slot) {
     preferredSlot=slot;
-    $("use-export").hidden = false;
+    $("use-export").hidden=false;
     if (!dialog.open) dialog.showModal();
     return $("use-export").onclick();
   };

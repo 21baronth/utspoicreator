@@ -154,6 +154,38 @@ def check(entry):
             wait("!pak('find').hidden")
             js("exportClick('find')")
             assert js("findSlot==='PLACE_24' && snapshot()===baseline")
+            js("""
+                window.sf=id=>el('save-pois-'+id);
+                window.sc=id=>sf(id).click();
+                const roads=['PLACE_23','PLACE_09','PLACE_05'].map((place,i)=>({
+                  place,road:'Road '+i,slot:i,x:i*700,y:0,distance:i===2?null:i*700,route:[],
+                  anchor:i===1?{x:740,y:10,onFoot:{x:740,y:-40,distance:50}}:null
+                }));
+                window.requests=[];
+                setupPoiSave({native:true,request:async (action,payload)=>{
+                  requests.push({action,payload});
+                  if(action==='inspect-save')return {slots:roads,world:'Test',player:{x:0,y:0},
+                    maps:[{slot:'PLACE_23',name:'Diner'},{slot:'PLACE_24',name:'Garage'}]};
+                  if(action==='prepare-test')return {name:'Garage',place:'PLACE_24',slot:1,road:'Road 1',
+                    changes:[{slot:1,road:'Road 1',before:'PLACE_09',after:'PLACE_24'}],
+                    walkDistance:50,card:'Reviewed',size:10,canLaunch:true};
+                  return {name:action};
+                }});
+                sc('open');sc('choose-save');true
+            """)
+            wait("!sf('choose-pak').disabled")
+            js("sc('choose-pak')")
+            wait("!sf('choices').hidden && !sf('prepare').disabled")
+            assert js("sf('road').textContent.includes('#0')")
+            js("sc('first');sc('assign')")
+            assert js("sf('pending').children.length===2 && !sf('download').disabled")
+            js("sc('undo');sf('map').value='PLACE_24';sf('map').onchange();sc('foot');sc('prepare')")
+            wait("!sf('review').hidden")
+            assert js("requests.at(-1).payload.assignments[0].slot===1 && requests.at(-1).payload.onFoot")
+            assert js("!sf('launch').hidden && sf('download').hidden && sf('card').textContent==='Reviewed'")
+            js("sc('back');sf('filter').value='walk';sf('filter').onchange()")
+            assert js("sf('roads').children.length===1 && sf('bundle').hidden && sf('download').disabled")
+            js("sc('close')")
             js("window.beforeSwitch=snapshot();press('arch-theme');press('arch-library')")
             for name in ("classic", "studio", "canvas", "survey", "architect"):
                 js(f"layout('{name}')")

@@ -1,4 +1,5 @@
 """Run a single POI against a private, short-lived copy of the installed game."""
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -80,7 +81,8 @@ class Inspection:
         self.roads = {r["slot"]: r for r in roads}
         self.checkpoint = data
         return {"name": path.name, "roads": [
-            {"slot": r["slot"], "road": r["road"], "distance": r["anchor"]["onFoot"]["distance"]}
+            {"slot": r["slot"], "road": r["road"], "distance": r["anchor"]["onFoot"]["distance"],
+             "place": r["place"], "anchor": r["anchor"], "driving": r["distance"]}
             for r in roads]}
 
     def status(self):
@@ -123,16 +125,39 @@ class Inspection:
                 (root / "Profile/Saved/SaveGames/UTSR_SaveSlot_1.sav").write_bytes(checkpoint)
                 result["road"] = road["road"]
                 result["distance"] = road["anchor"]["onFoot"]["distance"]
-            process = subprocess.Popen(command, cwd=root / BIN, env=dict(os.environ, SteamAppId="1062960"),
-                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            self.process = process
+            self._start(session, command)
+            return {**result, "running": True}
         except Exception:
             session.cleanup()
             raise
+
+    def launch_checkpoint(self, stock, pak, digest, checkpoint):
+        """Only mount a byte-for-byte copy of this session's own verified export."""
+        if self.status()["running"]:
+            raise ValueError("Close the previous test with Alt+F4 before launching another.")
+        session = tempfile.TemporaryDirectory(prefix="POI-Checkpoint-", ignore_cleanup_errors=True)
+        try:
+            root = Path(session.name)
+            target = root / PAK.parent / OUTPUT
+            target.parent.mkdir(parents=True)
+            shutil.copyfile(pak, target)
+            with target.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                    raise ValueError("The exported PAK changed. Export it again before launching.")
+            command = stage_runtime(stock, root, checkpoint)
+            self._start(session, command)
+            return {"running": True}
+        except Exception:
+            session.cleanup()
+            raise
+
+    def _start(self, session, command):
+        process = subprocess.Popen(command, cwd=Path(session.name) / BIN, env=dict(os.environ, SteamAppId="1062960"),
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.process = process
 
         def clean_on_exit():
             process.wait()
             session.cleanup()
 
         Thread(target=clean_on_exit, name="POI inspection", daemon=False).start()
-        return {**result, "running": True}
