@@ -7,6 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Desktop"))
 import playable_pak as pak
 from build_stock_tiles import read_tile
+from save_loot import spawners
+from save_objects import SECRET
 
 bush = dict(asset="/Game/PolygonWestern/Meshes/Props/SM_Prop_Bush_01.SM_Prop_Bush_01",
             x=0, y=0, z=0, yaw=0, scale=1)
@@ -73,3 +75,21 @@ for stem in stems:
                 if n != root:
                     assert pak.unpack("i", child, fields["AttachParent"].value) == (root,)
     print(stem, "verified mixed placements and independent spawner components")
+
+# Only active placements count. Even bases without their own spawner can
+# borrow one from PLACE_08. Never pick up unused template actors.
+projects = [dict(projects[0], objects=[secret], stockTile=tile, name=tile) for tile in pak.STOCK_TEMPLATES]
+with tempfile.TemporaryDirectory() as directory:
+    output = Path(directory) / pak.OUTPUT
+    result = pak.build_playable_pak(Path(os.environ["PAK"]), projects, output, preserve_slots=False)
+    assert result["ready"], result
+    for row in result["maps"]:
+        stem = pak.CONTENT + "_MAPS/_PLACES/" + row["slot"]
+        keys = [stem + ext for ext in (".umap", ".uexp")]
+        _, files = pak.mod_index(output, set(keys))
+        c = pak.CookedBlueprint(*(files[key] for key in keys))
+        markers = []
+        assert list(spawners(c, markers)) == []
+        assert len(markers) == 1 and markers[0][0] == SECRET
+        assert markers[0][2] == (0, 45, 0) and markers[0][3] == (2, 2, 1.5)
+    print(f"Verified buried secret markers on {len(projects)} terrain templates.")

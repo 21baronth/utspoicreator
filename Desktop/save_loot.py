@@ -8,7 +8,7 @@ from PakKit import CookedBlueprint, disk_string, pack, read_base_assets, unpack
 from playable_pak import CONTENT, EXTERNAL, mod_index, payload_at, property_list, read_manifest
 from save_pois import (SAVE_CLASS, chunk_yaws, field, fields, poi_anchors, read_world,
                        rewrite_save, save_tag, save_transform, tag_at, text_value, vector)
-from save_objects import populate_objects
+from save_objects import SECRET, populate_objects
 from stock_reader import exports
 
 
@@ -29,7 +29,7 @@ def spawners(c, markers=None):
     count, = unpack("i", body, at)
     if not 0 <= count <= len(rows):
         raise ValueError("Invalid POI actor list.")
-    kinds = {asset.split(".")[-1] for asset in EXTERNAL}
+    kinds = {asset.split(".")[-1] for asset in EXTERNAL} | {SECRET}
     for actor in unpack(f"{count}i", body, at + 4):
         if not actor:
             continue
@@ -39,7 +39,7 @@ def spawners(c, markers=None):
             if root.get("AttachParent"):
                 raise ValueError("Unsupported attached POI spawner.")
             markers.append((cls, root.get("RelativeLocation", (0, 0, 0)),
-                            root.get("RelativeRotation", (0, 0, 0))))
+                            root.get("RelativeRotation", (0, 0, 0)), root.get("RelativeScale3D", (1, 1, 1))))
         if cls != "BP_ItemSpawner_C":
             continue
         item = props(actor)
@@ -149,7 +149,7 @@ def saved_item(cls, point, quat, params):
 
 
 def seed_loot(data, stock, pak, slots, *, preview=False, report=None):
-    """Return the copy and loot count. Report vehicle and machine changes separately."""
+    """Return the copy and loose item count. Report other object changes separately."""
     template, chunks, _, _ = read_world(data)
     targets = [ch for ch in chunks if ch["slot"] in slots]
     top, _ = fields(data, data.index(SAVE_CLASS) + len(SAVE_CLASS), len(data))
@@ -164,10 +164,16 @@ def seed_loot(data, stock, pak, slots, *, preview=False, report=None):
     anchors = poi_anchors(stock, targets, chunk_yaws(stock, template, chunks), precise=True)
     if any(ch["slot"] not in anchors for ch in targets):
         raise ValueError("Cannot locate spawners on this road. Choose a road with a known POI entrance.")
-    points = [(kind, *world_pose(anchors[ch["slot"]], loc, rot))
-              for ch in targets for kind, loc, rot in markers[ch["place"]]]
-    if points:
-        data = populate_objects(data, stock, points, preview, report)
+    points, secrets = [], []
+    for ch in targets:
+        for kind, loc, rot, scale in markers[ch["place"]]:
+            point, quat = world_pose(anchors[ch["slot"]], loc, rot)
+            if kind == SECRET:
+                secrets.append((point, quat, scale))
+            else:
+                points.append((kind, point, quat))
+    if points or secrets:
+        data = populate_objects(data, stock, points, preview, report, secrets=secrets)
         if not any(rolls.values()):
             return data, 0
         top, _ = fields(data, data.index(SAVE_CLASS) + len(SAVE_CLASS), len(data))

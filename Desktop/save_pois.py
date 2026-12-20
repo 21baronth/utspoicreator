@@ -128,10 +128,10 @@ def save_struct(name, kind, body, guid=bytes(16)):
     return save_tag(name, "StructProperty", body, disk_string(kind) + guid)
 
 
-def save_transform(name, point, quat):
+def save_transform(name, point, quat, scale=(1, 1, 1)):
     pose = (save_struct("Rotation", "Quat", pack("4f", *quat))
             + save_struct("Translation", "Vector", pack("3f", *point))
-            + save_struct("Scale3D", "Vector", pack("3f", 1, 1, 1)) + disk_string("None"))
+            + save_struct("Scale3D", "Vector", pack("3f", *scale)) + disk_string("None"))
     return save_struct(name, "Transform", pose)
 
 
@@ -515,7 +515,8 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
     changes = [f"Added {added} loot items to this checkpoint. Existing items were preserved."]
     if objects:
         changes.extend([f"Cars added {objects['cars']} · Trailers added {objects['trailers']} · "
-                        f"Vending machines added {objects['vending']}", *objects["notes"]])
+                        f"Vending machines added {objects['vending']} · Buried secrets added {objects['secrets']}",
+                        *objects["notes"]])
     lines = [
         "UNDER the SAND POI playtest", "",
         f"Start with {primary['name']} ({place}) on {primary['road']}.", "",

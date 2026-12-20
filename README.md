@@ -40,7 +40,15 @@ For other flat plane sizes, **Test in Game** and **Export Playable PAK** open an
 All 22 stock POIs can be used as templates. Their original heightfields and openings carry over, along with interactive actors kept at their original transforms and supported background actors such as lights and blocking volumes.
 
 - Flat streets, town roads and dirt paths use stock panels. Straight sections, bends, T junctions and crossings export. Bends use overlapping short panels. On new flat planes, grass is cleared beneath the panels. Dirt uses a plain brown material.
-- Add or move car, trailer and vending machine spawners. Buried secrets need a base with a matching stock spawner.
+- Add or move car, trailer, vending machine and buried secret spawners.
+
+### Buried secrets
+
+Place a **Buried secret spawner** at the sand surface and leave room to dig. From v0.12.3, the flat base and all 22 stock POI templates support these markers. A new world picks locations by chance, so some markers can stay empty.
+
+To test every clear marker, use **F6 Survival** or create a playtest ZIP. To refresh an existing stop, open **Find POIs in a Save** with the matching named Creator PAK. Assign the POI to its current road and save a separate copy. Re-export the PAK first if an earlier export skipped your markers.
+
+Copies add a secret at each marker clear of nearby vehicles, vending machines and existing secrets. They keep partially dug secrets intact. Refreshing can bring back fully excavated secrets, so keep the original save.
 - Select an **Item spawner** to choose an item or use the automatic mix. **Always Spawn** guarantees a placement. The game rolls ordinary spawners when it generates a new world.
 
 ### Vehicles and vending machines

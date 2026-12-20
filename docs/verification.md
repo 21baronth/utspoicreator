@@ -55,3 +55,10 @@ The separate test mounted Tweaks and Fixes 1.23.2, SIERRA 0.8.18, and their comp
 - Loading a previously generated save with nine custom markers initially produced no matching objects. With the fix, the temporary preview checkpoint loaded a Wrangel, one small trailer and three vending machines.
 - A playtest ZIP from a test save set to loop 3 loaded a Cobra, its hood, a trailer, three vending machines and a water bottle. Saving in game and reloading kept them at the custom POI. Refreshing the game-written checkpoint added nothing and left the bytes unchanged.
 - Automated checks on Steam builds `24481784` and `27473603` cover mixed item and vehicle markers, trailer progression, repeat exports and ZIP contents. Tests checked object placement and persistence. Driving, hitching and vending purchases were outside these checks.
+
+## POI Creator 0.12.3
+
+- In a fresh isolated survival world, the game generated five secrets at 25 custom markers. In an existing save the old playtest ZIP loaded five markers and no secrets at the test POI.
+- The updated ZIP loaded all five secrets at the expected positions and orientations. A scripted call to the game's Dig function reduced one mound's vertical scale from 0.60 to 0.50. The game saved and reloaded that depth. Refreshing the game-written checkpoint left its bytes unchanged.
+- Export and readback checks covered all 22 stock terrain templates on Steam builds `24481784` and `27473603`. A fresh world generated secrets on custom maps using all three previously unsupported bases, `PLACE_06`, `PLACE_09` and `PLACE_22`.
+- These checks cover automatic placement, partial digging and persistence. They do not verify a complete shovel interaction or the reward after excavation.

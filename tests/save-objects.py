@@ -4,8 +4,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Desktop"))
 from PakKit import disk_string, pack
-from save_objects import (CAR, END, MODELS, TRAILER, TRAILER_CLASS, VENDING, body_parts,
-                          car_class, populate_objects, read_list)
+from save_objects import (CAR, END, MODELS, SECRET_CLASS, TRAILER, TRAILER_CLASS, VENDING, append_rows,
+                          body_parts, car_class, populate_objects, read_list, saved_object)
 from save_pois import SAVE_CLASS, fields, save_struct, save_tag
 
 
@@ -49,6 +49,19 @@ def check(stock):
     assert populate_objects(later, stock, moved, False, report) == later
     assert not any(report[key] for key in ("cars", "trailers", "vending"))
     assert len(report["notes"]) == 3
+    # Model an in-progress dig, a new marker, a duplicate, and an occupied spot.
+    pose = ((4500, 1200, 10), (0, 0, 0, 1), (1, 1, 1))
+    partial = pack("ii", 0, 1) + disk_string("ScaleZ") + pack("i", 50)
+    record = saved_object(SECRET_CLASS, pose, partial)
+    digging = append_rows(later, "SavedObjects", [record])
+    new = ((5200, 1200, 10), pose[1], (2, 2, 1.5))
+    secrets = [pose, new, new, (sites[0][1], pose[1], pose[2])]
+    refreshed = populate_objects(digging, stock, [], False, report, secrets=secrets)
+    assert report["secrets"] == 1 and report["vending"] == 0
+    assert record in refreshed and saved_object(SECRET_CLASS, new, bytes(8)) in refreshed
+    assert populate_objects(refreshed, stock, [], False, report, secrets=secrets) == refreshed
+    assert report["secrets"] == 0
+    print("Partial digging, duplicate prevention, occupancy and secret transforms passed.")
     print("Vehicle unlocks, discovery, body parts, occupancy and missing save arrays passed.")
 
 

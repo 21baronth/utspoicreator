@@ -1,9 +1,10 @@
 window.poiSpawnSummary = function ({lootAdded, objectsAdded = {}}) {
-  const {cars, trailers, vending, notes = []} = objectsAdded;
-  const counts = [[lootAdded, "loot item"], [cars, "car"], [trailers, "trailer"], [vending, "vending machine"]]
+  const {cars, trailers, vending, secrets, notes = []} = objectsAdded;
+  const counts = [[lootAdded, "loot item"], [cars, "car"], [trailers, "trailer"],
+    [vending, "vending machine"], [secrets, "buried secret"]]
     .filter(([count]) => count > 0)
     .map(([count, label]) => count + " " + label + (count === 1 ? "" : "s"));
-  return [counts.length ? "Added " + counts.join(", ") : "No new items or vehicles", ...notes].join(". ");
+  return [counts.length ? "Added " + counts.join(", ") : "No new placements", ...notes].join(". ");
 };
 
 function placementIssues(issues, dialog, focus) {

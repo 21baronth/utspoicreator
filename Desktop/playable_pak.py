@@ -453,7 +453,12 @@ EXTERNAL = {
 class SpawnerSource:
     """Translate only the import chains and tagged properties used by the pinned actors."""
     def __init__(self, c, base, asset):
-        path, self.actor, *_ = EXTERNAL[asset]
+        # PLACE_06, PLACE_09 and PLACE_22 have no native secret spawner.
+        # PLACE_08 is already verified and available for every export.
+        if asset == SAND_SECRET:
+            path, self.actor = "_PLACES/PLACE_08", 61
+        else:
+            path, self.actor, *_ = EXTERNAL[asset]
         stem = CONTENT + "_MAPS/" + path
         self.src = src = CookedBlueprint(base[stem + ".umap"], base[stem + ".uexp"])
         self.rows = {r[0]: r for r in exports(src)}
@@ -687,8 +692,6 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
                 spawners += 1
                 continue
             if asset == SAND_SECRET:
-                if not secret:
-                    raise ValueError("This terrain has no stock buried secret spawner")
                 planned.append((obj, ref if original and original["asset"] == asset else secret, None))
                 spawners += 1
                 continue
@@ -732,7 +735,7 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
     for i, (obj, reference, material) in enumerate(planned):
         label = f"POI_Placement_{i}"
         asset = obj["asset"]
-        if asset in EXTERNAL:
+        if asset in EXTERNAL or (asset == SAND_SECRET and reference is None):
             if asset not in external:
                 external[asset] = SpawnerSource(c, base, asset)
             src = external[asset]

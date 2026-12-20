@@ -1,9 +1,9 @@
-"""Restore POI vehicle and vending placements in an exported UE4 survival checkpoint."""
+"""Restore POI vehicles, vending machines and buried secrets in a survival checkpoint."""
 import math
 import struct
 
 from PakKit import CookedBlueprint, disk_string, pack, read_base_assets, unpack
-from playable_pak import CONTENT, payload_at, property_list
+from playable_pak import CONTENT, SAND_SECRET, payload_at, property_list
 from save_pois import (SAVE_CLASS, field, fields, fstring, save_struct, save_tag,
                        save_transform, tag_at, text_value, vector)
 from stock_reader import exports
@@ -11,6 +11,8 @@ from stock_reader import exports
 CAR = "BP_NewCarSpawner_C"
 TRAILER = "BP_TrailerSpawner_C"
 VENDING = "BP_ObjectSpawner_Vending_C"
+SECRET = SAND_SECRET.split(".")[-1]
+SECRET_CLASS = "/Game/_OBJECTS/SandSecret/BP_SandSecret.BP_SandSecret_C"
 VENDING_CLASS = "/Game/_OBJECTS/Vendings/BP_Vending.BP_Vending_C"
 TRAILER_CLASS = "/Game/_CARS/Trailers/Trailer_Small.Trailer_Small_C"
 # The game omits empty lists. These are the struct IDs from the supported GVAS format.
@@ -138,7 +140,14 @@ def discovered(data, top):
     return result
 
 
-def populate_objects(data, stock, points, preview, report):
+def saved_object(cls, pose, params):
+    return (save_tag("ObjectClass_14_42CD441E48BD77AD18EEB2BDEA4877DB", "ObjectProperty", disk_string(cls))
+            + save_transform("Transform_12_7EE10DAF421D978EF5DFACBBA4FED98C", *pose)
+            + save_tag("Parameters_Current_13_722E224F470A1BF485113C85CC651E26", "MapProperty", params,
+                       disk_string("StrProperty") + disk_string("IntProperty")) + END)
+
+
+def populate_objects(data, stock, points, preview, report, *, secrets=()):
     top, _ = fields(data, data.index(SAVE_CLASS) + len(SAVE_CLASS), len(data))
     world = field(top, "SavedWorld", "StructProperty")
     loop_tag = field(fields(data, world.value, world.end)[0], "WorldLoopNumber_Current", "IntProperty", optional=True)
@@ -208,13 +217,25 @@ def populate_objects(data, stock, points, preview, report):
         if nearby(point, machines, 100) or nearby(point, vehicles, 280):
             blocked += 1
             continue
-        added["SavedObjects"].append(
-            save_tag("ObjectClass_14_42CD441E48BD77AD18EEB2BDEA4877DB", "ObjectProperty", disk_string(VENDING_CLASS))
-            + save_transform("Transform_12_7EE10DAF421D978EF5DFACBBA4FED98C", point, quat)
-            + int_parameter("Parameters_Current_13_722E224F470A1BF485113C85CC651E26", "Count", 3) + END)
+        params = pack("ii", 0, 1) + disk_string("Count") + pack("i", 3)
+        added["SavedObjects"].append(saved_object(VENDING_CLASS, (point, quat), params))
         machines.append(point)
     if blocked:
         notes.append(f"Occupied vending spots skipped: {blocked}")
+    vending_count = len(added["SavedObjects"])
+    # A fresh BP_SandSecret uses an empty parameter map. The game writes ScaleZ
+    # as the player digs. Leave saved records intact, including partial digs.
+    existing = [p for cls, p in objects if cls == SECRET_CLASS]
+    for point, quat, scale in secrets:
+        if not all(math.isfinite(v) for v in scale):
+            raise ValueError("Invalid buried secret scale.")
+        if nearby(point, existing, 50) or nearby(point, machines, 100) or nearby(point, vehicles, 280):
+            continue
+        added["SavedObjects"].append(saved_object(SECRET_CLASS, (point, quat, scale), bytes(8)))
+        existing.append(point)
+    secret_count = len(added["SavedObjects"]) - vending_count
+    if secret_count < len(secrets):
+        notes.append(f"Existing or occupied buried secret spots skipped: {len(secrets)-secret_count}")
     for name, rows in added.items():
         if rows:
             data = append_rows(data, name, rows)
@@ -222,5 +243,5 @@ def populate_objects(data, stock, points, preview, report):
         raise ValueError("Too many objects for this checkpoint.")
     if report is not None:
         report.update(cars=len(added["SavedCars"]), trailers=len(added["SavedTrailers"]),
-                      vending=len(added["SavedObjects"]), notes=notes)
+                      vending=vending_count, secrets=secret_count, notes=notes)
     return data

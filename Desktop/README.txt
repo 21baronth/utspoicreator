@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.12.2
+Baron's POI Creator - Under the Sand Edition 0.12.3
 Community Windows release
 
 Requirements
@@ -73,7 +73,12 @@ machines by chance. To refresh a POI in a save, assign it to its current
 road and save a copy. Edited copies and ZIPs allow one undiscovered car
 and one trailer (world loop 3 or later). Existing vehicles stay in place.
 Clear vending markers get stocked machines. Leave room around each marker.
-Buried secrets need a matching stock spawner in the base.
+Buried secret spawners work on the flat base and all 22 POI templates.
+Place them at the sand surface, away from vehicles and vending machines.
+New worlds choose secrets by chance. F6 Survival, playtest ZIPs and edited
+copies add one at each clear marker. Refreshing preserves partial digging
+but can restore fully excavated secrets. Re-export any PAK that skipped
+your markers before refreshing the save.
 New worlds roll loot once. F6 Survival, playtest ZIPs and edited copies
 add loot from named Creator PAKs using Always Spawn and More Items.
 To refresh an empty POI, assign it to its current road and save a copy.
