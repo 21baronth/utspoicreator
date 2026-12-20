@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.14.0
+Baron's POI Creator - Under the Sand Edition 0.15.0
 Community Windows release
 
 Requirements
@@ -28,6 +28,15 @@ Editing
   to measure on the ground or elevation plane. Esc clears the ruler.
 - Inspect shows bounds, alignment guides, estimated overlaps and spawner
   locations. Confirm the final area at export and test collisions in game.
+- Open Spawn report in Scene to compare save copy, F6 Survival and new world
+  rules. World loop and More Items preview the effect on vehicle unlocks and
+  loot rolls. The report includes hidden and locked markers.
+- Choose Needs review and click a row to focus a marker. Clearance rings
+  show nearby conflicts. Checks use 3D distances between markers. Use Set
+  on ground for a buried secret above the sand. Test actual spawns with F6
+  Survival because the report cannot see existing objects in a save.
+- Filter to Loot and choose Select editable for batch item and Always Spawn
+  edits. Choosing an item restores its template rule. Ctrl+Z undoes the batch.
 - Ctrl+K searches commands. Shift+Space focuses the viewport. Esc restores it.
 - Drag a divider to resize a panel or double-click to reset its width.
   Panel buttons collapse each side. Narrow windows show one side at a time.

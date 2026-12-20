@@ -541,3 +541,53 @@ body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;c
   body[data-layout=architect] #asset-controls{max-height:30vh}
   #view-cube{width:56px;height:56px}
 }
+
+/* Spawner inspector and the whole-project report */
+#scene-panel #spawn-report{margin:0 10px 7px;padding:5px 7px;font-size:12px;color:var(--green);text-align:left}
+#scene-panel #spawn-report.has-warnings{color:var(--gold);border-color:var(--gold)}
+#scene-panel:has(.spawn-inspector) #details{max-height:64%}
+.spawn-inspector{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:12px}
+.spawn-heading,.spawn-controls,.spawn-check,.spawn-bar,.spawn-options,#spawn-types,#spawn-types button,#spawn-summary{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.spawn-heading strong{font-size:14px;flex:1}
+.spawn-badge{width:21px;height:21px;display:inline-grid;place-items:center;border-radius:50%;color:#102338;font:bold 12px "Segoe UI",sans-serif}
+#details .spawn-inspector :is(button,select){font-size:12px;padding:5px;min-width:0}
+#details .spawn-inspector .spawn-reset,#details .spawn-inspector .spawn-link{
+  background:none;border:0;text-align:left;padding:0;color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+.spawn-check input{margin:0;width:auto}
+.spawn-controls button{flex:1 1 auto}
+.spawn-feedback{background:var(--bg);border-radius:5px;display:grid;gap:5px;padding:9px;line-height:1.35;overflow-wrap:anywhere}
+.spawn-feedback:empty{display:none}
+.spawn-ok{color:var(--green)}
+.spawn-warn,#spawn-rows .spawn-warn{color:var(--red,#ff987e)}
+#details .spawn-inspector summary{font-size:12px;padding:7px 0;color:var(--gold)}
+#details .spawn-inspector p{padding:0 0 7px;line-height:1.45}
+#spawn-dialog{width:min(820px,96vw);max-height:94vh;padding:20px}
+#spawn-dialog[open]{display:flex;flex-direction:column;gap:12px}
+#spawn-dialog>*{flex:none}
+#spawn-dialog h2{font-size:19px}
+#spawn-dialog p{color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.spawn-options{align-items:end;gap:12px}
+.spawn-options label:first-child{flex:1}
+.spawn-options .spawn-check{padding:9px 0}
+#spawn-loop{width:78px}
+#spawn-summary{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:10px;justify-content:space-between;font-size:12px}
+#spawn-summary strong{color:var(--green)}
+#spawn-summary small{width:100%;font-size:12px}
+#spawn-types{gap:5px}
+#spawn-types button{flex:auto;gap:5px;padding:6px;justify-content:center;font-size:12px}
+#spawn-types strong{font:600 12px Consolas,monospace}
+#spawn-search{flex:1;min-width:120px}
+#spawn-dialog #spawn-rows{min-height:90px;max-height:43vh;overflow:auto;flex:1 1 auto;scrollbar-gutter:stable}
+#spawn-rows .spawn-row{width:100%;border:none;border-bottom:1px solid var(--line);background:transparent;text-align:left;
+  padding:10px 8px;display:grid;grid-template-columns:auto 1fr 1fr auto;align-items:center;gap:12px;border-radius:0;overflow-wrap:anywhere}
+#spawn-rows .spawn-row:hover{background:var(--highlight,#3b3428)}
+.spawn-row small{display:block;margin-top:4px}
+.spawn-row>span:nth-child(2) small{font:11px Consolas,monospace}
+.spawn-row>span:last-child{font-size:20px;color:var(--gold)}
+@media(max-height:660px),(max-width:650px){
+  #spawn-dialog[open]{gap:7px;padding:10px}
+  #spawn-dialog :is(button,input,select){font-size:11px;padding:4px}
+  #spawn-dialog #spawn-rows{min-height:110px}
+  #scene-panel:has(.spawn-inspector) #details{max-height:52%}
+}

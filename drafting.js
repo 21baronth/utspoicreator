@@ -1,16 +1,13 @@
 // Screen-only aids. No measuring points, guides or camera settings enter the project.
 const poiDraft=(()=>{
-  const glyphs={
-    BP_ItemSpawner_C:["◆","#79d3ff"],BP_TrailerSpawner_C:["T","#f8d976"],
-    BP_SandSecret_Spawner_C:["×","#d0a7ff"],BP_ObjectSpawner_Vending_C:["V","#84e2b0"],
-    BP_NewCarSpawner_C:["C","#ffad70"]
-  };
+  const circle=Array.from({length:64},(_,i)=>[Math.cos(i*Math.PI/32),Math.sin(i*Math.PI/32)]);
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
   function setup(api) {
     const $=id=>document.getElementById(id),overlay=$("draft-overlay"),ctx=overlay.getContext("2d");
     const cube=$("view-cube"),select=$("camera-view");
     const enabled=()=>document.body.dataset.layout==="architect";
     const options=["limits","align-guides","conflicts","markers"];
+    const hits=[];
     let blue=false,measuring=false,start,end,tip,problems=new Set(),lastBasis="";
     const active=id=>$(id).getAttribute("aria-pressed")==="true";
     function toggle(id,value){$(id).setAttribute("aria-pressed",String(value));}
@@ -104,10 +101,13 @@ const poiDraft=(()=>{
         cube.append(g);
       }
     }
-    function paint({scene,view,objects,ghost,selected,project,blocked}) {
+    function paint({scene,view,objects,ghost,selected,project,blocked,clearance}) {
+      hits.length=0;
       if(!enabled() || blocked){overlay.hidden=true;$("orientation").hidden=true;return;}
       updateCamera(view);
-      if(!measuring&&!options.some(active)){overlay.hidden=true;return;}
+      const anchor=ghost||selected,kind=poiSpawn.kind(anchor?.asset);
+      const rings=clearance&&!measuring&&poiSpawn.rings[kind];
+      if(!rings&&!measuring&&!options.some(active)){overlay.hidden=true;return;}
       overlay.hidden=false;
       const w=overlay.clientWidth,h=overlay.clientHeight,d=Math.min(2,devicePixelRatio);
       if(!w||!h)return;
@@ -143,7 +143,6 @@ const poiDraft=(()=>{
           rect(selected?.x??0,selected?.y??0,45,60,"#63ebff",[8,4]);
         }
       }
-      const anchor=ghost||selected;
       if(anchor && active("align-guides")){
         for(const axis of ["x","y"]){
           let best=null,delta=.26;
@@ -164,11 +163,33 @@ const poiDraft=(()=>{
           for(const poly of polygons)path(poly.map(([x,y])=>({x,y,z:o.z+.09})),"#ff6959",[],"#ff553840");
         }
       }
-      if(active("markers"))for(const o of objects){
+      const nearby=new Set(),blockedRadii=new Set();
+      if(rings){
+        for(const o of scene.objects){
+          const hit=poiSpawn.conflict(anchor,o);
+          if(!hit)continue;
+          blockedRadii.add(hit.limit);
+          if(!objects.includes(o))continue;
+          nearby.add(o);
+          path([anchor,o],"#ff826a",[4,3]);
+        }
+        if(!view?.elevation())for(const [radius] of rings){
+          const points=circle.map(([x,y])=>({x:anchor.x+x*radius,y:anchor.y+y*radius,z:anchor.z+.03}));
+          const color=blockedRadii.has(radius)?"#ff826a":"#72e2cb";
+          path(points,color,[6,4],color+"10");
+          const p=project(points[58]);
+          if(p&&p[0]>0&&p[0]<w&&p[1]>0&&p[1]<h)label(p[0],p[1]-11,radius+" m",color);
+        }
+      }
+      const all=active("markers");
+      if(all||rings)for(const o of objects){
+        if(!all&&o!==anchor&&!nearby.has(o))continue;
         if(api.assets.get(o.asset)?.category!=="Spawn points")continue;
         const p=project(o);if(!p)continue;
-        const [symbol,color]=glyphs[o.asset.split(".").pop()]||["+","#faefce"];
+        if(!o.locked)hits.push({p,o});
+        const [symbol,color]=poiSpawn.icons[poiSpawn.kind(o.asset)]||["+","#faefce"];
         ctx.fillStyle=color;ctx.strokeStyle="#122a40";ctx.lineWidth=1.5;
+        if(nearby.has(o)){ctx.strokeStyle="#ff826a";ctx.lineWidth=3;}
         ctx.beginPath();ctx.arc(...p,10,0,2*Math.PI);ctx.fill();ctx.stroke();
         ctx.font="bold 13px Segoe UI";ctx.fillStyle="#102338";ctx.fillText(symbol,p[0]-ctx.measureText(symbol).width/2,p[1]+4.5);
       }
@@ -185,7 +206,14 @@ const poiDraft=(()=>{
       }
       label(w/2,h-34,(view?.elevation()?"Elevation":"Ground")+" · "+(!start?"Pick start":!end?"Pick end":"Click to restart")+" · Esc");
     }
-    return {paint,point,stop,measure,choose,measuring:()=>measuring,blue:()=>blue&&enabled(),
+    function markerAt(x,y){
+      if(!enabled()||overlay.hidden||measuring)return;
+      for(let i=hits.length-1;i>=0;i--){
+        const {p,o}=hits[i];
+        if(Math.hypot(x-p[0],y-p[1])<=10)return o;
+      }
+    }
+    return {paint,point,stop,measure,choose,markerAt,measuring:()=>measuring,blue:()=>blue&&enabled(),
       reset(){blue=false;stop();overlay.hidden=true;},
       issues(rows){problems=new Set(rows.filter(r=>/overlap|crosses|duplicate|beyond/i.test(r.message)).map(r=>r.id));}
     };

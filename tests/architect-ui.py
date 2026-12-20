@@ -112,6 +112,13 @@ def check(entry):
             """)
             js("key('Escape');pick('camera-view','perspective');pick('shelf','')")
             assert js("el('measure').getAttribute('aria-pressed')==='false' && snapshot()===baseline")
+            js("press('spawn-report')")
+            assert js("el('spawn-dialog').open && el('spawn-rows').children.length===3")
+            js("press('spawn-select');press('spawn-always')")
+            assert js("JSON.parse(snapshot()).objects.filter(o=>o.alwaysSpawn).length===3")
+            js("press('undo');press('spawn-report');el('spawn-rows').firstChild.click()")
+            assert js("snapshot()===baseline && el('spawn-item').options.length>1")
+            js("press('fit');key('Escape')")
             js("window.beforeSwitch=snapshot();press('arch-theme');press('arch-library')")
             for name in ("classic", "studio", "canvas", "survey", "architect"):
                 js(f"layout('{name}')")
@@ -130,6 +137,9 @@ def check(entry):
             assert js("document.documentElement.scrollWidth<=innerWidth")
             js("press('toggle-scene')")
             assert js("!el('library-panel').clientWidth && el('scene-panel').clientWidth>0")
+            js("press('spawn-report')")
+            assert js("el('spawn-dialog').scrollWidth<=el('spawn-dialog').clientWidth")
+            js("press('spawn-close')")
             assert js("snapshot()===beforeSwitch")
             js("""
                 el('part-scale').value=140;el('part-scale').onchange();press('markers');

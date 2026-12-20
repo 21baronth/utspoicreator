@@ -6,7 +6,6 @@
     return;
   }
   const STREET = poiProject.street;
-  const ITEM_SPAWNER = "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C";
   const roadTypes = poiProject.roadTypes;
   const roadPicker = $("road-type");
   for (const [id, road] of Object.entries(roadTypes)) roadPicker.add(new Option(road.name, id));
@@ -30,7 +29,7 @@
   const defaultSize = catalog.presets.find(p => p.name.includes("POI")) || catalog.presets[0];
   let scene = poiProject.create("Untitled POI", defaultSize.width, defaultSize.depth);
   let category = categories[0], active = null, selected = null, dirty = false;
-  let browser, drafting, dropPreview=null;
+  let browser, drafting, dropPreview=null, spawnFeedback;
   const isArchitect=()=>document.body.dataset.layout==="architect";
   const selection=new Set();
   const chosen=()=>scene.objects.filter(o=>selection.has(o.id));
@@ -343,6 +342,8 @@
   }
   const sceneFolders=new Map();
   function scenePanel() {
+    const spawnReport=spawns.scan();
+    spawns.update(spawnReport);
     $("title").textContent = scene.name;
     const tile = stockTile();
     $("size").textContent = scene.plane.width + " × " + scene.plane.depth + " m" + (tile ? " · " + tile.name : "");
@@ -417,7 +418,7 @@
     }
     list.replaceChildren(...(sections.length ? sections : [node("p",query?"No matching placements.":"Select an asset and click the plane.","empty")]));
     list.scrollTop=scrollTop;
-    properties();
+    properties(spawnReport);
     if (current) {
       const row=current.getBoundingClientRect(), box=list.getBoundingClientRect();
       if (row.top<box.top) list.scrollTop+=row.top-box.top;
@@ -435,16 +436,24 @@
     for (const field of $("details").querySelectorAll("input[data-position]")) positionStep(field);
     draw();
   });
-  function properties() {
+  function properties(spawnReport) {
     const panel = $("details");
     const obj = scene.objects.find(item => item.id === selected);
+    spawnFeedback=null;
+    if(panel.dataset.selection!==selected){
+      panel.scrollTop=0;
+      panel.dataset.selection=selected||"";
+    }
+    $("arch-properties").textContent=poiSpawn.kind(obj?.asset)&&chosen().every(o=>poiSpawn.kind(o.asset))?"Spawner inspector":"Properties";
     if (!obj) {
       panel.replaceChildren(node("p", "Click to select · Shift-click to add · Shift-drag a box · Alt-click for one group member."));
       return;
     }
     if (selection.size>1 || obj.locked || obj.hidden || room===obj.id) {
       panel.replaceChildren(node("h2",selection.size>1 ? selection.size+" selected" : titleOf(obj)));
+      spawnFeedback=spawns.panel(panel,chosen(),spawnReport);
       if (!movable(chosen())) {
+        if(spawnFeedback)return;
         panel.append(node("small",room===obj.id ? "Building isolated. Select its contents or exit Interior." : "Show and unlock the selection to edit it."));
         return;
       }
@@ -453,7 +462,9 @@
       panel.append(node("small","Drag to move · R rotates around "+titleOf(obj)),actions);
       return;
     }
-    panel.replaceChildren(node("h2", titleOf(obj)), node("small", obj.asset === STREET ? "Road segment" : obj.asset, "path"));
+    panel.replaceChildren();
+    spawnFeedback=spawns.panel(panel,[obj],spawnReport);
+    if(!spawnFeedback)panel.append(node("h2", titleOf(obj)), node("small", obj.asset === STREET ? "Road segment" : obj.asset, "path"));
     const fields = [
       ["x", "X (m)", -scene.plane.width / 2, scene.plane.width / 2],
       ["y", "Y (m)", -scene.plane.depth / 2, scene.plane.depth / 2],
@@ -508,6 +519,7 @@
           remember(title.toLowerCase() + " edit");
           obj[key] = input.valueAsNumber;
           dirty = true;
+          if(spawnFeedback)spawnFeedback(spawns.scan());
           draw();
         };
         label.append(input);
@@ -527,45 +539,6 @@
       };
       label.append(picker);
       panel.append(label);
-    }
-    if (obj.asset === ITEM_SPAWNER) {
-      const table = poiStock.get(scene.stockTile ?? "/Game/_MAPS/_PLACES/PLACE_08")?.loot;
-      if (table) {
-        const label = node("label", "Loot from this template"), picker = node("select");
-        const current = obj.lootRef ?? obj.stockRef;
-        const title = item => item.name.replace(/^_?ITEM_/i,"").replace(/_C$/,"").replace(/_parent$/i,"")
-          .replaceAll("_"," ").replace(/([a-z])([A-Z])/g,"$1 $2") +
-          (item.fixed ? " · fixed" : "") + (item.always ? " · always" : "");
-        const choices = new Map();
-        for (const [ref,item] of Object.entries(table)) {
-          if (!choices.has(title(item)) || +ref === current) choices.set(title(item), ref);
-        }
-        const initial = obj.stockRef ? "Original item" : "Automatic mix";
-        picker.add(new Option(initial,""));
-        for (const [name,ref] of [...choices].sort(([a],[b])=>a.localeCompare(b))) picker.add(new Option(name,ref));
-        if (table[current]) picker.value = String(current);
-        picker.onchange = () => {
-          remember("loot edit");
-          if (picker.value) obj.lootRef = +picker.value;
-          else delete obj.lootRef;
-          delete obj.alwaysSpawn;
-          dirty = true;
-          properties();
-          draw();
-        };
-        label.append(picker);
-        const force = node("input"), toggle = node("label", undefined, "checkbox-label");
-        force.type = "checkbox";
-        force.checked = obj.alwaysSpawn ?? table[current]?.always ?? false;
-        force.onchange = () => {
-          remember("spawn rule");
-          obj.alwaysSpawn = force.checked;
-          dirty = true;
-          draw();
-        };
-        toggle.append(force, "Set game’s Always Spawn flag");
-        panel.append(label, toggle, node("small", "Experimental. The game decides when to generate loot. Previously visited sites may stay empty."));
-      }
     }
     const actions = node("div", undefined, "actions");
     const copy = node("button", "Duplicate"), remove = node("button", "Delete");
@@ -774,6 +747,7 @@
     drafting.paint({scene,view:in3d?view:null,objects,ghost,
       blocked:walking || !$("sculpt-bar").hidden,
       selected:handleDrag?.preview.get(selected)??(selected?objects.find(o=>o.id===selected):null),
+      clearance:spawns.guides() && selection.size<=1,
       project:p=>in3d?view.project(p):toScreen(p.x,p.y)});
   }
   function draw() {
@@ -877,7 +851,7 @@
       placeTool(point);
       return;
     } else {
-      const obj = hit(x, y);
+      const obj = drafting.markerAt(x,y)??hit(x, y);
       if ((!obj && e.shiftKey) || (e.shiftKey && obj?.asset===STREET && !e.ctrlKey)) return beginBox(e);
       pickSelection(obj,e,true);
       if (!obj || !selection.has(obj.id) || !movable(chosen())) return;
@@ -929,7 +903,7 @@
       return;
     }
     if (e.button === 0) {
-      const obj = view.pick(x,y,scene.objects.filter(pickable));
+      const obj = drafting.markerAt(x,y)??view.pick(x,y,scene.objects.filter(pickable));
       if ((!obj && e.shiftKey) || (e.shiftKey && obj?.asset===STREET && !e.ctrlKey)) return beginBox(e);
       pickSelection(obj,e,true);
       if (!obj || !selection.has(obj.id) || !movable(chosen())) return;
@@ -2038,6 +2012,10 @@
   };
   function checkScene() {
     const issues=poiEdit.validate(scene,byId);
+    const report=spawns.scan();
+    spawns.update(report);
+    for(const row of report.rows)for(const message of row.issues)
+      issues.push({id:row.o.id,message:"Spawner · "+message,level:"Review"});
     drafting?.issues(issues);
     if(isArchitect() && $("conflicts").getAttribute("aria-pressed")==="true") draw();
     $("issues").textContent=issues.length ? "Review · "+issues.length : "Validate";
@@ -2057,7 +2035,7 @@
   }
   $("issues").onclick=()=>{
     const issues=checkScene();
-    dialog("Project checks · "+issues.length,node("p","Checks include missing assets, duplicates, boundaries, buried props and building overlaps. Flat maps also check elevated props and isolated roads. Footprint checks are estimates."));
+    dialog("Project checks · "+issues.length,node("p","Checks include missing assets, duplicates, boundaries, buried props, spawner spacing and building overlaps. Flat maps also check elevated props and isolated roads. Footprint checks are estimates."));
     if (!issues.length) return message("No problems found in these checks.");
     for (const issue of issues) {
       const o=scene.objects.find(item=>item.id===issue.id);
@@ -2293,6 +2271,21 @@
     if(view?.elevation())drafting.choose("perspective");
   },true);
   const architect=setupArchitect(draw);
+  const spawns=setupSpawnInspector({
+    scene:()=>scene,status,draw,canOpen:()=>!walking&&!handleDrag&&$("sculpt-bar").hidden,
+    commit:(action,apply)=>commit(action,apply,[...selection],selected),
+    jump(items){
+      exitMode();drafting.stop();
+      levelPicker.value="";workZ=null;
+      $("scene-filter").value="";
+      if(document.body.classList.contains("scene-closed"))$("toggle-scene").click();
+      const first=items[0];
+      select(first.id,items.map(o=>o.id));
+      $("details").scrollTop=0;
+      if(items.length===1)focusItem(first);
+      status(first.hidden?"Marker hidden · use Show to reveal it":items.length+" selected · "+titleOf(first));
+    }
+  });
   document.addEventListener("click",e=>{
     if (!menu.contains(e.target) || e.target.closest("button")) menu.open=false;
   });

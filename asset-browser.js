@@ -1,17 +1,10 @@
 // Local organization belongs to the library, never to the saved POI.
 const poiBrowser=(()=>{
-  const markers=new Set([
-    "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C",
-    "/Game/_ITEMS/_ItemSpawner/BP_SandSecret_Spawner.BP_SandSecret_Spawner_C",
-    "/Game/_CARS/BP_NewCarSpawner.BP_NewCarSpawner_C",
-    "/Game/_CARS/BP_TrailerSpawner.BP_TrailerSpawner_C",
-    "/Game/_OBJECTS/Vendings/BP_ObjectSpawner_Vending.BP_ObjectSpawner_Vending_C"
-  ]);
   function describe(a) {
     const dimensions=a.bounds?.map(([min,max])=>(max-min)/100);
     const longest=dimensions && Math.max(...dimensions);
     const size=!dimensions?"unknown":longest<1?"small":longest<=5?"medium":"large";
-    const type=markers.has(a.id)?"marker":a.kind==="mesh" && a.source!=="Modded"?"mesh":"project";
+    const type=poiSpawn.kind(a.id)?"marker":a.kind==="mesh" && a.source!=="Modded"?"mesh":"project";
     const label=({marker:"PAK spawner",mesh:"Stock mesh",project:"Project only"})[type];
     const measure=dimensions?dimensions.map(n=>+n.toFixed(2)).join(" × ")+" m":"Size unknown";
     return {size,type,label,measure};

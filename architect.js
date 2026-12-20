@@ -174,12 +174,12 @@ function setupArchitect(redraw) {
   }
 
   const actions=["new","open","save","undo","redo","generate-open","stock-open","poi-open",
-    "inspect-game","export-pak","save-pois-open","recover","issues","fit","view-toggle","walk",
+    "inspect-game","export-pak","save-pois-open","recover","issues","spawn-report","fit","view-toggle","walk",
     "surface","line","interior","prefabs","regen","street","sculpt-open","terrain-open",
     "view-mirror","view-textures","cutaway","all","group","ungroup","hide","reveal","lock",
     "arch-library","toggle-scene","arch-focus","arch-theme","measure","limits","align-guides","conflicts","markers"];
   const aliases={street:"Draw road", "terrain-open":"Terrain openings","view-toggle":"Switch 3D / top view",
-    limits:"Show export bounds",markers:"Show spawner icons","align-guides":"Alignment guides",conflicts:"Highlight overlaps",
+    "spawn-report":"Spawn report · Spawner inspector and loot rules",limits:"Show export bounds",markers:"Show spawner icons","align-guides":"Alignment guides",conflicts:"Highlight overlaps",
     "arch-library":"Toggle asset library","toggle-scene":"Toggle scene and properties",
     "arch-focus":"Focus viewport","all":"Select all visible objects"};
   let matches=[],index=0;

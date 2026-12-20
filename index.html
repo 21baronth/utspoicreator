@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.14.0">
+<link rel="stylesheet" href="style.css?rev=0.15.0">
 <template id="editor-scripts">
 <script src="export-workflow.js"></script>
 <script src="save-workflow.js"></script>
@@ -28,20 +28,22 @@
 <script defer src="edit-tools.js"></script>
 <script defer src="area-export.js"></script>
 <script defer src="architect.js"></script>
+<script defer src="spawners.js"></script>
+<script defer src="spawn-inspector.js"></script>
 <script defer src="asset-browser.js"></script>
 <script defer src="drafting.js"></script>
 <script defer src="editor.js"></script>
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.14.0"></script>
+<script type="module" src="web/app.js?rev=0.15.0"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.14.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.15.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -176,6 +178,7 @@
   <div class="arch splitter" id="scene-split" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="scene-panel" aria-label="Resize scene panel" title="Drag or use arrow keys to resize. Double-click to reset."></div>
   <aside id="scene-panel" class="inspector">
     <div class="panel-title"><h2>Scene</h2><small id="count"></small></div>
+    <button id="spawn-report" title="Check spawners, loot rolls and spacing across the project">Spawn report</button>
     <input type="search" id="scene-filter" aria-label="Search scene" placeholder="Search scene or group…">
     <div class="selection-bar">
       <button id="all" title="Select all visible objects">All</button>
@@ -207,6 +210,26 @@
   <input id="arch-query" type="search" aria-label="Search commands" placeholder="Search commands…" autocomplete="off" role="combobox" aria-controls="arch-results" aria-expanded="true" aria-autocomplete="list">
   <div id="arch-results" role="listbox" aria-label="Commands"></div>
   <small>↑ ↓ Select &nbsp; · &nbsp; Enter Run &nbsp; · &nbsp; Esc Close</small>
+</dialog>
+<dialog id="spawn-dialog" aria-labelledby="spawn-title">
+  <div class="tool-head"><h2 id="spawn-title">Spawn report</h2><button id="spawn-close">Done</button></div>
+  <p id="spawn-scope"></p>
+  <div class="spawn-options">
+    <label>Preview rules<select id="spawn-mode">
+      <option value="copy">Save copy / playtest ZIP</option><option value="preview">F6 Survival</option><option value="new">New world</option>
+    </select></label>
+    <label>World loop<input id="spawn-loop" type="number" min="0" step="1" value="0"></label>
+    <label class="spawn-check"><input id="spawn-more" type="checkbox">More Items</label>
+  </div>
+  <div id="spawn-summary" aria-live="polite"></div>
+  <div id="spawn-types" role="group" aria-label="Filter by spawner type"></div>
+  <div class="spawn-bar">
+    <input type="search" id="spawn-search" placeholder="Find a marker or item…" aria-label="Find a marker or item">
+    <button id="spawn-warnings" aria-pressed="false">Needs review</button>
+    <button id="spawn-select">Select shown</button>
+  </div>
+  <div id="spawn-rows"></div>
+  <p id="spawn-foot"></p>
 </dialog>
 <dialog id="tool-dialog" aria-labelledby="tool-title">
   <div class="tool-head"><h2 id="tool-title"></h2><button id="tool-close">Close</button></div>

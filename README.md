@@ -6,7 +6,7 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.14.0** · In [Architect](#asset-browser-and-viewport), organize assets into collections, drag them onto your lot and measure the result in Blueprint or an elevation view. Choose Classic to follow the toolbar screenshots in the field guide.
+**New in v0.15.0** · Open the [Spawn report](#spawner-inspector) to check marker spacing, compare loot rolls and vehicle unlocks, and edit several loot markers together. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
 
 **[Baron's POI Creator - Under the Sand Edition · Field Guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf)** · Illustrated PDF, 24 pages. Follow Roadside Diner from layout to F6 testing, export a playable PAK, find your POI in a save and refresh missing spawns. Includes a measured site plan, marker spacing diagrams and a clickable troubleshooting index.
 
@@ -47,6 +47,26 @@ All 22 stock POIs can be used as templates. Their original heightfields and open
 
 - Flat streets, town roads and dirt paths use stock panels. Straight sections, bends, T junctions and crossings export. Bends use overlapping short panels. On new flat planes, grass is cleared beneath the panels. Dirt uses a plain brown material.
 - Add or move car, trailer, vending machine and buried secret spawners.
+
+### Spawner inspector
+
+1. Open **Scene → Spawn report** or search for it with **Ctrl+K** in Architect. The report includes all supported markers in the project, even hidden and locked ones. A smaller export area can contain fewer markers.
+2. Choose **Save copy / playtest ZIP**, **F6 Survival** or **New world**. Adjust **World loop** to see the available car pool and trailer unlock. Toggle **More Items** to compare estimated loot totals for save copies. Preview controls leave the project and saves untouched.
+3. Filter by type or **Needs review**. Click a row to center the marker, or turn on **Inspect → Spawners** in Architect and click an icon. A spacing warning links to the nearest conflicting marker. **Set on ground** aligns a marker with the terrain at its position.
+4. For batch edits, filter to **Loot** and click **Select editable**. Pick an item from the current template or toggle **Always Spawn** for the selection. Choosing an item restores its template rule. **Ctrl+Z** undoes the batch. **Restore template spawn rule** clears a manual override while keeping the selected item.
+
+**Clearance** shows horizontal rings for the selected vehicle, vending or secret marker in Architect. Red rings flag a nearby site within the indicated distance. The save editor compares positions in 3D. A marker directly above another can be clear even when the rings overlap on the map.
+
+| Marker pair | Minimum separation for save copies |
+| --- | --- |
+| Car and trailer | 4.50 m |
+| Vehicle and vending machine or secret | 2.80 m |
+| Two vending machines, or a vending machine and a secret | 1.00 m |
+| Two secrets | 0.50 m |
+
+Multiple car sites are alternatives, as are multiple trailer sites. Loot has no spacing requirement between markers. For example, three ordinary markers yield two rolls in a save copy with More Items off. Existing matching items can reduce the number added. The inspector flags a secret more than 10 cm above or below sand as a placement tip.
+
+The report estimates the layout before reading any save. Existing vehicles, discovered models, other roads, terrain and structures can affect the result. Use **Check export** for the final PAK and **F6 Survival** to test actual spawns.
 
 ### Buried secrets
 
@@ -150,7 +170,7 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 | Validate | Automatic checks after edits flag missing references, duplicates, boundary and footprint issues. Select an issue to focus it. These estimates do not guarantee in-game compatibility. |
 | Recovery | The eight most recent editing sessions are stored locally in IndexedDB when available. Restore a copy from Recovery. Download projects for durable backups. Clearing site data removes local prefabs and recovery copies. |
 
-Run `node tests/edit-tools.cjs` for placement and validation checks.
+Run `node tests/edit-tools.cjs` for placement and validation checks and `node tests/spawners.cjs` for marker spacing, loot and progression rules.
 
 ### Asset browser and viewport
 
