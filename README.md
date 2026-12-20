@@ -39,7 +39,13 @@ All 22 stock POIs can be used as templates. Their original heightfields and open
 
 - Flat streets, town roads and dirt paths use stock panels. Straight sections, bends, T junctions and crossings export. Bends use overlapping short panels. On new flat planes, grass is cleared beneath the panels. Dirt uses a plain brown material.
 - Add or move car, trailer and vending machine spawners. Buried secrets need a base with a matching stock spawner. Verify spawning in game.
-- Select an **Item spawner** to choose loot from the template or use the automatic mix. The optional **Always Spawn** flag is passed to the game. Automatic loot generation is experimental and depends on the game triggering the spawner.
+- Select an **Item spawner** to choose an item or use the automatic mix. **Always Spawn** guarantees a placement. The game rolls ordinary spawners when it generates a new world.
+
+### Loot in an existing world
+
+Survival restores loose items from the save. Replacing a PAK or changing a road assignment alone won't roll new loot. From v0.12.1, **F6 Survival**, **Create playtest ZIP** and edited saves read active spawners from the matching named Creator PAK. The editor adds guaranteed items and a repeatable selection of ordinary items using the save's More Items setting. The flight camera only previews the scene.
+
+To repair an empty POI, open the save and its PAK, select the POI and click **Assign to selected slot** on its current road. Save a new copy. The editor keeps existing items, including loose items from a previous layout. It skips matching items within 50 cm of each placement. Refreshing can replenish collected or moved items, so keep your original save.
 - **Export supported objects only** can omit roads that follow uneven terrain, other unsupported actors and unavailable meshes. Click a flagged placement from the open project to select it. The project keeps every placement. Restore hand-painted cuts before export. World-tile edits remain project-only.
 
 The PAK records each project's name. By default, re-exporting against an installed PAK made with this version keeps its named projects in their existing slots and appends new POIs. Keep the existing project names and include all of them. Older PAKs show slot IDs and require the original project order. In the browser, select the full Paks folder to check installed mods and preserve named slots.

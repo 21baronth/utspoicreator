@@ -13,7 +13,7 @@ from threading import Lock
 from prepare_game_assets import PAK, find_pak
 from inspection import Inspection
 
-VERSION = "0.12.0"
+VERSION = "0.12.1"
 ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -170,7 +170,8 @@ class DesktopApi:
 
     def save_workflow(self, action, payload):
         import webview
-        from save_pois import inspect_with_pak, rewrite_save, write_playtest_bundle
+        from save_pois import inspect_with_pak, write_playtest_bundle
+        from save_loot import prepare_save
 
         if not self._lock.acquire(blocking=False):
             return {"error": "A game file operation is already running."}
@@ -228,7 +229,10 @@ class DesktopApi:
                 data = self._save_pois["data"]
                 if source.read_bytes() != data:
                     raise ValueError("The source save changed. Select it again to refresh its assignments.")
-                edited = rewrite_save(data, payload["assignments"], self._save_pois["maps"])
+                pak = self._save_pois["pak"]
+                if pak != self._save_pois["inspected_pak"] or self._pak_identity(pak) != self._save_pois["pak_stat"]:
+                    raise ValueError("The PAK changed. Select it again to refresh the loot.")
+                edited, added = prepare_save(data, self._pak, pak, payload["assignments"], self._save_pois["maps"])
                 destination = self._window.create_file_dialog(webview.FileDialog.SAVE,
                     save_filename=source.stem + ".edited.sav", file_types=("Game saves (*.sav)",))
                 if not destination:
@@ -240,7 +244,7 @@ class DesktopApi:
                     raise ValueError("Choose a new filename for the edited copy.")
                 with output.open("xb") as stream:
                     stream.write(edited)
-                return {"path": str(output)}
+                return {"path": str(output), "lootAdded": added}
             raise ValueError("Unknown save operation.")
         except (OSError, ValueError, KeyError, TypeError) as error:
             return {"error": str(error)}

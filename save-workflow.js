@@ -164,7 +164,8 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       if (name === map.value) pending.delete(previous);
     }
     if (slots.find(row => row.slot === slot)?.place === map.value && !pending.has(slot)) {
-      status.textContent = title(map.value) + " is already at that road.";
+      pending.set(slot, map.value);
+      status.textContent = "Queued a loot refresh for " + title(map.value) + " at its current road.";
     } else {
       pending.set(slot, map.value);
       status.textContent = "Assignment queued for " + selectedSlot().road + ".";
@@ -234,12 +235,13 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
     setBusy(true);
     try {
       const assignments = Array.from(pending, ([slot, place]) => ({slot, place}));
-      const result = await request("edit-save", {assignments});
+      const result = await request("edit-save", native ? {assignments} : {assignments, pak: inputs.pak});
       if (result.cancelled) return;
       const filename = inputs.save.name;
       if (download) download(result.bytes, filename.replace(/\.sav$/i, "") + ".edited.sav");
       status.textContent = (result.path ? "Edited copy saved to " + result.path + ". " : "Edited copy downloaded. ") +
-        "With the game closed, back up " + filename + " and replace it with the edited copy using the original filename. Keep the matching PAK installed.";
+        "Added " + result.lootAdded + " loot items. With the game closed, back up " + filename +
+        " and replace it with the edited copy using the original filename. Keep the matching PAK installed.";
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -266,7 +268,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       status.textContent = (result.path ? "Playtest ZIP saved to " + result.path : "Downloaded " + filename) +
         ". " + result.name + " is assigned to " + result.road +
         (result.walkDistance ? " with a start about " + result.walkDistance + " m away" : "") +
-        ". Open PLAYTEST.txt for setup and directions.";
+        ". Added " + result.lootAdded + " loot items. Open PLAYTEST.txt for setup and directions.";
     } catch (error) {
       status.textContent = error.message;
     } finally {

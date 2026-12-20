@@ -2,7 +2,7 @@ const runtimeURL = "https://cdn.jsdelivr.net/pyodide/v0.28.3/full/";
 const pythonFiles = [
   "playable_pak.py", "cooked_properties.py", "PakKit.py", "stock_reader.py",
   "BadgerGeometry.py", "build_catalog.py", "build_previews.py", "build_scene_meshes.py",
-  "build_stock_tiles.py", "stock_materials.py", "save_pois.py", "road_export.py",
+  "build_stock_tiles.py", "stock_materials.py", "save_pois.py", "save_loot.py", "road_export.py",
 ];
 const previewFiles = [
   "catalog.js", "scene-meshes.js", "scene-materials.js", "stock-tiles.js",
@@ -104,19 +104,24 @@ json.dumps(save_inspection)
   }
 }
 
-function editSave(assignments) {
+function editSave(assignments, pak) {
   const fs = python.FS;
   fs.writeFile("assignments.json", JSON.stringify(assignments));
+  fs.mount(fs.filesystems.WORKERFS, {blobs: [{name: "custom.pak", data: pak}]}, "/save-input");
   try {
-    python.runPython(`
-from save_pois import rewrite_save
+    const lootAdded = python.runPython(`
+from save_loot import prepare_save
 assignments = json.loads(Path('assignments.json').read_text(encoding='utf-8'))
-Path('/export/modified.sav').write_bytes(rewrite_save(save_original, assignments, save_maps))
+edited, added = prepare_save(save_original, Path('/game/${stockPak}'), Path('/save-input/custom.pak'),
+                             assignments, save_maps)
+Path('/export/modified.sav').write_bytes(edited)
+added
 `);
     const bytes = fs.readFile("/export/modified.sav");
     fs.unlink("/export/modified.sav");
-    return bytes;
+    return {bytes, lootAdded};
   } finally {
+    fs.unmount("/save-input");
     fs.unlink("assignments.json");
   }
 }
@@ -158,8 +163,8 @@ onmessage = async ({data}) => {
     } else if (data.action === "inspect-save") {
       postMessage({id: data.id, ...inspectSave(data.save, data.pak)});
     } else if (data.action === "edit-save") {
-      const bytes = editSave(data.assignments);
-      postMessage({id: data.id, bytes}, [bytes.buffer]);
+      const result = editSave(data.assignments, data.pak);
+      postMessage({id: data.id, ...result}, [result.bytes.buffer]);
     } else if (data.action === "bundle") {
       const result = playtestBundle(data);
       postMessage({id: data.id, ...result}, [result.bytes.buffer]);

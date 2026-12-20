@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.12.0
+Baron's POI Creator - Under the Sand Edition 0.12.1
 Community Windows release
 
 Requirements
@@ -68,7 +68,12 @@ Flat roads, bends, T junctions and crossings use stock meshes. Select an
 item spawner to choose a template item or set the game's Always Spawn flag.
 Car, trailer and vending machine spawners can also be placed. Buried
 secrets need a matching stock spawner in the base. Verify spawning in game.
-Automatic loot generation is experimental. Export supported objects only can
+New worlds roll loot once. F6 Survival, playtest ZIPs and edited copies
+add loot from named Creator PAKs using Always Spawn and More Items.
+To refresh an empty POI, assign it to its current road and save a copy.
+Existing items stay in place. Matching items within 50 cm are skipped.
+Refreshing can replace items you collected or moved. Keep the original.
+Export supported objects only can
 skip terrain-following roads and unsupported actors. Click a flagged
 placement to review it. Stock terrain and openings copy over.
 With the game closed, copy the generated file beside the stock PAK in

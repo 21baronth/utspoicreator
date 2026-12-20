@@ -33,6 +33,7 @@ class Tag:
     value: int
     end: int
     flag: bool = False
+    size_at: int = 0
 
 
 def fstring(data, at, limit):
@@ -59,6 +60,7 @@ def tag_at(data, at, limit):
     kind, at = fstring(data, at, limit)
     if at + 8 > limit or not kind.endswith("Property"):
         raise ValueError("Invalid save property.")
+    size_at = at
     size, _ = unpack("ii", data, at)
     at += 8
     inner = ""
@@ -80,7 +82,7 @@ def tag_at(data, at, limit):
     end = at + size
     if size < 0 or end > limit:
         raise ValueError("Truncated save property.")
-    return name, Tag(kind, inner, at, end, flag), end
+    return name, Tag(kind, inner, at, end, flag, size_at), end
 
 
 def fields(data, at, limit):
@@ -316,7 +318,7 @@ def roadside_start(tile):
     return min(candidates) if candidates else None
 
 
-def poi_anchors(stock, chunks, yaws):
+def poi_anchors(stock, chunks, yaws, *, precise=False):
     from build_stock_tiles import read_tile
 
     roads = {chunk["road"] for chunk in chunks if chunk["slot"] in yaws}
@@ -330,13 +332,12 @@ def poi_anchors(stock, chunks, yaws):
         name = headers[0]
         tile = read_tile(CookedBlueprint(data[name], data[name[:-5] + ".uexp"]), name, {}, {})
         if tile and len(tile["anchors"]) == 1:
-            x, y, *_ = tile["anchors"][0]
-            anchors[road] = (x, y, tile["origin"], roadside_start(tile))
+            anchors[road] = (*tile["anchors"][0], tile["origin"], roadside_start(tile))
     result = {}
     for chunk in chunks:
         if chunk["road"] not in anchors or chunk["slot"] not in yaws:
             continue
-        x, y, origin, start = anchors[chunk["road"]]
+        x, y, z, heading, origin, start = anchors[chunk["road"]]
         yaw = math.radians(yaws[chunk["slot"]])
         c, s = math.cos(yaw), math.sin(yaw)
         origin_x, origin_y, origin_z = chunk["location"]
@@ -344,6 +345,9 @@ def poi_anchors(stock, chunks, yaws):
             u, v = a + origin[0], b + origin[1]
             return origin_x/100 + u*c - v*s, origin_y/100 + u*s + v*c
         ax, ay = world(x, y)
+        if precise:
+            result[chunk["slot"]] = (ax*100, ay*100, origin_z + z*100, yaw + math.radians(heading))
+            continue
         anchor = {"x": round(ax), "y": round(ay)}
         if start:
             distance, u, v, z = start
@@ -470,7 +474,8 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
             raise ValueError("No connected stock road slot is free. Assign a road to this POI first.")
         destination = selected["slot"]
         assignments.append({"slot": destination, "place": place})
-    edited = rewrite_save(data, assignments, maps, allow_unchanged=True)
+    from save_loot import prepare_save
+    edited, added = prepare_save(data, stock, pak, assignments, maps)
     _, chunks, _, _ = read_world(edited)
     missing = sorted({chunk["place"] for chunk in chunks if POI.fullmatch(chunk["place"])
                       and int(chunk["place"][-2:]) >= 23} - maps.keys())
@@ -494,6 +499,7 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
     lines = [
         "UNDER the SAND POI playtest", "",
         f"Start with {primary['name']} ({place}) on {primary['road']}.", "",
+        f"Added {added} loot items to this checkpoint. Existing items were preserved.", "",
         "1. Close the game and back up the matching save slot and any PAK this ZIP replaces.",
         f"2. Copy PAKs/{pak_name} beside the stock PAK in UnderTheSandREDUX/Content/Paks.",
         f"3. Copy SaveGames/{save_name} to the game's Saved/SaveGames folder using its included filename.",
@@ -524,7 +530,8 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         archive.write(pak, f"PAKs/{pak_name}", compress_type=ZIP_STORED)
         archive.writestr(f"SaveGames/{save_name}", edited)
         archive.writestr("PLAYTEST.txt", "\n".join(lines))
-    summary = {"place": place, "name": primary["name"], "road": primary["road"], "slot": destination}
+    summary = {"place": place, "name": primary["name"], "road": primary["road"], "slot": destination,
+               "lootAdded": added}
     if start:
         summary["walkDistance"] = start["distance"]
     return summary

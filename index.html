@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.12.0">
+<link rel="stylesheet" href="style.css?rev=0.12.1">
 <template id="editor-scripts">
 <script src="export-workflow.js"></script>
 <script src="save-workflow.js"></script>
@@ -31,14 +31,14 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.12.0"></script>
+<script type="module" src="web/app.js?rev=0.12.1"></script>
 </head>
 <body>
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.12.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.12.1</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -154,6 +154,7 @@
         <button id="save-pois-random" type="button">Randomize remaining custom POIs</button>
       </div>
       <ul id="save-pois-pending"></ul>
+      <small>Copies add loot for queued Creator POIs. Assign a POI to its current road to refresh missing loot. Existing items stay in place. Collected items can return.</small>
       <label class="checkbox-label"><input id="save-pois-foot" type="checkbox"> Start on foot near the POI in the playtest ZIP</label>
       <small id="save-pois-foot-note"></small>
       <small>The playtest ZIP includes the PAK, a reusable save checkpoint and a route card. It keeps the selected POI's existing assignment or uses the nearest free stock slot unless you queue another road.</small>

@@ -10,6 +10,7 @@ from playable_pak import (CONTENT, CONTROLLER_FILES, ITEM_SPAWNER, MANIFEST, OUT
                           CookedBlueprint, build_playable_pak, cook_project, exports, mod_index,
                           payload_at, property_list, read_base_assets, unpack)
 from road_export import panels
+from save_loot import item_catalog, spawners
 
 
 def check(stock):
@@ -55,6 +56,7 @@ def check(stock):
         print("Inspection map, camera, road panel transforms and strict export passed.")
 
     total = 0
+    classes = set()
     for tile, (_, header, body) in STOCK_TEMPLATES.items():
         stem = CONTENT + tile.removeprefix("/Game/")
         base = read_base_assets(stock, {stem+".umap": header, stem+".uexp": body})
@@ -64,6 +66,9 @@ def check(stock):
         cooked = CookedBlueprint(*cook_project(base, lambda _: None, dict(project, stockTile=tile, objects=objects),
                                                 "PLACE_23"))
         assert "InspectionStart" not in cooked.names
+        active = list(spawners(cooked))
+        assert len(active) == len(table)
+        classes.update(item[0] for item in active)
         rows = {r[0]: r for r in exports(cooked)}
         for i, entry in enumerate(table.values()):
             actor = source.export_count + 1 + i * 3
@@ -76,7 +81,10 @@ def check(stock):
             arrow = payload_at(cooked, actor + 2)
             assert unpack("i", arrow, property_list(cooked, arrow)[0]["AttachParent"].value)[0] == actor + 1
             total += 1
-    print(f"Read back {total} cloned spawners across {len(STOCK_TEMPLATES)} POIs.")
+    defaults, categories = item_catalog(stock, classes)
+    assert categories and all(categories.values())
+    assert any(b"Water\0" in params for params in defaults.values())
+    print(f"Read back {total} cloned spawners and resolved {len(categories)} loot categories.")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ from threading import Thread
 from playable_pak import OUTPUT, build_playable_pak
 from prepare_game_assets import PAK
 from save_pois import inspect_save, position_hero, rewrite_save
+from save_loot import seed_loot
 
 BIN = Path("UnderTheSandREDUX/Binaries/Win64")
 EXE = "UnderTheSandREDUX-Win64-Shipping.exe"
@@ -116,6 +117,8 @@ class Inspection:
             if checkpoint is None:
                 command = stage_runtime(stock, root)
             else:
+                checkpoint, result["lootAdded"] = seed_loot(checkpoint, stock, target, {slot})
+                (root / "Profile/Saved/SaveGames/UTSR_SaveSlot_1.sav").write_bytes(checkpoint)
                 result["road"] = road["road"]
                 result["distance"] = road["anchor"]["onFoot"]["distance"]
             process = subprocess.Popen(command, cwd=root / BIN, env=dict(os.environ, SteamAppId="1062960"),

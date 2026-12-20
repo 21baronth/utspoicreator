@@ -113,7 +113,8 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
       open.disabled = true;
       open.textContent = "Preview running";
       const skipped = map.unsupported?.length || 0;
-      const where = result.road ? " · " + result.road + " · ~" + result.distance + " m away" : "";
+      const where = result.road ? " · " + result.road + " · ~" + result.distance + " m away · " +
+        result.lootAdded + " loot items added" : "";
       status("Launching " + map.name + where + (skipped ? " · " + skipped + " skipped" : "") + " · Alt+F4 closes the game preview");
       setTimeout(watch, 1400);
     } catch (error) {
