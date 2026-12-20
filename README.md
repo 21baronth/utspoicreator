@@ -1,18 +1,20 @@
-# Baron’s UNDER the SAND POI Creator
+# Baron's POI Creator - Under the Sand Edition
+
+> Unofficial community project by 21baronth. Read [IndieMax’s Modding Policy](https://steamcommunity.com/sharedfiles/filedetails/?id=3857664895) and the [project guidelines](MODDING_POLICY.md) before use or distribution.
+
+[**Baron's Mod Hub**](https://21baronth.github.io/utsmods/) · Browse all UNDER the SAND mods and tools
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
+**[Baron's POI Creator - Under the Sand Edition · Field Guide v0.10.0](docs/POI_Creator_Field_Guide_0.10.0.pdf)** · Illustrated PDF, 20 pages. Build a roadside diner, sculpt terrain, generate settlements and export a playable PAK.
+
 ## In your browser
 
-Open the [online POI Creator](https://21baronth.github.io/utspoicreator/) and choose `UnderTheSandREDUX-WindowsNoEditor.pak` from your local game installation. If you use mods, choose the `Paks` folder so the exporter can check for world controller overrides. The browser reads the selected files locally and caches the generated previews on your device. Setup can take a while the first time.
+Open the [online editor](https://21baronth.github.io/utspoicreator/) and choose `UnderTheSandREDUX-WindowsNoEditor.pak` from your local game installation. If you use mods, choose the `Paks` folder so the exporter can check for world controller overrides. The browser reads the selected files locally and caches the generated previews on your device. Setup can take a while the first time.
 
 Chrome and Edge can remember your PAK or folder. If your browser asks again, click **Reconnect saved game files** and choose **Allow on every visit** when offered. **Forget saved PAK** clears the saved selection. Browsers without persistent file pickers continue to use manual import.
 
 The online editor downloads the playable PAK through your browser. With the game closed, move it to `UnderTheSandREDUX/Content/Paks` beside the stock PAK.
-
-## Download
-
-Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/tag/v0.5.2), extract the ZIP, and run `POI Creator.exe`. The editor needs a local copy of the game and the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2). The first launch builds its asset previews from the installed game. If Steam detection fails, select `UnderTheSandREDUX-WindowsNoEditor.pak` in the game’s `UnderTheSandREDUX/Content/Paks` folder.
 
 ## Test in Game on Windows
 
@@ -36,10 +38,21 @@ For other flat plane sizes, **Test in Game** and **Export Playable PAK** open an
 All 22 stock POIs can be used as templates. Their original heightfields and openings carry over, along with interactive actors kept at their original transforms and supported background actors such as lights and blocking volumes.
 
 - Flat streets, town roads and dirt paths use stock panels. Straight sections, bends, T junctions and crossings export. Bends use overlapping short panels. On new flat planes, grass is cleared beneath the panels. Dirt uses a plain brown material.
+- Add or move car, trailer and vending machine spawners. Buried secrets need a base with a matching stock spawner. Verify spawning in game.
 - Select an **Item spawner** to choose loot from the template or use the automatic mix. The optional **Always Spawn** flag is passed to the game. Automatic loot generation is experimental and depends on the game triggering the spawner.
 - **Export supported objects only** can omit roads that follow uneven terrain, other unsupported actors and unavailable meshes. Click a flagged placement from the open project to select it. The project keeps every placement. Restore hand-painted cuts before export. World-tile edits remain project-only.
 
 The PAK records each project's name. By default, re-exporting against an installed PAK made with this version keeps its named projects in their existing slots and appends new POIs. Keep the existing project names and include all of them. Older PAKs show slot IDs and require the original project order. In the browser, select the full Paks folder to check installed mods and preserve named slots.
+
+## Sculpt a hill (0.10.0)
+
+1. Start a blank **45 × 60 m** desert plane and click **Sculpt**. Stock tiles and underground openings are separate workflows.
+2. Choose **Raise**, set radius to 8 m, strength to 200 cm and falloff to 100%. Click once near the middle for a two-metre hill. Drag to extend a ridge. Switch to **Smooth** for softer edges. The outer row stays level.
+3. Use **Lower**, **Flatten**, **Ramp**, **Erosion** or **Restore** as needed. Shift-click to sample a target height. For a ramp, drag from its start towards the target elevation. Erosion softens steep slopes. The 3D overlay marks half-metre intervals.
+4. By default each unlocked object moves by the height change at its pivot. Turn this off for buildings or grouped furnishings that must keep a fixed elevation. Check foundations and entrances manually. Click **Done** to resume placement. Ctrl+Z undoes a stroke, and Reset terrain restores the whole plane.
+5. Save the project before exporting. Version 1 JSON stores an optional 46 × 61 grid in centimetres with a ±20 m limit. Use this or a newer compatible editor to reopen it.
+
+**Experimental PAK export.** The exporter writes the stock PLACE_08 landscape height textures and PhysX collision samples. Test a fresh world separately before using an edited save. In-game driving, walking, lighting and distant LOD transitions still need verification. Painted openings cannot be combined with sculpting.
 
 ## Underground and infrastructure
 

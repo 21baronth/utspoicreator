@@ -1,0 +1,26 @@
+const assert=require("node:assert/strict");
+global.window=global;
+for(const n of ["project","stock-tile-view","sculpt","terrain"])require("../"+n+".js");
+const origin={x:-7.5,y:0,z:0},idx=30*46+15;
+const brush=(src,mode,end=origin,power=200)=>poiSculpt.paint(src,origin,end,{mode,radius:8,edge:1,power,target:300});
+const base=Array(2806).fill(0), hill=brush(base,'raise');
+assert.equal(base[idx],0);
+assert.equal(hill[idx],200);
+assert.equal(brush(base,'lower')[idx],-200);
+assert.equal(brush(hill,'flatten')[idx],300);
+assert.equal(brush(hill,'restore')[idx],0);
+assert(brush(hill,'smooth')[idx]<200);
+const step=base.slice();step[idx]=200;
+assert(brush(step,'erosion')[idx]<200);
+const ramp=brush(base,'ramp',{x:2.5,y:0});
+assert.equal(ramp[idx+5],150);
+assert.equal(ramp[idx+10],300);
+const scene={...poiProject.create('Test',45,60),sculpt:hill};
+const parsed=poiProject.parse(JSON.stringify(scene));
+const tile=poiTerrain.display(parsed);
+assert(Math.abs(poiStock.height(tile,-7.5,0)-2)<1e-6);
+assert.equal(poiStock.mesh(tile).faces.length,5400);
+for(const sculpt of [[],[1,...hill.slice(1)],hill.map(v=>v*20)])assert.throws(()=>poiProject.parse(JSON.stringify({...scene,sculpt})));
+assert.throws(()=>poiProject.parse(JSON.stringify({...scene,holes:[1]})));
+console.log('All seven terrain brushes, serialization, constraints and mesh sampling passed.');
+

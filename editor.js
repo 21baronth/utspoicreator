@@ -150,7 +150,9 @@
   const toScreen = (x, y) => [cx + x * zoom, cy + y * zoom];
   const toWorld = (x, y) => ({x: (x - cx) / zoom, y: (y - cy) / zoom});
   const position = e => [e.offsetX, e.offsetY];
-  const stockTile = () => poiStock.get(scene.stockTile);
+  let brushPreview=null;
+  const terrainScene=()=>brushPreview ? {...scene,sculpt:brushPreview} : scene;
+  const stockTile = () => poiSculpt.tile(terrainScene());
   const terrainHeight = ({x,y}) => workZ<0 ? workZ : poiStock.height(stockTile(),x,y) ?? 0;
   function pickGround(x,y) {
     const tile = stockTile();
@@ -743,7 +745,7 @@
   }
   function draw() {
     if (in3d) {
-      const visible={...scene,workZ:workZ<0 ? workZ : null,objects:scene.objects.filter(isVisible)};
+      const visible={...terrainScene(),contours:!$("sculpt-bar").hidden,workZ:workZ<0 ? workZ : null,objects:scene.objects.filter(isVisible)};
       if (handleDrag) visible.objects=visible.objects.map(o=>handleDrag.preview.get(o.id)??o);
       view.draw(visible,selection,(walking || handleDrag) ? null : previewItems(),{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
       window.poiHandleController?.sync?.();
@@ -988,7 +990,7 @@
       const project = poiProject.parse(await file.text());
       if (!canReplace()) return;
       reset(project);
-      if (stockTile() && project.objects.length) focusPlacements(project.objects);
+      if (scene.stockTile && stockTile() && project.objects.length) focusPlacements(project.objects);
       const missing = project.objects.filter(obj => obj.asset !== STREET && !byId.has(obj.asset)).length;
       status(project.stockTile && !stockTile() ? "Project opened · stock tile reference unavailable" :
         missing ? "Project opened · " + missing + " missing asset reference(s)" : "Project opened");
@@ -996,7 +998,7 @@
   };
   window.poiWorkshopProject={
     snapshot:()=>structuredClone(scene),
-    height:(ref,x,y)=>poiStock.height(poiStock.get(ref),x,y) ?? 0,
+    height:(ref,x,y)=>poiStock.height(ref ? poiStock.get(ref) : stockTile(),x,y) ?? 0,
     apply:(draft,base)=>{
       if (JSON.stringify(scene)!==base) throw new Error("The main project changed. Export the Workshop copy to keep both versions.");
       const project=poiProject.parse(JSON.stringify(draft));
@@ -1127,7 +1129,7 @@
     previewGeneration();
   }
   function paintGeneration(result) {
-    const w=previewCanvas.width, h=previewCanvas.height, tile=poiStock.get(result.stockTile || scene.stockTile);
+    const w=previewCanvas.width, h=previewCanvas.height, tile=scene.sculpt ? poiSculpt.tile(scene) : poiStock.get(result.stockTile || scene.stockTile);
     previewCtx.fillStyle="#1b211e";
     previewCtx.fillRect(0,0,w,h);
     if (result.error) return;
@@ -1390,6 +1392,7 @@
     const objects=tagGeneration(generated);
     remember("generated "+generated.theme);
     if (generated.stockTile) {
+      delete scene.sculpt;
       scene.stockTile=generated.stockTile;
       delete scene.holes;
     }
@@ -1582,7 +1585,26 @@
     select(null);
     status(workZ===null ? "Showing all levels" : "Working floor "+workZ+" m. Choose All levels to see the entire scene.");
   };
+  poiSculpt.install({
+    scene:()=>scene, status,draw,ready:()=>!walking&&!room&&!(workZ<0),
+    clearSelection:()=>select(null),height:terrainHeight,
+    point:(x,y)=>in3d?pickGround(x,y):toWorld(x,y),
+    project:(x,y)=>in3d?view.project({x,y,z:terrainHeight({x,y})}):toScreen(x,y),
+    preview:grid=>{brushPreview=grid;draw()},
+    apply:(grid,follow,action)=>commit(action,()=>{
+      const before=stockTile();
+      if(grid.some(Boolean))scene.sculpt=grid;
+      else delete scene.sculpt;
+      const after=stockTile();
+      if(follow)for(const o of scene.objects){
+        if(o.locked||o.drape)continue;
+        const delta=(poiStock.height(after,o.x,o.y)??0)-(poiStock.height(before,o.x,o.y)??0);
+        if(delta)o.z=Math.round((o.z+delta)*10000)/10000;
+      }
+    },[])
+  });
   $("terrain-open").onclick=()=>{
+    if(scene.sculpt)return status("Reset sculpted terrain before painting underground openings.");
     if (!poiTerrain.canPaint(scene))
       return status("Cut terrain on whole-metre planes up to 1024 m or editable stock POIs. Stock world tiles are read-only.");
     poiTerrain.editor(scene,byId,holes=>commit("Terrain openings",()=>{

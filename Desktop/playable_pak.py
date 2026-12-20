@@ -1,4 +1,4 @@
-"""Build a local UE4.27 streaming POI PAK from POI Creator projects."""
+"""Build a local UE4.27 streaming POI PAK from Baron's POI Creator - Under the Sand Edition projects."""
 import argparse
 import hashlib
 import io
@@ -281,12 +281,15 @@ def append_actors(c, level, keep, count_at, old_count, groups):
     next_dep = dep_base + len(actors)
     next_payload = len(header) + table_growth + 4 * len(new_deps) + len(c.exports) - 4
     for donor, outer, name, body, category_counts, dependencies in entries:
-        number = donor if isinstance(donor, int) else donor[0]
-        at = table + (number - 1) * EXPORT_RECORD_SIZE
-        record = bytearray(header[at:at + EXPORT_RECORD_SIZE])
-        if isinstance(donor, tuple):
-            _, cls, template = donor
-            struct.pack_into("<iii", record, 0, cls, 0, template)
+        if isinstance(donor, (bytes, bytearray)):
+            record = bytearray(donor)
+        else:
+            number = donor if isinstance(donor, int) else donor[0]
+            at = table + (number - 1) * EXPORT_RECORD_SIZE
+            record = bytearray(header[at:at + EXPORT_RECORD_SIZE])
+            if isinstance(donor, tuple):
+                _, cls, template = donor
+                struct.pack_into("<iii", record, 0, cls, 0, template)
         struct.pack_into("<i", record, 12, outer)
         record[16:24] = c.fname(name)
         struct.pack_into("<qq", record, 28, len(body), next_payload)
@@ -347,59 +350,257 @@ def mesh_group(c, level, donor, component, label, obj, mesh, first, origin, mate
              (mesh, *materials, actor_template, comp_cls, comp_template, first))]
 
 
-ITEM_SPAWNER = "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C"
+def sculpt_landscape(c, rows, kind, name, grid):
+    """PLACE_08 only. Grid contains signed centimetres at one-metre intervals."""
+    if (not isinstance(grid, list) or len(grid) != 46*61 or
+        any(type(z) is not int or abs(z)>2000 or (z and (i%46 in (0,45) or i//46 in (0,60)))
+            for i,z in enumerate(grid))):
+        raise ValueError("Invalid sculpt grid or nonzero POI boundary.")
+    def check(ok):
+        if not ok:
+            raise ValueError("Unexpected PLACE_08 landscape layout. Export cancelled.")
+    def height(x,y):
+        return round(grid[min(60,max(0,y))*46+min(45,max(0,x))]*128/100)
+    def put(i,b):
+        c.replace_export_at(c.export_offset+(i-1)*EXPORT_RECORD_SIZE,b)
+    def bounds(b,p,lo,hi):
+        at=p['CachedLocalBox'].value
+        check(unpack('6f',b,at)==(0,0,0,15,15,0))
+        struct.pack_into('<f',b,at+8,lo/128)
+        struct.pack_into('<f',b,at+20,hi/128)
+    seen=set()
+    for i in rows:
+        k=kind(i)
+        if k not in ('LandscapeComponent','LandscapeHeightfieldCollisionComponent'):
+            continue
+        b=payload_at(c,i)
+        p,end=property_list(c,b)
+        def prop(key):
+            return unpack('i',b,p[key].value)[0] if key in p else 0
+        x,y=prop('SectionBaseX'),prop('SectionBaseY')
+        check(x in (0,15,30) and y in (0,15,30,45) and (k,x,y) not in seen)
+        seen.add((k,x,y))
+        vals=[height(x+u,y+v) for v in range(16) for u in range(16)]
+        lo,hi=min(vals),max(vals)
+        bounds(b,p,lo,hi)
+        if k=='LandscapeHeightfieldCollisionComponent':
+            check(prop('CollisionSizeQuads')==15)
+            h=b.find(b'NXS\x01HFHF',end)
+            d=h+70
+            check(h>=end and unpack('II',b,h+12)==(16,16) and unpack('II',b,d)==(4,256))
+            check(unpack('6f',b,d-24)==(0,0,0,15,0,15))
+            struct.pack_into('<6f',b,d-24,0,lo,0,15,hi,15)
+            struct.pack_into('<ff',b,d+8,lo,hi)
+            for j,v in enumerate(vals):
+                at=d+16+4*((15-j%16)*16+j//16)
+                check(unpack('h',b,at)[0]==0)
+                struct.pack_into('<h',b,at,v)
+            g=p['HeightfieldGuid']
+            b[g.value:g.end]=uuid5(NAMESPACE_URL,f'uts/{name}/{i}/{vals}').bytes_le
+        else:
+            check(prop('ComponentSizeQuads')==15 and prop('NumSubsections')==1)
+            check(b[end+36:end+548]==b'\x00\x80'*256)
+            struct.pack_into('<256H',b,end+36,*(32768+v for v in vals))
+            tex=prop('HeightmapTexture')
+            check(kind(tex)=='Texture2D')
+            t=payload_at(c,tex)
+            props,s=property_list(c,t)
+            check(t[s+52:s+63]==b'PF_B8G8R8A8' and unpack('i',t,s+68)[0]==5)
+            at=s+96
+            for n in (16,8,4,2):
+                check(unpack('II',t,at-16)==(4*n*n,4*n*n) and unpack('III',t,at+4*n*n)==(n,n,1))
+                for v in range(n):
+                    for u in range(n):
+                        X=x+round(15*u/(n-1)) if n>1 else x+8
+                        Y=y+round(15*v/(n-1)) if n>1 else y+8
+                        z=height(X,Y)+32768
+                        a=(height(X-1,Y)-height(X+1,Y))/256
+                        f=(height(X,Y-1)-height(X,Y+1))/256
+                        scale=127.5/math.sqrt(1+a*a+f*f)
+                        off=at+4*(v*n+u)
+                        check(t[off+1:off+3]==b'\x00\x80')
+                        t[off:off+4]=bytes((round(127.5+a*scale),z&255,z>>8,round(127.5+f*scale)))
+                at+=4*n*n+36
+            put(tex,t)
+        put(i,b)
+    check(len(seen)==24)
 
 
-def spawner_group(c, level, source, label, obj, first, origin):
-    """Clone a template's loot actor, including its Blueprint-created component graph."""
-    actor = payload_at(c, source)
-    fields, _ = property_list(c, actor)
-    arrow, cube = (unpack("i", actor, fields[k].value)[0] for k in ("Arrow", "Cube"))
-    remap = {source: first, arrow: first + 1, cube: first + 2}
-    for key, ref in (("Arrow", arrow), ("Cube", cube), ("RootComponent", cube)):
-        struct.pack_into("<i", actor, fields[key].value, remap[ref])
-    components = fields["BlueprintCreatedComponents"]
-    if unpack("3i", actor, components.value) != (2, cube, arrow):
-        raise ValueError("Unrecognized stock item spawner components.")
-    struct.pack_into("<2i", actor, components.value + 4, remap[cube], remap[arrow])
-    if "alwaysSpawn" in obj:
-        if type(obj["alwaysSpawn"]) is not bool:
-            raise ValueError("Invalid item spawner setting.")
-        if "AlwaysSpawn" in fields:
-            actor[fields["AlwaysSpawn"].start+24] = int(obj["alwaysSpawn"])
-        elif obj["alwaysSpawn"]:
-            c.append_names(["AlwaysSpawn", "BoolProperty"])
-            at = fields["RootComponent"].start
-            actor[at:at] = tag_header(c, "AlwaysSpawn", "BoolProperty", 0, b"\x01")
 
-    pointer = payload_at(c, arrow)
-    props, _ = property_list(c, pointer)
-    struct.pack_into("<i", pointer, props["AttachParent"].value, remap[cube])
-    root = payload_at(c, cube)
-    props, _ = property_list(c, root)
-    root[props["RelativeLocation"].start:props["UCSSerializationIndex"].start] = transform_fields(c, obj, origin)
+SAND_SECRET = "/Game/_ITEMS/_ItemSpawner/BP_SandSecret_Spawner.BP_SandSecret_Spawner_C"
 
-    def entry(donor, outer, name, body):
-        record = c.export_offset + (donor - 1) * EXPORT_RECORD_SIZE
-        offset, *counts = unpack("5i", c.header, record + 84)
-        start = unpack("i", c.header, 189)[0] + 4 * offset
-        dependencies = unpack(f"{sum(counts)}i", c.header, start)
-        return donor, outer, name, body, counts, tuple(remap.get(ref, ref) for ref in dependencies)
 
-    return [entry(source, level, label, actor), entry(arrow, first, "Arrow", pointer),
-            entry(cube, first, "Cube", root)]
+ITEM_SPAWNER = ITEM = "/Game/_ITEMS/_ItemSpawner/BP_ItemSpawner.BP_ItemSpawner_C"
+# Only load these pinned stock packages when their actor appears in the project.
+EXTERNAL = {
+    "/Game/_CARS/BP_NewCarSpawner.BP_NewCarSpawner_C": (
+        "_Biom1/Roads/ROAD_Biom1_01", 131,
+        "cfb363d5f9a0577767105b3ff7d2e0417f8385742cdd704a6a789befbd1506af",
+        "ebfadfd6e974cc2c359feec6507b23a17b4fa13eb1de2d801ab81ccc48e64858"),
+    "/Game/_CARS/BP_TrailerSpawner.BP_TrailerSpawner_C": (
+        "_Biom1/Roads/ROAD_Biom1_02", 166,
+        ("5d10e4d0a86af2cf0deabd88d636e5931109d7e9c70a8a1164a7b59522ef88e4",
+         "78ac25ebd66df3a6ec2bdb5346c9753d9fc090bce7b50c3a9f7a3da56bc9010b"),
+        ("04c67dc946080407768f402ddb9d590e7970ecd3166914f9b29b87461dd2a80a",
+         "3fcb5e505004020dcc563de5e34a27f25a0a4e83d963b29f6aea52dd75ac99f4")),
+    "/Game/_OBJECTS/Vendings/BP_ObjectSpawner_Vending.BP_ObjectSpawner_Vending_C": (
+        "_PLACES/PLACE_01", 113,
+        "1448f831037b439dccf8b0cf0e04fb0ab150cdc1de1a18a91c3dccb5d463c31c",
+        "333869460e1ae0ec8165bfc92b4b490ae7da0c8ad17dc8db527fdae07edae830"),
+}
+
+
+class SpawnerSource:
+    """Translate only the import chains and tagged properties used by the pinned actors."""
+    def __init__(self, c, base, asset):
+        path, self.actor, *_ = EXTERNAL[asset]
+        stem = CONTENT + "_MAPS/" + path
+        self.src = src = CookedBlueprint(base[stem + ".umap"], base[stem + ".uexp"])
+        self.rows = {r[0]: r for r in exports(src)}
+        cls = self.rows[self.actor][3]
+        if cls >= 0 or src.imports[-cls-1] != asset.split(".")[-1]:
+            raise ValueError("Unexpected stock spawner class.")
+        self.c = c
+        self.mapped = {}
+        count, at = unpack("2i", c.header, 65)
+        self.existing = {bytes(c.header[at+i*28:at+i*28+28]): -i-1 for i in range(count)}
+        self.pending = []
+        self.names = {}
+
+    def name(self, data, at):
+        index, = unpack("i", data, at)
+        if index not in self.names:
+            value = self.src.names[index]
+            self.c.append_names([value])
+            self.names[index] = self.c.names.index(value)
+        struct.pack_into("<i", data, at, self.names[index])
+
+    def imported(self, i):
+        if not i:
+            return 0
+        if i > 0:
+            raise ValueError("Unexpected reference outside the spawner.")
+        if i not in self.mapped:
+            at = unpack("i", self.src.header, 69)[0] + (-i-1)*28
+            row = self.src.header[at:at+28]
+            for pos in (0, 8, 20):
+                self.name(row, pos)
+            struct.pack_into("<i", row, 16, self.imported(unpack("i", row, 16)[0]))
+            key = bytes(row)
+            if key not in self.existing:
+                self.c.imports.append(self.c.names[unpack("i", row, 20)[0]])
+                self.existing[key] = -len(self.c.imports)
+                self.pending.append(key)
+            self.mapped[i] = self.existing[key]
+        return self.mapped[i]
+
+    def translate(self, data, ref, start=0):
+        fields, end = property_list(self.src, data, start)
+        self.name(data, end)
+        for key, p in fields.items():
+            self.name(data, p.start)
+            self.name(data, p.start + 8)
+            if p.kind in ("StructProperty", "EnumProperty", "ArrayProperty"):
+                self.name(data, p.start + 24)
+            if p.kind == "ObjectProperty":
+                struct.pack_into("<i", data, p.value, ref(unpack("i", data, p.value)[0]))
+            elif p.kind in ("EnumProperty", "NameProperty"):
+                self.name(data, p.value)
+            elif key == "BodyInstance":
+                self.translate(data, ref, p.value)
+            elif key == "UCSModifiedProperties":
+                # Array of tagged SimpleMemberReference structs, preceded by an inner tag.
+                at = p.value + 4
+                for pos in (at, at+8, at+24):
+                    self.name(data, pos)
+                at += 49
+                for _ in range(unpack("i", data, p.value)[0]):
+                    at = self.translate(data, ref, at)
+                if at != p.end:
+                    raise ValueError("Unexpected spawner member array.")
+            elif key == "BlueprintCreatedComponents":
+                for at in range(p.value+4, p.end, 4):
+                    struct.pack_into("<i", data, at, ref(unpack("i", data, at)[0]))
+            elif p.kind not in ("BoolProperty", "IntProperty") and p.subtype not in ("Vector", "Rotator", "Guid"):
+                raise ValueError(f"Unsupported stock spawner property {key}.")
+        return end + 8
+
+
+def spawner_group(c, rows, level, actor, name, obj, first, origin, source=None):
+    src = source.src if source else c
+    body = payload_at(src, actor)
+    props, _ = property_list(src, body)
+    array = props["BlueprintCreatedComponents"]
+    count, = unpack("i", body, array.value)
+    children = unpack(f"{count}i", body, array.value+4)
+    root = children[0]
+    if (unpack("i", body, props["RootComponent"].value)[0] != root
+            or any(rows[n][6] != actor or rows[n][2] for n in children)
+            or len(set(children)) != count):
+        raise ValueError("Unexpected stock spawner component layout.")
+    refs = {n: first + i for i, n in enumerate([actor, *children])}
+
+    def ref(i):
+        if i in refs:
+            return refs[i]
+        if i == rows[actor][6]:
+            return level
+        return source.imported(i) if source else i
+
+    group = []
+    dep_start = unpack("i", src.header, 189)[0]
+    for n in refs:
+        body = payload_at(src, n)
+        props, _ = property_list(src, body)
+        at = src.export_offset + (n-1)*EXPORT_RECORD_SIZE
+        start, *counts = unpack("5i", src.header, at+84)
+        deps = unpack(f"{sum(counts)}i", src.header, dep_start + start*4)
+        record = src.header[at:at+EXPORT_RECORD_SIZE]
+        if source:
+            source.translate(body, ref)
+            for pos in (0, 4, 8):
+                struct.pack_into("<i", record, pos, ref(unpack("i", record, pos)[0]))
+            c.append_names([rows[n][1]])
+        else:
+            for field in props.values():
+                if field.kind == "ObjectProperty":
+                    struct.pack_into("<i", body, field.value, ref(unpack("i", body, field.value)[0]))
+            if n == actor:
+                struct.pack_into(f"<{count}i", body, array.value+4, *(refs[x] for x in children))
+        if n == actor and obj["asset"] == ITEM and "alwaysSpawn" in obj:
+            if type(obj["alwaysSpawn"]) is not bool:
+                raise ValueError("Invalid item spawner setting.")
+            if "AlwaysSpawn" in props:
+                body[props["AlwaysSpawn"].start+24] = int(obj["alwaysSpawn"])
+            elif obj["alwaysSpawn"]:
+                c.append_names(["AlwaysSpawn", "BoolProperty"])
+                pos = props["RootComponent"].start
+                body[pos:pos] = tag_header(c, "AlwaysSpawn", "BoolProperty", 0, bytes([1]))
+        if n == root:
+            keys = ("RelativeLocation", "RelativeRotation", "RelativeScale3D")
+            for field in sorted((props[k] for k in keys if k in props), key=lambda f: -f.start):
+                del body[field.start:field.end]
+            body = transform_fields(c, obj, origin) + body
+        group.append((record, level if n == actor else first, name if n == actor else rows[n][1],
+                      body, counts, [ref(d) for d in deps]))
+    if source and source.pending:
+        append_import_records(c, source.pending)
+        source.pending.clear()
+    return group
+
+
 
 
 def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, report=None, preview=None):
     if not isinstance(project, dict) or project.get("schema") != "uts-poi" or project.get("version") != 1:
-        raise ValueError("Choose a POI Creator version 1 project.")
+        raise ValueError("Choose a version 1 project for Baron's POI Creator - Under the Sand Edition.")
     plane = project.get("plane", {})
     tile = project.get("stockTile")
     if ((plane.get("width"), plane.get("depth")) != (45, 60)
             or (tile and (not isinstance(tile, str) or tile not in STOCK_TEMPLATES))):
         raise ValueError("Use a 45 × 60 m plane or a stock POI terrain template.")
     objects = project.get("objects")
-    if not isinstance(objects, list) or not objects or len(objects) > 2000:
+    if not isinstance(objects, list) or (not objects and not project.get("sculpt")) or len(objects) > 2000:
         raise ValueError("Playable export needs 1–2,000 placements.")
     stem = CONTENT + tile.removeprefix("/Game/") if tile else TEMPLATE
     c = CookedBlueprint(base[stem + ".umap"], base[stem + ".uexp"])
@@ -439,6 +640,12 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
         raise ValueError("Unexpected POI landscape GUID.")
     terrain[guid.value:guid.end] = uuid5(NAMESPACE_URL, f"uts-poi-creator/{name}").bytes_le
     c.replace_export_at(c.export_offset + (landscape - 1) * EXPORT_RECORD_SIZE, terrain)
+    if "sculpt" in project:
+        if tile:
+            raise ValueError("Sculpting requires a blank 45 x 60 m base.")
+        sculpt_landscape(c, rows, kind, name, project["sculpt"])
+        uneven = any(project["sculpt"])
+    secret = next((n for n in old if n and kind(n) == "BP_SandSecret_Spawner_C"), None)
     if tile:
         # Carry stock atmosphere and collision actors that the editor does not expose.
         auxiliary = {"BlockingVolume", "PostProcessVolume", "AudioVolume", "PointLight",
@@ -446,7 +653,8 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
         keep.extend(i for i in old if i and i not in originals and kind(i) in auxiliary)
     sources = [i for i in old if i and kind(i) == "BP_ItemSpawner_C"]
     standard = [i for i in sources if "AlwaysSpawn" not in property_list(c, payload_at(c, i))[0]]
-    meshes, spawners, retained, issues, roads = [], [], set(), [], 0
+    planned, retained, issues = [], set(), []
+    item_count = spawners = meshes = roads = 0
     road_surfaces = []
     for i, obj in enumerate(objects):
         if not isinstance(obj, dict):
@@ -471,11 +679,25 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
             if asset == ITEM_SPAWNER:
                 source = obj.get("lootRef", ref if original and original["asset"] == asset else None)
                 if source is None and standard:
-                    source = standard[len(spawners) % len(standard)]
+                    source = standard[item_count % len(standard)]
                 if type(source) is not int or source not in sources:
                     raise ValueError("Choose an item from this POI's loot list")
-                spawners.append((obj, source))
+                planned.append((obj, source, None))
+                item_count += 1
+                spawners += 1
                 continue
+            if asset == SAND_SECRET:
+                if not secret:
+                    raise ValueError("This terrain has no stock buried secret spawner")
+                planned.append((obj, ref if original and original["asset"] == asset else secret, None))
+                spawners += 1
+                continue
+            if isinstance(asset, str) and asset in EXTERNAL:
+                planned.append((obj, None, None))
+                spawners += 1
+                continue
+            if isinstance(asset, str) and asset.endswith("_C"):
+                raise ValueError("This interactive actor is project-only. Keep imported actors at their original transforms.")
             road = asset == "uts-poi:street"
             parts = panels(obj, uneven) if road else [(obj, None)]
             resolved = []
@@ -485,36 +707,44 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
                 if not reference:
                     raise ValueError("Asset is not an available stock static mesh")
                 resolved.append((part, reference, material))
-            meshes.extend(resolved)
+            planned.extend(resolved)
+            meshes += len(resolved)
             if road:
                 road_surfaces.extend(part for part, _, _ in resolved)
             roads += int(road)
         except ValueError as error:
             issues.append({"index": i + 1, "id": obj.get("id"), "asset": asset, "reason": str(error)})
-        if len(meshes) > 4000:
+        if meshes > 4000:
             raise ValueError("Road panels and placements exceed 4,000 meshes. Shorten or remove roads.")
     if report is not None:
-        report.update(meshes=len(meshes), roads=roads, spawners=len(spawners), retained=len(retained), unsupported=issues)
+        report.update(meshes=meshes, roads=roads, spawners=spawners, retained=len(retained), unsupported=issues)
     if issues and not omit_unsupported:
         first = issues[0]
         raise ValueError(f"{len(issues)} unsupported placement(s). Placement {first['index']}: "
                          f"{first['reason']} ({first['asset']}).")
-    if not meshes and not spawners and not retained:
+    if not planned and not retained and not project.get("sculpt"):
         raise ValueError("No playable placements remain.")
     if not tile and roads:
         clear_road_grass(c, (rows[i] for i in rows if kind(i) == "LandscapeComponent"), road_surfaces)
-    c.append_names([f"POI_Placement_{i}" for i in range(len(meshes))])
-    groups = []
-    for i, (obj, reference, material) in enumerate(meshes):
-        mesh = mesh_import(c, *reference)
-        groups.append(mesh_group(c, level, donor, component, f"POI_Placement_{i}", obj, mesh,
-                                 c.export_count + i * 2 + 1, origin, material))
+    c.append_names([f"POI_Placement_{i}" for i in range(len(planned))])
+    groups, external = [], {}
+    first = c.export_count + 1
+    for i, (obj, reference, material) in enumerate(planned):
+        label = f"POI_Placement_{i}"
+        asset = obj["asset"]
+        if asset in EXTERNAL:
+            if asset not in external:
+                external[asset] = SpawnerSource(c, base, asset)
+            src = external[asset]
+            group = spawner_group(c, src.rows, level, src.actor, label, obj, first, origin, src)
+        elif asset in (ITEM, SAND_SECRET):
+            group = spawner_group(c, rows, level, reference, label, obj, first, origin)
+        else:
+            mesh = mesh_import(c, *reference)
+            group = mesh_group(c, level, donor, component, label, obj, mesh, first, origin, material)
+        groups.append(group)
+        first += len(group)
     keep = [ref for ref in old if ref in keep or ref in retained]
-    c.append_names([f"POI_Loot_{i}" for i in range(len(spawners))])
-    first = c.export_count + len(meshes) * 2 + 1
-    for i, (obj, source) in enumerate(spawners):
-        groups.append(spawner_group(c, level, source, f"POI_Loot_{i}", obj, first, origin))
-        first += 3
     if preview is not None:
         from test_scene import inspection_actors
         groups.extend(inspection_actors(c, level, donor, component, first, preview, origin))
@@ -554,6 +784,13 @@ def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, pr
         if isinstance(tile, str) and tile in STOCK_TEMPLATES:
             stem = CONTENT + tile.removeprefix("/Game/")
             required[stem+".umap"], required[stem+".uexp"] = STOCK_TEMPLATES[tile][1:]
+        if isinstance(project, dict) and isinstance(project.get("objects"), list):
+            for obj in project["objects"]:
+                asset = obj.get("asset") if isinstance(obj, dict) else None
+                if isinstance(asset, str) and asset in EXTERNAL:
+                    path, _, header_hash, body_hash = EXTERNAL[asset]
+                    stem = CONTENT + "_MAPS/" + path
+                    required[stem+".umap"], required[stem+".uexp"] = header_hash, body_hash
     base = read_base_assets(pak, required)
     with pak.open("rb") as stream:
         encoded, entries = index(stream)

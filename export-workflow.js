@@ -148,6 +148,24 @@ window.setupPoiExport = function (request, chooseArea, useExport, focus) {
   }
 
   function renderProjects() {
+    const known = new Set(["BP_ItemSpawner_C", "BP_SandSecret_Spawner_C", "BP_NewCarSpawner_C",
+      "BP_TrailerSpawner_C", "BP_ObjectSpawner_Vending_C"]);
+    const assets = new Map(window.stockCatalog.assets.filter(a => a.category === "Spawn points").map(a => [a.id,a.name]));
+    const blocked = new Set();
+    for (const project of projects) {
+      const originals = new Map((poiStock.get(project.stockTile)?.placements ?? []).map(o => [o.stockRef,o]));
+      for (const obj of project.objects) {
+        if (!assets.has(obj.asset) || known.has(obj.asset.split(".").pop())) continue;
+        const original = originals.get(obj.stockRef);
+        if (original?.asset === obj.asset && ["x","y","z","yaw","pitch","roll","scale","scaleX","scaleY","scaleZ"]
+          .every(k => (obj[k] ?? (k.startsWith("scale") ? 1 : 0)) === (original[k] ?? (k.startsWith("scale") ? 1 : 0)))) continue;
+        blocked.add(assets.get(obj.asset));
+      }
+    }
+    const warning = document.getElementById("pak-spawn-warning");
+    warning.hidden = !blocked.size;
+    warning.textContent = blocked.size ? "Project-only spawn points include " + [...blocked].join(", ") +
+      ". Run Check export to locate them." : "";
     $("projects").replaceChildren(...projects.map((project, index) => {
       const row = document.createElement("li");
       row.append(project.name);

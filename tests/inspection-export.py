@@ -39,7 +39,7 @@ def check(stock):
         assert entries == set(data) | {MANIFEST} and not entries & CONTROLLER_FILES
         c = CookedBlueprint(data[name + ".umap"], data[name + ".uexp"])
         assert {"InspectionStart", "InspectionLight1", "InspectionLight2", "InspectionSky",
-                "OverrideMaterials", "MAT_cBrown", "POI_Loot_0"} <= set(c.names)
+                "OverrideMaterials", "MAT_cBrown", "BP_ItemSpawner_C"} <= set(c.names)
         rows = {r[1]: r for r in exports(c)}
         start = payload_at(c, rows["InspectionStart"][0]+1)
         loc = property_list(c, start)[0]["RelativeLocation"]
@@ -71,10 +71,10 @@ def check(stock):
             props = property_list(cooked, data)[0]
             assert cooked.imports[-unpack("i", data, props["ItemToSpawn"].value)[0]-1] == entry["name"]
             assert props["AlwaysSpawn"].boolean != entry["always"]
-            assert unpack("i", data, props["RootComponent"].value)[0] == actor + 2
+            assert unpack("i", data, props["RootComponent"].value)[0] == actor + 1
             assert rows[actor+1][6] == rows[actor+2][6] == actor
-            arrow = payload_at(cooked, actor + 1)
-            assert unpack("i", arrow, property_list(cooked, arrow)[0]["AttachParent"].value)[0] == actor + 2
+            arrow = payload_at(cooked, actor + 2)
+            assert unpack("i", arrow, property_list(cooked, arrow)[0]["AttachParent"].value)[0] == actor + 1
             total += 1
     print(f"Read back {total} cloned spawners across {len(STOCK_TEMPLATES)} POIs.")
 

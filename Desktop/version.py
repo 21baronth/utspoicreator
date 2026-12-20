@@ -9,7 +9,7 @@ parser.add_argument("action", choices=["check", "major", "minor", "patch"], defa
 action = parser.parse_args().action
 fields = [
     ("Desktop/poi_desktop.py", r'(?m)^VERSION = "([^"]+)"'),
-    ("Desktop/README.txt", r"^UNDER the SAND POI Creator ([0-9.]+)"),
+    ("Desktop/README.txt", r"^Baron's POI Creator - Under the Sand Edition ([0-9.]+)"),
     ("index.html", r'class="app-version"[^>]*>v([^<]+)</span>'),
     ("index.html", r'web/app\.js\?rev=([^"]+)'),
     ("index.html", r'href="style\.css\?rev=([^"]+)'),
@@ -38,4 +38,4 @@ if action != "check":
         files[name] = files[name][:start] + current + files[name][end:]
     for name, content in files.items():
         (root / name).write_bytes(content.encode())
-print("POI Creator v" + current)
+print("Baron's POI Creator - Under the Sand Edition v" + current)

@@ -362,7 +362,7 @@
   function fitBlockReason(scene,theme) {
     const {width,depth}=scene.plane;
     if (theme==="networks") return "";
-    if (theme==="underground") return width===45 && depth===60 && !scene.stockTile && !scene.objects.length && !scene.holes?.length
+    if (theme==="underground") return width===45 && depth===60 && !scene.sculpt && !scene.stockTile && !scene.objects.length && !scene.holes?.length
       ? "" : "Start with an empty 45 x 60 m plane.";
     if (theme!=="clutter" && theme!=="nature" && (Math.min(width,depth)<26 || Math.max(width,depth)<32))
       return "This scenario needs a plane at least 26 × 32 m.";
@@ -441,7 +441,7 @@
     if (!seed || !Object.hasOwn(themes,theme)) {
       return {error:"Choose a scenario and enter a seed."};
     }
-    const next=random(seed), tile=poiStock.get(scene.stockTile);
+    const next=random(seed), tile=scene.sculpt ? poiSculpt.tile(scene) : poiStock.get(scene.stockTile);
     const recipe=themes[theme];
     const dense=Boolean(tile && expand);
     const [disorder,lootRate,decay]=conditionSettings(condition,rules);
@@ -1200,7 +1200,7 @@
   function generate(options) {
     const {scene,seed}=options;
     const {width,depth}=scene.plane;
-    const tile=poiStock.get(scene.stockTile);
+    const tile=scene.sculpt ? poiSculpt.tile(scene) : poiStock.get(scene.stockTile);
     if (options.theme==="nature") return scatterNature(options,tile);
     const clutterOnly=options.theme==="clutter";
     const compact=options.density!=="standard";

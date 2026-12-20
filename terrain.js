@@ -9,6 +9,7 @@
     && [plane.width,plane.depth].every(n=>Number.isInteger(n) && n<=1024);
   const cache = new WeakMap();
   function display(scene) {
+    if(scene.sculpt)return poiSculpt.tile(scene);
     const tile=poiStock.get(scene.stockTile), cells=holes(scene);
     if (!cells.length && !tile?.holes?.length) return tile;
     const {width,depth}=scene.plane;

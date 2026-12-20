@@ -1,4 +1,4 @@
-UNDER the SAND POI Creator 0.12.0
+Baron's POI Creator - Under the Sand Edition 0.12.0
 Community Windows release
 
 Requirements
@@ -7,7 +7,7 @@ Requirements
 - Export templates were checked against Steam builds 24481784 and 27473603.
 
 Getting started
-1. Extract the ZIP and run POI Creator.exe.
+1. Extract the ZIP and run Baron's POI Creator - Under the Sand Edition.exe.
 2. The app searches Steam libraries. If prompted, select the stock
    UnderTheSandREDUX-WindowsNoEditor.pak in the game's Content/Paks folder.
 3. Wait for first-run setup to finish. The editor opens in its own window.
@@ -66,6 +66,8 @@ Choose Export Playable PAK, add other saved projects to the lineup and run
 Check export. The report shows the names, map IDs and unsupported placements.
 Flat roads, bends, T junctions and crossings use stock meshes. Select an
 item spawner to choose a template item or set the game's Always Spawn flag.
+Car, trailer and vending machine spawners can also be placed. Buried
+secrets need a matching stock spawner in the base. Verify spawning in game.
 Automatic loot generation is experimental. Export supported objects only can
 skip terrain-following roads and unsupported actors. Click a flagged
 placement to review it. Stock terrain and openings copy over.

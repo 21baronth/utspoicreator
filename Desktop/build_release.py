@@ -14,7 +14,7 @@ VERSION = re.search(r'^VERSION = "([^"]+)"', (DESKTOP / "poi_desktop.py").read_t
 EDITOR_FILES = (
     "index.html", "style.css", "asset-categories.js", "project.js", "nature-assets.js",
     "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "poi-generator.js",
-    "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
+    "sculpt.js", "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
     "export-workflow.js", "save-workflow.js", "area-export.js",
 )
 DESKTOP_FILES = (
@@ -45,7 +45,7 @@ def build():
     subprocess.run([sys.executable, str(DESKTOP / "version.py"), "check"], check=True)
     release = ROOT / "Releases"
     release.mkdir(exist_ok=True)
-    name = "POI Creator"
+    name = "Baron's POI Creator - Under the Sand Edition"
     with tempfile.TemporaryDirectory(prefix="poi-release-") as tmp:
         stage = Path(tmp)
         editor = stage / "editor"
@@ -72,10 +72,11 @@ def build():
             "--name", name, "--add-data", f"{editor};editor", "--distpath", str(stage / "out"),
             "--workpath", str(stage / "work"), "--specpath", str(stage), str(stage / "poi_desktop.py"),
         ], cwd=stage, check=True)
-        output = release / f"UTS-POI-Creator-{VERSION}-Windows-x64.zip"
+        output = release / f"Barons-POI-Creator-Under-the-Sand-Edition-{VERSION}-Windows-x64.zip"
         with ZipFile(output, "w", ZIP_DEFLATED) as archive:
             archive.write(stage / "out" / f"{name}.exe", f"{name}.exe")
             archive.write(DESKTOP / "README.txt", "README.txt")
+            archive.write(ROOT / "MODDING_POLICY.md", "MODDING_POLICY.md")
             for name in ("Windmill Yard", "Roadside Diner"):
                 filename = f"examples/{name}.uts-poi.json"
                 archive.write(ROOT / filename, filename)

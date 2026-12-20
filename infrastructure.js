@@ -318,7 +318,7 @@
 
   function basement(options,next) {
     const {scene,assets}=options;
-    if(scene.plane.width!==45 || scene.plane.depth!==60 || scene.objects.length || scene.stockTile || scene.holes?.length)
+    if(scene.plane.width!==45 || scene.plane.depth!==60 || scene.objects.length || scene.sculpt || scene.stockTile || scene.holes?.length)
       return {error:"Start an empty 45 x 60 m plane for an underground entrance."};
     const template=options.entrance||"shelter";
     const name=template==="shelter"?"PLACE_07":template;
@@ -381,7 +381,7 @@
       result.objects=plan.objects;
       result.notes.push(...plan.notes);
     }
-    const tile=poiStock.get(result.stockTile||scene.stockTile);
+    const tile=scene.sculpt ? poiSculpt.tile(scene) : poiStock.get(result.stockTile||scene.stockTile);
     const s=site(options,result.objects,tile);
     if(theme==="nuclear") {
       const plan=plant(s,next,dense,options.rail);

@@ -134,13 +134,18 @@
   function parse(raw) {
     const project = JSON.parse(raw);
     if (!project || project.schema !== schema || project.version !== version)
-      throw new Error("Choose a POI Creator version 1 project.");
+      throw new Error("Choose a version 1 project for Baron's POI Creator - Under the Sand Edition.");
     const {name, plane, objects} = project;
     if (typeof name !== "string" || !name.trim() || name.length > 100 ||
         !plane || ![plane.width, plane.depth].every(n => Number.isFinite(n) && n >= .1 && n <= 100000) ||
         !Array.isArray(objects) ||
         (project.stockTile !== undefined && (typeof project.stockTile !== "string" || !project.stockTile.startsWith("/Game/_MAPS/"))))
       throw new Error("The project has an invalid name, plane or scene.");
+    if (project.sculpt !== undefined && (plane.width!==45 || plane.depth!==60 || project.stockTile ||
+        project.holes?.length || !Array.isArray(project.sculpt) || project.sculpt.length!==46*61 ||
+        project.sculpt.some((z,i)=>!Number.isInteger(z) || Math.abs(z)>2000 ||
+          (z && (i%46===0 || i%46===45 || i<46 || i>=2760)))))
+      throw new Error("Invalid sculpted POI. Use a 45 × 60 m desert plane with a level border.");
     if (project.holes !== undefined && (!Array.isArray(project.holes) ||
         ![plane.width,plane.depth].every(n=>Number.isInteger(n) && n<=1024) ||
         (project.stockTile && !isStockPoi(project.stockTile)) ||

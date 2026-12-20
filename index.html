@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Baron’s POI Creator · UNDER the SAND</title>
+<title>Baron's POI Creator - Under the Sand Edition</title>
 <link rel="stylesheet" href="style.css?rev=0.12.0">
 <template id="editor-scripts">
 <script src="export-workflow.js"></script>
@@ -22,6 +22,7 @@
 <script defer src="viewport3d.js"></script>
 <script defer src="poi-interiors.js"></script>
 <script defer src="poi-generator.js"></script>
+<script defer src="sculpt.js"></script>
 <script defer src="terrain.js"></script>
 <script defer src="infrastructure.js"></script>
 <script defer src="edit-tools.js"></script>
@@ -37,8 +38,7 @@
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <small class="brand-series">Baron’s · Under the Sand</small>
-      <div class="brand-title"><h1>POI Creator</h1><span class="app-version" title="POI Creator version">v0.12.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.12.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -74,6 +74,7 @@
       <output id="view-clock" for="view-time" aria-hidden="true">12:00</output>
     </div>
     <div class="toolstrip">
+      <button id="sculpt-open" aria-pressed="false" title="Raise or lower a 45 × 60 m desert POI">Sculpt</button>
       <button id="terrain-open" title="Cut or restore terrain openings">Terrain</button>
       <select id="work-floor" aria-label="Working floor" title="Isolate a level and place objects at its elevation">
         <option value="">All levels</option><option value="0">Surface</option>
@@ -91,7 +92,22 @@
       <button id="recover" title="Open local recovery copies">Recovery</button>
       <button id="toggle-scene">Scene</button>
     </div>
-    <div class="viewport"><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div>
+    <section id="sculpt-bar" hidden aria-label="Sculpt terrain">
+      <div><label>Brush <select id="brush">
+        <option value="raise">Raise</option><option value="lower">Lower</option>
+        <option value="flatten">Flatten</option><option value="smooth">Smooth</option>
+        <option value="ramp">Ramp</option><option value="erosion">Erosion</option>
+        <option value="restore">Restore</option></select></label>
+        <label>Radius <input type="range" id="radius-m" min="1" max="15" step=".5" value="6"><output></output> m</label>
+        <label>Strength <input type="range" id="power-cm" min="1" max="200" value="50"><output></output> cm</label>
+        <label hidden>Target (m) <input id="target-m" type="number" min="-20" max="20" step=".01" required value="0"></label>
+        <label>Falloff <input type="range" id="falloff" min="10" max="100" value="90"><output></output>%</label>
+        <label><input type="checkbox" id="follow-ground" checked> Move unlocked objects</label>
+        <button id="sculpt-reset">Reset terrain</button><button class="accent" id="sculpt-done">Done</button>
+      </div>
+      <small><strong id="brush-height">0.00 m</strong> · <span id="brush-tip"></span> · Esc to exit</small>
+    </section>
+    <div class="viewport"><canvas id="sculpt-ring" aria-hidden="true"></canvas><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div>
       <div id="mode-bar" hidden></div>
       <div id="marquee" hidden></div></div>
     <footer><span id="status" role="status"></span><span id="coords"></span></footer>
@@ -168,7 +184,6 @@
     <p id="local-game-status" role="status" aria-live="polite"></p>
     <div class="actions">
       <button type="button" id="cancel-game-load" hidden>Cancel</button>
-      <a href="https://github.com/21baronth/utspoicreator/releases/tag/v0.5.2">Windows app</a>
     </div>
   </div>
 </dialog>
@@ -241,12 +256,13 @@
 <dialog id="pak-export-dialog" aria-labelledby="pak-export-heading" class="playtest-dialog">
   <div class="game-setup">
     <h2 id="pak-export-heading">Export Playable PAK</h2>
-    <p>Build one PAK for 45 × 60 m POIs. Use stock meshes on flat desert or edit a copy of any of the 22 stock POIs with its original terrain.</p>
+    <p>Build one PAK for 45 × 60 m POIs. Use stock meshes on flat or sculpted desert or edit a copy of any of the 22 stock POIs with its original terrain.</p>
     <ol id="pak-export-projects"></ol>
+    <p id="pak-spawn-warning" role="alert" hidden></p>
     <div class="actions"><button id="pak-export-add" type="button">Add saved projects</button><input id="pak-export-files" type="file" accept=".json" multiple hidden></div>
     <label><input id="pak-export-preserve" type="checkbox" checked> Keep slot IDs from the installed POI Creator PAK</label>
     <label><input id="pak-export-omit" type="checkbox"> Export supported objects only</label>
-    <small>Flat roads, bends, junctions and item spawners are supported. Review skipped terrain-following roads and unavailable actors before exporting. Click a flagged placement to find it in the current scene.</small>
+    <small>Flat roads, bends, junctions and item, car, trailer, vending and buried secret spawners are supported. Hidden and locked objects are included. Review skipped terrain-following roads and unavailable actors before exporting. Click a flagged placement to find it in the current scene.</small>
     <p id="pak-export-status" role="status" aria-live="polite"></p>
     <div id="pak-export-report"></div>
     <div class="actions">
