@@ -12,7 +12,7 @@ from threading import Lock
 
 from prepare_game_assets import PAK, find_pak
 
-VERSION = "0.9.1"
+VERSION = "0.10.0"
 ASSET_CACHE_VERSION = "0.9.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -97,8 +97,10 @@ class DesktopApi:
         self._window = None
         self._pak = None
         self._lock = Lock()
+        self._save_pois = {}
+        self._recent_pak = None
 
-    def export_playable_pak(self, project, include_projects=False):
+    def export_playable_pak(self, projects, options, check=False):
         import webview
         from playable_pak import OUTPUT, build_playable_pak
 
@@ -107,19 +109,74 @@ class DesktopApi:
         try:
             if not self._pak:
                 return {"error": "Open the editor against your installed game first."}
-            projects = [project]
-            if include_projects:
-                chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
-                                                        file_types=("POI projects (*.json)",))
+            path = None
+            if not check:
+                destination = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=OUTPUT,
+                                                               file_types=("Unreal PAK (*.pak)",))
+                if not destination:
+                    return {"cancelled": True}
+                path = Path(destination if isinstance(destination, str) else destination[0])
+                if path.resolve() == (self._pak.parent / OUTPUT).resolve():
+                    raise ValueError("Save the PAK outside the game folder, then copy it in with the game closed.")
+            result = build_playable_pak(self._pak, projects, path,
+                                        omit_unsupported=options.get("omitUnsupported") is True,
+                                        preserve_slots=options.get("preserveSlots") is True)
+            if "path" in result:
+                self._recent_pak = path
+            return result
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return {"error": str(error)}
+        finally:
+            self._lock.release()
+
+    def save_workflow(self, action, payload):
+        import webview
+        from save_pois import inspect_with_pak, rewrite_save
+
+        if not self._lock.acquire(blocking=False):
+            return {"error": "A game file operation is already running."}
+        try:
+            if action in ("choose-save", "choose-pak"):
+                kind = action.removeprefix("choose-")
+                file_type = "Game saves (*.sav)" if kind == "save" else "Unreal PAK (*.pak)"
+                chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=(file_type,))
                 if not chosen:
                     return {"cancelled": True}
-                projects.extend(json.loads(Path(path).read_text(encoding="utf-8-sig")) for path in chosen)
-            destination = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=OUTPUT,
-                                                         file_types=("Unreal PAK (*.pak)",))
-            if not destination:
-                return {"cancelled": True}
-            path = destination if isinstance(destination, str) else destination[0]
-            return build_playable_pak(self._pak, projects, Path(path))
+                path = Path(chosen if isinstance(chosen, str) else chosen[0])
+                self._save_pois[kind] = path
+                return {"name": path.name}
+            if action == "use-export":
+                if not self._recent_pak:
+                    raise ValueError("Export a PAK first.")
+                self._save_pois["pak"] = self._recent_pak
+                return {"name": self._recent_pak.name}
+            if action == "inspect-save":
+                source = self._save_pois["save"]
+                if source.stat().st_size > 64 * 1024 * 1024:
+                    raise ValueError("The selected save is too large.")
+                data = source.read_bytes()
+                result = inspect_with_pak(data, self._pak, self._save_pois["pak"])
+                self._save_pois.update(data=data, maps=[row["slot"] for row in result["maps"]])
+                return result
+            if action == "edit-save":
+                source = self._save_pois["save"]
+                data = self._save_pois["data"]
+                if source.read_bytes() != data:
+                    raise ValueError("The source save changed. Select it again to refresh its assignments.")
+                edited = rewrite_save(data, payload["assignments"], self._save_pois["maps"])
+                destination = self._window.create_file_dialog(webview.FileDialog.SAVE,
+                    save_filename=source.stem + ".edited.sav", file_types=("Game saves (*.sav)",))
+                if not destination:
+                    return {"cancelled": True}
+                output = Path(destination if isinstance(destination, str) else destination[0])
+                if output.suffix.casefold() != ".sav":
+                    raise ValueError("Save the edited copy with a .sav extension.")
+                if output.exists():
+                    raise ValueError("Choose a new filename for the edited copy.")
+                with output.open("xb") as stream:
+                    stream.write(edited)
+                return {"path": str(output)}
+            raise ValueError("Unknown save operation.")
         except (OSError, ValueError, KeyError, TypeError) as error:
             return {"error": str(error)}
         finally:

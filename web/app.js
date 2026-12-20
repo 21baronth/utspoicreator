@@ -1,5 +1,4 @@
 import {accessCache, previewKey} from "./preview-cache.js?terrain=2";
-import {setupSaveWorkflow} from "./save-workflow.js";
 import {readGameSource, storedGameSource} from "./game-source.js";
 
 const $ = id => document.getElementById(id);
@@ -22,6 +21,7 @@ let worker;
 let nextJob = 0;
 let pending;
 let remembered;
+let lastExport;
 
 function stopWorker(error) {
   worker?.terminate();
@@ -57,41 +57,17 @@ function request(action, parameters) {
   });
 }
 
-function chooseProjects() {
-  return new Promise(resolve => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.multiple = true;
-    input.hidden = true;
-    document.body.append(input);
-    const finish = () => {
-      const files = Array.from(input.files);
-      input.remove();
-      resolve(files);
-    };
-    input.addEventListener("change", finish, {once: true});
-    input.addEventListener("cancel", finish, {once: true});
-    input.click();
-  });
-}
-
-async function exportPak(project, combine) {
-  const projects = [project];
-  if (combine) {
-    const files = await chooseProjects();
-    if (!files.length) return {cancelled: true};
-    for (const file of files) projects.push(window.poiProject.parse(await file.text()));
-  }
-  $("status").textContent = "Building playable PAK…";
-  const {result, bytes} = await request("export", {projects});
+async function exportPak(projects, options, check) {
+  const {result, bytes} = await request("export", {projects, options, check});
+  if (!bytes) return result;
   const filename = result.path.split("/").at(-1);
-  downloadBinary(bytes, filename);
+  lastExport = new File([bytes], filename, {type: "application/octet-stream"});
+  downloadBinary(lastExport, filename);
   return {...result, path: filename};
 }
 
 function downloadBinary(bytes, filename) {
-  const url = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
+  const url = URL.createObjectURL(bytes instanceof Blob ? bytes : new Blob([bytes], {type: "application/octet-stream"}));
   const download = document.createElement("a");
   download.href = url;
   download.download = filename;
@@ -146,7 +122,7 @@ async function startEditor(files) {
     window[binding] = JSON.parse(source.slice(prefix.length, -1));
   }
   window.poiThumbnail = await prepareThumbnails(byName, window.assetPreviews);
-  window.poiBrowserExport = exportPak;
+  window.poiPlaytest = {exportPak, request, download: downloadBinary, lastExport: () => lastExport};
   for (const script of $("editor-scripts").content.querySelectorAll("script[src]")) {
     const src = script.getAttribute("src");
     if (variables.has(src)) continue;
@@ -154,7 +130,7 @@ async function startEditor(files) {
       const tag = document.createElement("script");
       const url = new URL(src, document.baseURI);
       // An older cached page may still reference the unversioned bootstrap.
-      url.search = new URL(import.meta.url).search || "?rev=0.9.1";
+      url.search = new URL(import.meta.url).search || "?rev=0.10.0";
       tag.src = url;
       tag.onload = resolve;
       tag.onerror = () => reject(new Error(`Could not load ${src}.`));
@@ -163,7 +139,6 @@ async function startEditor(files) {
   }
   // The existing viewport measures its layout on startup. Fit it again after the dialog closes.
   setup.close();
-  setupSaveWorkflow(request, downloadBinary);
   $("fit").click();
 }
 

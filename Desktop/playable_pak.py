@@ -21,30 +21,87 @@ CONTENT = "UnderTheSandREDUX/Content/"
 CONTROLLER = CONTENT + "_MAPS/CONT_Level"
 TEMPLATE = CONTENT + "_MAPS/_PLACES/PLACE_08"
 OUTPUT = "UnderTheSand_POICreator_100_P.pak"
+MANIFEST = CONTENT + "POICreator/manifest.json"
 CONTROLLER_FILES = {CONTROLLER + ext for ext in (".uasset", ".uexp")}
 STOCK_FUNCTION = "166e35f5c34f3c70"
-TEMPLATE_HASHES = {
-    TEMPLATE + ".umap": "4a8f936c845075af23515e81e9be9b2319771e43bb15cb7fbff601946ebf5125",
-    TEMPLATE + ".uexp": "6be90852ffcb6710c219e46679f1736718a57fa49fbf847cb67f216f82c5ab9e",
+# Actor totals and archive fingerprints for the supported cooked templates.
+STOCK_TEMPLATES = {
+    "/Game/_MAPS/_PLACES/PLACE_01": (181,
+        "1448f831037b439dccf8b0cf0e04fb0ab150cdc1de1a18a91c3dccb5d463c31c",
+        "333869460e1ae0ec8165bfc92b4b490ae7da0c8ad17dc8db527fdae07edae830"),
+    "/Game/_MAPS/_PLACES/PLACE_02": (318,
+        ("ff2f6faa1867a6d23dc5fa643cbe14cc6b91dab4bf245e0eeda56b467c388f3e",
+         "ee9e60dd23a16aa6a66842b0826589eccb5f678299208b689c833a0aa901abf1"),
+        ("d880299c0464dade5ce829346d35ca31914a6654d2319978e5faaf23615365ff",
+         "4f8ca58760801dd3cb77110e4ca01127d0f6d5466314c68484569f35c372f094")),
+    "/Game/_MAPS/_PLACES/PLACE_03": (223,
+        "cd077ad83519eddda684c8157f1514a90364d07238ce101b2da554d47abd539c",
+        "1064f63fd3daefe03368eb9f2ac9cb9cd6d2a09c5ebdb538c0b0c6a25a0867ce"),
+    "/Game/_MAPS/_PLACES/PLACE_04": (327,
+        "ed727318b71633fcdb87cd038f4473642ef3a1535e49ffc1b3c7527af04a5dc1",
+        "3cceffd1719c746f11a985166fcb14c603a75aab42db428723ba64346581973e"),
+    "/Game/_MAPS/_PLACES/PLACE_05": (156,
+        "b64430b562b0611848dd8a76dd7db54a8536de1b708462ff836c98c98ce8a586",
+        "db7297c59820159c62603e7868ee4ba29617faad6d773832f1209f8e7a8cfaf9"),
+    "/Game/_MAPS/_PLACES/PLACE_06": (22,
+        "25da5e5309d38f35d1f8168eb7f21c398b0dc54cb1c3d741c32c18ddd33207b3",
+        "88f5896a86c94de49f150b1a2f7bb94ce34ef588f09d9f4fa9f5d5106cae5086"),
+    "/Game/_MAPS/_PLACES/PLACE_07": (328,
+        "28242a3f5c71c768772a90ecd719ae87ce7702966c278dddeb0851604068315e",
+        "56f9d06acb36800d41096131fd8288e51df9e020d4b41545110aebb881e0c71e"),
+    "/Game/_MAPS/_PLACES/PLACE_08": (95,
+        "4a8f936c845075af23515e81e9be9b2319771e43bb15cb7fbff601946ebf5125",
+        "6be90852ffcb6710c219e46679f1736718a57fa49fbf847cb67f216f82c5ab9e"),
+    "/Game/_MAPS/_PLACES/PLACE_09": (114,
+        "12fd28d69417e4fa3f4d457ef2407a4c3851785b7bfe181d43e1a4d374b1cc27",
+        "e7b7897723a835ace5f45b16e8e9af1c7a855d5f171538d5b4eeea72579fdb7b"),
+    "/Game/_MAPS/_PLACES/PLACE_10": (386,
+        "0f979681e007771f37e8196055fed1e1244698953c502ad265f3eae64d123509",
+        "68275bfe2cd50115c77189ddefc6c2ea0b679b1d458e7b284514f9d8fa7f1345"),
+    "/Game/_MAPS/_PLACES/PLACE_11": (369,
+        "791c0bd9f1ae129ffcab55a99185439f46ab2983661de4d71483725e48edef81",
+        "43df893f67c87421706025ad0b41d3c20eb3cc77206d4c57f1e6c3cc0f7286c0"),
+    "/Game/_MAPS/_PLACES/PLACE_12": (184,
+        "45e41f08be54c125d99b6dfd369b77fb94c16f962f32d315a6d3666da0aa4472",
+        "80fa15160ac1d550ffb253075017f404b6729c72f94dc209158e72dfc00f56b8"),
+    "/Game/_MAPS/_PLACES/PLACE_13": (165,
+        "5bc73f4810cb0f308867dbca22fdfbfac7cc179998dd2e260e3d6164ddfa4c83",
+        "afc7e84e08d14045b90748923e827c9f557e1598cb4e250820fd37f894565416"),
+    "/Game/_MAPS/_PLACES/PLACE_14": (163,
+        "47ea80340dd18c26d01f17bafebfab09d5c993668cc186b295f7fa23fe20d379",
+        "2c1529950a6446bfa95d8fb204544650a26fd72f5f62e4aee3c4120bd6f40ae0"),
+    "/Game/_MAPS/_PLACES/PLACE_15": (164,
+        "c06a787dcbbd3627c452466d386d8ca9b87a7420aab416e138365d2e906c494e",
+        "72db4c0ea041d52b84fbcd960f56a4a01a53fab8a9755810e198994acca0e1bd"),
+    "/Game/_MAPS/_PLACES/PLACE_16": (80,
+        "17fc0964ba747e4be280d49b1054e5ffaab53e015b741926a8e7a1daf6afe9a0",
+        "8c95bf96e9b63a3305af1fae24a3e3e8325a1199848724650581f084d9264570"),
+    "/Game/_MAPS/_PLACES/PLACE_17": (35,
+        "b9cf37a3eccf7797bf688cdf484132d395590aff1b664a461a92eb824463fbe9",
+        "57247e3a27a637b9f529b6f827c4e16982797b932f3b15b5768d2df306acc6b9"),
+    "/Game/_MAPS/_PLACES/PLACE_18": (34,
+        "7f3494f3e4633249bf3eeab682c86a6982ff88d59602f02fdb71d1c9b75c1a8d",
+        "af24a2ec56b4c4f70fffb5e3658d7cb2bd13c8f1483be1a69295bf219ae7fb22"),
+    "/Game/_MAPS/_PLACES/PLACE_19": (62,
+        "d657051d2dcd7926cad283f08d2ecf4a98b02f49576eb82fba5b208a57024ffc",
+        "283beffb88585e4d0eaa5d5d06dc2d8b1963149dc287674e4f4d1df59471556f"),
+    "/Game/_MAPS/_PLACES/PLACE_20": (109,
+        "4e8158242a344ff9312e2b348e906aaa8ce3bfe8204081f90b37ef1e6dc18365",
+        "a6bd818956dde6c5f36692af490913cfaf4221153194ef05072bbf4071984c88"),
+    "/Game/_MAPS/_PLACES/PLACE_21": (162,
+        "3b0fa2c9b0655261c6ae7981f596816736986d927e698dd9010d85ebd485943f",
+        "e64de2738b3869de028df982acb524f8f529f98d30baa980533d16331ebe38fc"),
+    "/Game/_MAPS/_Biom3/Places/PLACE_22": (170,
+        "4f959d84ffb5b064cbb101e825224851b6def69b1f2a9b8f78e7462ec41935c0",
+        "71d7f23b65c05d5a3d128702ab8b2720219b460f959047259de80dbc65744f72"),
 }
-# Only known cooked entrances. The original material, PhysX data and any
-# retained interactive actors must all come from the same game package.
-UNDERGROUND = {
-    "PLACE_07": (328, "28242a3f5c71c768772a90ecd719ae87ce7702966c278dddeb0851604068315e",
-                 "56f9d06acb36800d41096131fd8288e51df9e020d4b41545110aebb881e0c71e"),
-    "PLACE_10": (386, "0f979681e007771f37e8196055fed1e1244698953c502ad265f3eae64d123509",
-                 "68275bfe2cd50115c77189ddefc6c2ea0b679b1d458e7b284514f9d8fa7f1345"),
-    "PLACE_11": (369, "791c0bd9f1ae129ffcab55a99185439f46ab2983661de4d71483725e48edef81",
-                 "43df893f67c87421706025ad0b41d3c20eb3cc77206d4c57f1e6c3cc0f7286c0"),
-    "PLACE_12": (184, "45e41f08be54c125d99b6dfd369b77fb94c16f962f32d315a6d3666da0aa4472",
-                 "80fa15160ac1d550ffb253075017f404b6729c72f94dc209158e72dfc00f56b8"),
-}
-TERRAINS = {"/Game/_MAPS/_PLACES/"+key: key for key in UNDERGROUND}
+TEMPLATE_HASHES = dict(zip((TEMPLATE + ".umap", TEMPLATE + ".uexp"),
+                           STOCK_TEMPLATES["/Game/_MAPS/_PLACES/PLACE_08"][1:]))
 CORE = "/Script/CoreUObject"
 ENGINE = "/Script/Engine"
 
 
-def mod_index(path):
+def mod_index(path, wanted=CONTROLLER_FILES):
     """List a mounted PAK and read its controller, if present."""
     with path.open("rb") as stream:
         stream.seek(-221, 2)
@@ -55,7 +112,7 @@ def mod_index(path):
         if version == 11:
             encoded, entries = index(stream)
             return set(entries), {name: extract(stream, encoded, entries[name])
-                                  for name in CONTROLLER_FILES & entries.keys()}
+                                  for name in wanted & entries.keys()}
         stream.seek(offset)
         data = stream.read(size)
         if hashlib.sha1(data).digest() != footer[41:61]:
@@ -72,15 +129,36 @@ def mod_index(path):
                 directory.read(16 * read(directory, "I")[0])
             flags, _ = read(directory, "BI")
             entries.add(name)
-            if name not in CONTROLLER_FILES:
+            if name not in wanted:
                 continue
             if compression or flags or stored != length:
-                raise ValueError(f"Cannot read the controller override in {path.name}.")
+                raise ValueError(f"Cannot read {name} in {path.name}.")
+            if name == MANIFEST and length > 128 * 1024:
+                raise ValueError("The POI manifest is too large.")
             stream.seek(at + 53)
             controller[name] = stream.read(length)
             if hashlib.sha1(controller[name]).digest() != digest:
                 raise ValueError(f"Invalid controller entry in {path.name}.")
         return entries, controller
+
+
+def read_manifest(pak):
+    entries, payloads = mod_index(pak, {MANIFEST})
+    if MANIFEST not in payloads:
+        return entries, {}
+    manifest = json.loads(payloads[MANIFEST])
+    if (not isinstance(manifest, dict) or manifest.get("schema") != "uts-poi-pak"
+            or manifest.get("version") != 1 or not isinstance(manifest.get("maps"), list)
+            or not 1 <= len(manifest["maps"]) <= 77):
+        raise ValueError("Invalid POI Creator manifest.")
+    for number, row in enumerate(manifest["maps"], 23):
+        expected = f"PLACE_{number:02}"
+        stem = CONTENT + "_MAPS/_PLACES/" + expected
+        if (not isinstance(row, dict) or row.get("slot") != expected
+                or not isinstance(row.get("name"), str) or not 1 <= len(row["name"]) <= 100
+                or not {stem + ".umap", stem + ".uexp"} <= entries):
+            raise ValueError("The POI manifest does not match the maps in this PAK.")
+    return entries, manifest
 
 
 def effective_controller(pak, base):
@@ -148,10 +226,10 @@ def mesh_import(c, path, name):
     return -len(c.imports)
 
 
-def transform_fields(c, obj):
+def transform_fields(c, obj, origin):
     def vector(prop, kind, values):
         return tag_header(c, prop, "StructProperty", 12, c.fname(kind) + bytes(16)) + pack("3f", *values)
-    location = (obj["x"] * 100 + 50, obj["y"] * 100, obj["z"] * 100)
+    location = ((obj["x"] + origin[0]) * 100, (obj["y"] + origin[1]) * 100, obj["z"] * 100)
     rotation = tuple(obj.get(axis, 0) for axis in ("pitch", "yaw", "roll"))
     scale = tuple(obj["scale"] * obj.get("scale" + axis, 1) for axis in "XYZ")
     return (vector("RelativeLocation", "Vector", location) + vector("RelativeRotation", "Rotator", rotation)
@@ -220,7 +298,7 @@ def append_actors(c, level, keep, count_at, old_count, groups):
 
 
 def rename_template(c, name, source):
-    if source in ("PLACE_10", "PLACE_11", "PLACE_12"):
+    if int(source[-2:]) >= 10:
         # UE stores unpadded numeric suffixes as the second half of an FName.
         world, = [row for row in exports(c) if row[1:3] == ("PLACE", int(source[-2:])+1)]
         at = c.export_offset + (world[0]-1)*EXPORT_RECORD_SIZE
@@ -237,12 +315,12 @@ def rename_template(c, name, source):
         start += length + 8
 
 
-def mesh_group(c, level, donor, component, label, obj, mesh, first):
+def mesh_group(c, level, donor, component, label, obj, mesh, first, origin):
     def ref(name, value):
         return tag_header(c, name, "ObjectProperty", 4) + pack("i", value)
     none = c.fname("None")
     actor_body = ref("StaticMeshComponent", first + 1) + ref("RootComponent", first + 1) + none + bytes(4)
-    mesh_body = ref("StaticMesh", mesh) + transform_fields(c, obj) + none + bytes(8)
+    mesh_body = ref("StaticMesh", mesh) + transform_fields(c, obj, origin) + none + bytes(8)
     def refs(number):
         at = c.export_offset + (number - 1) * EXPORT_RECORD_SIZE
         return unpack("i", c.header, at)[0], unpack("i", c.header, at + 8)[0]
@@ -254,28 +332,28 @@ def mesh_group(c, level, donor, component, label, obj, mesh, first):
              (mesh, actor_template, comp_cls, comp_template, first))]
 
 
-def cook_project(base, mesh_resolver, project, name):
+def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, report=None):
     if not isinstance(project, dict) or project.get("schema") != "uts-poi" or project.get("version") != 1:
         raise ValueError("Choose a POI Creator version 1 project.")
     plane = project.get("plane", {})
     tile = project.get("stockTile")
-    source = TERRAINS.get(tile, "PLACE_08")
-    if (plane.get("width"), plane.get("depth")) != (45, 60) or (tile and tile not in TERRAINS):
-        raise ValueError("Use a 45 x 60 m plane or stock underground terrain 07, 10, 11 or 12.")
+    if ((plane.get("width"), plane.get("depth")) != (45, 60)
+            or (tile and (not isinstance(tile, str) or tile not in STOCK_TEMPLATES))):
+        raise ValueError("Use a 45 × 60 m plane or a stock POI terrain template.")
     objects = project.get("objects")
     if not isinstance(objects, list) or not objects or len(objects) > 2000:
         raise ValueError("Playable export needs 1–2,000 placements.")
-    stem = TEMPLATE.replace("PLACE_08", source)
+    stem = CONTENT + tile.removeprefix("/Game/") if tile else TEMPLATE
     c = CookedBlueprint(base[stem + ".umap"], base[stem + ".uexp"])
-    originals, holes, expected = {}, [], 95
+    originals, holes, expected, origin = {}, [], 95, (0.5, 0)
     if tile:
         from build_stock_tiles import read_tile
         terrain = read_tile(c, stem+".umap", None, None, True)
         originals = {o["stockRef"]: o for o in terrain["placements"]}
-        holes, expected = terrain["holes"], UNDERGROUND[source][0]
+        holes, expected, origin = terrain["holes"], STOCK_TEMPLATES[tile][0], terrain["origin"]
     if project.get("holes", holes) != holes:
         raise ValueError("Painted cuts are preview only. Restore the original openings in Terrain before export.")
-    rename_template(c, name, source)
+    rename_template(c, name, stem.rsplit("/", 1)[-1])
     c.append_names(["RelativeScale3D", "StaticMeshComponent0"] + [f"POI_Placement_{i}" for i in range(len(objects))])
     rows = {row[0]: row for row in exports(c)}
     def kind(i):
@@ -301,7 +379,12 @@ def cook_project(base, mesh_resolver, project, name):
         raise ValueError("Unexpected POI landscape GUID.")
     terrain[guid.value:guid.end] = uuid5(NAMESPACE_URL, f"uts-poi-creator/{name}").bytes_le
     c.replace_export_at(c.export_offset + (landscape - 1) * EXPORT_RECORD_SIZE, terrain)
-    groups, retained = [], set()
+    if tile:
+        # Carry stock atmosphere and collision actors that the editor does not expose.
+        auxiliary = {"BlockingVolume", "PostProcessVolume", "AudioVolume", "PointLight",
+                     "DecalActor", "InstancedFoliageActor"}
+        keep.extend(i for i in old if i and i not in originals and kind(i) in auxiliary)
+    groups, retained, issues = [], set(), []
     for i, obj in enumerate(objects):
         if not isinstance(obj, dict):
             raise ValueError(f"Placement {i + 1} is not an object.")
@@ -323,26 +406,56 @@ def cook_project(base, mesh_resolver, project, name):
         asset = obj.get("asset", "")
         reference = mesh_resolver(asset) if isinstance(asset, str) else None
         if not reference:
-            raise ValueError(f"Placement {i + 1} cannot be exported as a stock mesh: {asset}")
+            reason = ("Procedural road" if asset == "uts-poi:street"
+                      else "Asset is not an available stock static mesh")
+            issues.append({"index": i + 1, "id": obj.get("id"), "asset": asset, "reason": reason})
+            continue
         mesh = mesh_import(c, *reference)
         groups.append(mesh_group(c, level, donor, component, f"POI_Placement_{i}", obj, mesh,
-                                 c.export_count + len(groups) * 2 + 1))
+                                 c.export_count + len(groups) * 2 + 1, origin))
+    if report is not None:
+        report.update(meshes=len(groups), retained=len(retained), unsupported=issues)
+    if issues and not omit_unsupported:
+        first = issues[0]
+        raise ValueError(f"{len(issues)} unsupported placement(s). Placement {first['index']}: "
+                         f"{first['reason']} ({first['asset']}).")
+    if not groups and not retained:
+        raise ValueError("No playable placements remain.")
     keep = [ref for ref in old if ref in keep or ref in retained]
     append_actors(c, level, keep, count_at, count, groups)
     return bytes(c.header), bytes(c.exports)
 
 
-def build_playable_pak(pak, projects, output):
+def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, preserve_slots=True):
+    """Cook a dry run when output is omitted. A failed batch writes no PAK."""
     if not 1 <= len(projects) <= 77:
         raise ValueError("Choose 1–77 projects for the same PAK.")
-    if output.name != OUTPUT or output.resolve() == pak.resolve():
+    if output is not None and (output.name != OUTPUT or output.resolve() == pak.resolve()):
         raise ValueError(f"Export using the fixed filename {OUTPUT}.")
+    by_name = {}
+    for project in projects:
+        name = project.get("name") if isinstance(project, dict) else None
+        if not isinstance(name, str) or not name.strip() or len(name) > 100:
+            raise ValueError("Give each project a name of 1–100 characters.")
+        key = name.strip().casefold()
+        if key in by_name:
+            raise ValueError(f"Give each project a distinct name. Duplicate: {name}")
+        by_name[key] = project
+    installed = pak.parent / OUTPUT
+    if preserve_slots and installed.is_file():
+        _, existing = read_manifest(installed)
+        order = [row["name"].strip().casefold() for row in existing.get("maps", [])]
+        missing = [row["name"] for row, key in zip(existing.get("maps", []), order) if key not in by_name]
+        if missing:
+            raise ValueError("Include the projects already assigned to slots, or turn off slot preservation "
+                             "if your saves can use a different lineup. Missing: " + ", ".join(missing))
+        projects = [by_name[key] for key in order] + [project for key, project in by_name.items() if key not in order]
     required = {**dict.fromkeys(CONTROLLER_FILES), **TEMPLATE_HASHES}
     for project in projects:
-        source = TERRAINS.get(project.get("stockTile")) if isinstance(project, dict) else None
-        if source:
-            stem = TEMPLATE.replace("PLACE_08", source)
-            required[stem+".umap"], required[stem+".uexp"] = UNDERGROUND[source][1:]
+        tile = project.get("stockTile")
+        if isinstance(tile, str) and tile in STOCK_TEMPLATES:
+            stem = CONTENT + tile.removeprefix("/Game/")
+            required[stem+".umap"], required[stem+".uexp"] = STOCK_TEMPLATES[tile][1:]
     base = read_base_assets(pak, required)
     with pak.open("rb") as stream:
         encoded, entries = index(stream)
@@ -363,28 +476,47 @@ def build_playable_pak(pak, projects, output):
 
         controller, source, occupied = effective_controller(pak, {key: base[key] for key in CONTROLLER_FILES})
         payloads = patch_count(controller, len(projects))
-        manifest = []
+        maps = []
+        occupied = occupied | {key.casefold() for key in entries}
         for number, project in enumerate(projects, 23):
             name = f"PLACE_{number:02}"
             stem = CONTENT + "_MAPS/_PLACES/" + name
-            if any(key.casefold().endswith(f"/{name.lower()}.umap") for key in occupied | entries.keys()):
-                raise ValueError(f"A mounted PAK already contains {name}.")
-            header, body = cook_project(base, mesh_resolver, project, name)
-            payloads.update({stem + ".umap": header, stem + ".uexp": body})
-            manifest.append(name)
+            row = {"slot": name, "name": project["name"].strip()}
+            maps.append(row)
+            try:
+                if any(key.endswith(f"/{name.lower()}.{ext}") for key in occupied for ext in ("umap", "uexp")):
+                    raise ValueError(f"A mounted PAK already contains files for {name}.")
+                header, body = cook_project(base, mesh_resolver, project, name,
+                                            omit_unsupported=omit_unsupported, report=row)
+                payloads.update({stem + ".umap": header, stem + ".uexp": body})
+            except ValueError as error:
+                row["error"] = str(error)
+    ready = all("error" not in row for row in maps)
+    result = {"ready": ready, "places": [row["slot"] for row in maps], "maps": maps, "controller": source}
+    if output is None or not ready:
+        return result
+    payloads[MANIFEST] = json.dumps({"schema": "uts-poi-pak", "version": 1, "controller": source,
+                                     "maps": [{key: row[key] for key in ("slot", "name")} for row in maps]},
+                                    ensure_ascii=False).encode("utf-8")
     data = make_patch_pak(payloads)
     with tempfile.TemporaryDirectory(prefix="poi-export-", dir=output.parent) as staging:
         temporary = Path(staging) / OUTPUT
         temporary.write_bytes(data)
         os.replace(temporary, output)
-    return {"path": str(output), "places": manifest, "controller": source}
+    return {**result, "path": str(output)}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-pak", required=True, type=Path)
     parser.add_argument("--output", type=Path, default=Path(OUTPUT))
+    parser.add_argument("--check", action="store_true", help="Check the projects without writing a PAK")
+    parser.add_argument("--omit-unsupported", action="store_true", help="Omit unsupported assets")
+    parser.add_argument("--new-lineup", action="store_true", help="Assign slots in the supplied order")
     parser.add_argument("projects", nargs="+", type=Path)
     args = parser.parse_args()
-    print(json.dumps(build_playable_pak(args.game_pak, [json.loads(p.read_text(encoding="utf-8-sig"))
-                                                         for p in args.projects], args.output), indent=2))
+    result = build_playable_pak(args.game_pak, [json.loads(p.read_text(encoding="utf-8-sig")) for p in args.projects],
+                                None if args.check else args.output, omit_unsupported=args.omit_unsupported,
+                                preserve_slots=not args.new_lineup)
+    print(json.dumps(result, indent=2))
+    raise SystemExit(0 if result["ready"] else 1)

@@ -61,17 +61,21 @@ read_base_assets(build_catalog.path, {})
   });
 }
 
-function exportPak(projects) {
+function exportPak(projects, options, check) {
   const fs = python.FS;
-  fs.writeFile("projects.json", JSON.stringify(projects));
+  fs.writeFile("projects.json", JSON.stringify({projects, options, check}));
   try {
     const result = JSON.parse(python.runPython(`
 import json
 from pathlib import Path
 from playable_pak import build_playable_pak, OUTPUT
-projects = json.loads(Path('projects.json').read_text(encoding='utf-8'))
-json.dumps(build_playable_pak(Path('/game/${stockPak}'), projects, Path('/export') / OUTPUT))
+job = json.loads(Path('projects.json').read_text(encoding='utf-8'))
+json.dumps(build_playable_pak(Path('/game/${stockPak}'), job['projects'],
+                              None if job['check'] else Path('/export') / OUTPUT,
+                              omit_unsupported=job['options']['omitUnsupported'],
+                              preserve_slots=job['options']['preserveSlots']))
 `));
+    if (!result.path) return {result};
     const bytes = fs.readFile(result.path);
     fs.unlink(result.path);
     return {result, bytes};
@@ -89,10 +93,11 @@ function inspectSave(save, pak) {
     return JSON.parse(python.runPython(`
 import json
 from pathlib import Path
-from save_pois import available_places, inspect_save
-save_maps = available_places(Path('/save-input/custom.pak'))
+from save_pois import inspect_with_pak
 save_original = Path('/save-input/game.sav').read_bytes()
-json.dumps({'maps':save_maps, 'slots':inspect_save(save_original, Path('/game/${stockPak}'))})
+save_inspection = inspect_with_pak(save_original, Path('/game/${stockPak}'), Path('/save-input/custom.pak'))
+save_maps = [row['slot'] for row in save_inspection['maps']]
+json.dumps(save_inspection)
 `));
   } finally {
     fs.unmount("/save-input");
@@ -123,8 +128,8 @@ onmessage = async ({data}) => {
       const assets = data.cached ? null : await prepareAssets();
       postMessage({id: data.id, assets}, assets?.map(file => file.bytes.buffer) ?? []);
     } else if (data.action === "export") {
-      const {result, bytes} = exportPak(data.projects);
-      postMessage({id: data.id, result, bytes}, [bytes.buffer]);
+      const {result, bytes} = exportPak(data.projects, data.options, data.check);
+      postMessage({id: data.id, result, bytes}, bytes ? [bytes.buffer] : []);
     } else if (data.action === "inspect-save") {
       postMessage({id: data.id, ...inspectSave(data.save, data.pak)});
     } else if (data.action === "edit-save") {

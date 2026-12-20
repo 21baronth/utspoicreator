@@ -266,3 +266,30 @@ body[data-layout=canvas] .inspector #details{flex-shrink:0}
 .network-options legend{color:var(--muted);font-size:11px}
 .generator-options [hidden]{display:none!important}
 .view-appearance{flex-wrap:wrap}
+
+.playtest-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(88vh, 840px);
+  overflow: auto;
+}
+.playtest-dialog li {
+  margin-block: .45rem;
+  overflow-wrap: anywhere;
+}
+.playtest-dialog li button {
+  margin-inline-start: .55rem;
+}
+.playtest-dialog label {
+  display: block;
+  margin-block: .5rem;
+}
+.playtest-dialog label[hidden] { display: none; }
+#save-pois-route-map {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+#pak-export-report > ul {
+  max-height: 250px;
+  overflow: auto;
+}

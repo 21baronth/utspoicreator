@@ -1,0 +1,48 @@
+"""Round-trip a named export and its nearest-road assignment against a real save.
+
+Usage: python tests/playtest-export.py <stock-pak> <game-save>
+"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "Desktop"))
+
+from playable_pak import OUTPUT, build_playable_pak, read_manifest
+from save_pois import inspect_with_pak, rewrite_save
+
+
+def check(stock, save):
+    first = json.loads((ROOT / "examples/Windmill Yard.uts-poi.json").read_text(encoding="utf-8"))
+    second = {**first, "name": "Windmill Yard B"}
+    first["objects"].append({**first["objects"][0], "id": "export-test-road", "asset": "uts-poi:street"})
+    original = save.read_bytes()
+    with tempfile.TemporaryDirectory(prefix="poi-playtest-") as temp:
+        output = Path(temp) / OUTPUT
+        strict = build_playable_pak(stock, [first, second], output, preserve_slots=False)
+        assert not strict["ready"] and not output.exists()
+        assert strict["maps"][0]["unsupported"][0]["id"] == "export-test-road"
+        result = build_playable_pak(stock, [first, second], output, omit_unsupported=True, preserve_slots=False)
+        assert result["ready"] and output.is_file()
+        _, manifest = read_manifest(output)
+        assert manifest["maps"] == [{"slot": "PLACE_23", "name": first["name"]},
+                                    {"slot": "PLACE_24", "name": second["name"]}]
+        before = inspect_with_pak(original, stock, output)
+        nearest = before["slots"][0]
+        assert nearest["route"] and nearest["route"][-1]["road"] == nearest["road"]
+        assert nearest["anchor"] and nearest["distance"] >= 0
+        target = "PLACE_24" if nearest["place"] == "PLACE_23" else "PLACE_23"
+        copy = rewrite_save(original, [{"slot": nearest["slot"], "place": target}],
+                            [row["slot"] for row in before["maps"]])
+        assert len(copy) == len(original) and save.read_bytes() == original
+        after = inspect_with_pak(copy, stock, output)
+        assert after["slots"][0] == {**nearest, "place": target}
+        changed = [a for a, b in zip(after["slots"], before["slots"]) if a != b]
+        assert len(changed) == (2 if any(row["place"] == target for row in before["slots"]) else 1)
+        print(f"{target} assigned to {nearest['road']}. Route and POI anchor round-trip passed.")
+
+
+if __name__ == "__main__":
+    check(*map(Path, sys.argv[1:]))

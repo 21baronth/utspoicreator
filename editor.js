@@ -1345,33 +1345,23 @@
     status(generated.theme+" placed · seed "+generated.seed);
   };
   $("save").onclick = save;
-  const pakButton = $("export-pak"), pakDialog = $("pak-export-dialog");
-  const pakExporter = () => window.poiBrowserExport ?? window.pywebview?.api?.export_playable_pak;
-  function enablePakExport() {
-    pakButton.hidden = !pakExporter();
-  }
-  if (pakButton && pakDialog) {
-    enablePakExport();
-    window.addEventListener("pywebviewready", enablePakExport);
-    pakButton.onclick = () => {
-      pakDialog.returnValue = "";
-      pakDialog.showModal();
-    };
-    pakDialog.addEventListener("close", async () => {
-      if (pakDialog.returnValue !== "export") return;
-      pakButton.disabled = true;
-      try {
-        const result = await pakExporter()(scene, $("pak-export-combine").checked);
-        if (result.cancelled) return;
+  function setupPlaytest() {
+    const api = window.pywebview?.api;
+    if (!$("export-pak").hidden || (!window.poiPlaytest && !api?.save_workflow)) return;
+    const transport = window.poiPlaytest ?? {
+      native: true,
+      exportPak: (...args) => api.export_playable_pak(...args),
+      async request(action, payload) {
+        const result = await api.save_workflow(action, payload);
         if (result.error) throw new Error(result.error);
-        status("Playable PAK saved · " + result.places.join(", ") + " · " + result.path);
-      } catch (error) {
-        status("Playable PAK export failed · " + error.message);
-      } finally {
-        pakButton.disabled = false;
+        return result;
       }
-    });
+    };
+    const useExport = window.setupPoiSave(transport);
+    window.setupPoiExport(transport.exportPak, () => scene, useExport);
   }
+  setupPlaytest();
+  window.addEventListener("pywebviewready", setupPlaytest);
   $("undo").onclick = undo;
   $("fit").onclick = fit;
   roadPicker.onchange = roadShapePicker.onchange = draw;

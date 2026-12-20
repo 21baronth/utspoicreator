@@ -6,7 +6,7 @@ import re
 
 from PakKit import CookedBlueprint, disk_string, read_base_assets, unpack
 from cooked_properties import property_list
-from playable_pak import CONTENT, mod_index, payload_at
+from playable_pak import CONTENT, read_manifest, payload_at
 from stock_reader import exports
 
 
@@ -159,14 +159,19 @@ def read_world(data):
     return template, result, position, history
 
 
-def available_places(pak):
-    entries, _ = mod_index(pak)
+def pak_places(pak):
+    entries, manifest = read_manifest(pak)
     names = sorted({match[1] for entry in entries
                     if (match := re.fullmatch(re.escape(CONTENT) + r"_MAPS/(?:[^/]+/)*(PLACE_\d{2})\.umap", entry))
                     and 23 <= int(match[1][-2:]) <= 99 and entry[:-5] + ".uexp" in entries})
     if not names:
         raise ValueError("The selected PAK contains no complete custom PLACE_23–PLACE_99 map.")
-    return names
+    titles = {row["slot"]: row["name"] for row in manifest.get("maps", [])}
+    return [{"slot": name, "name": titles.get(name, name)} for name in names]
+
+
+def available_places(pak):
+    return [row["slot"] for row in pak_places(pak)]
 
 
 def template_headings(stock, template):
@@ -200,23 +205,30 @@ def template_headings(stock, template):
     return result
 
 
-def route_distances(stock, template, chunks, hero):
-    if hero is None:
-        return {}
+def chunk_yaws(stock, template, chunks):
     headings = template_headings(stock, template)
     if not headings:
+        return {}
+    result = {}
+    for chunk in chunks:
+        location = chunk["location"][:2]
+        closest, yaw = min(headings, key=lambda item: math.dist(item[0], location))
+        if math.dist(closest, location) <= 5:
+            result[chunk["slot"]] = yaw + 180 * chunk["flip"]
+    return result
+
+
+def road_routes(chunks, hero, yaws):
+    if hero is None:
         return {}
     origin = chunks[0]["location"]
     grid = {}
     for chunk in chunks:
         kind = re.split(r"_Biom", chunk["road"], maxsplit=1)[0]
-        if kind not in PORTS:
+        if kind not in PORTS or chunk["slot"] not in yaws:
             continue
         location = chunk["location"][:2]
-        closest, yaw = min(headings, key=lambda item: math.dist(item[0], location))
-        if math.dist(closest, location) > 5:
-            continue
-        turns = (round(yaw / 90) + 2 * chunk["flip"]) % 4
+        turns = round(yaws[chunk["slot"]] / 90) % 4
         ports = {(x, y) if turns == 0 else (-y, x) if turns == 1 else (-x, -y) if turns == 2 else (y, -x)
                  for x, y in PORTS[kind]}
         cell = tuple(round((value - start) / TILE) for value, start in zip(location, origin))
@@ -228,27 +240,84 @@ def route_distances(stock, template, chunks, hero):
     if offset > TILE * 1.75:
         return {}
     visited = {}
-    queue = [(offset, start)]
+    queue = [(offset, start, start)]
     while queue:
-        distance, cell = heapq.heappop(queue)
+        distance, cell, previous = heapq.heappop(queue)
         if cell in visited:
             continue
-        visited[cell] = distance
+        visited[cell] = (distance, previous)
         for dx, dy in grid[cell][1]:
             neighbor = (cell[0] + dx, cell[1] + dy)
             if neighbor in grid and neighbor not in visited and (-dx, -dy) in grid[neighbor][1]:
-                heapq.heappush(queue, (distance + TILE, neighbor))
-    return {grid[cell][0]["slot"]: round(distance / 100) for cell, distance in visited.items()}
+                heapq.heappush(queue, (distance + TILE, neighbor, cell))
+    result = {}
+    for cell, (distance, _) in visited.items():
+        destination = grid[cell][0]
+        route = []
+        while True:
+            route.append(road_point(grid[cell][0]))
+            if cell == start:
+                break
+            cell = visited[cell][1]
+        result[destination["slot"]] = {"distance": round(distance / 100), "route": route[::-1]}
+    return result
+
+
+def road_point(chunk):
+    x, y, _ = chunk["location"]
+    return {"road": chunk["road"], "x": round(x / 100), "y": round(y / 100)}
+
+
+def poi_anchors(stock, chunks, yaws):
+    from build_stock_tiles import read_tile
+
+    roads = {chunk["road"] for chunk in chunks if chunk["slot"] in yaws}
+    data = read_base_assets(stock, {}, select=lambda key: key.rsplit("/", 1)[-1].rsplit(".", 1)[0] in roads
+                            and key.endswith((".umap", ".uexp")))
+    anchors = {}
+    for road in roads:
+        headers = [key for key in data if key.endswith("/" + road + ".umap")]
+        if len(headers) != 1 or headers[0][:-5] + ".uexp" not in data:
+            continue
+        name = headers[0]
+        tile = read_tile(CookedBlueprint(data[name], data[name[:-5] + ".uexp"]), name, {}, {})
+        if tile and len(tile["anchors"]) == 1:
+            x, y, *_ = tile["anchors"][0]
+            anchors[road] = (x + tile["origin"][0], y + tile["origin"][1])
+    result = {}
+    for chunk in chunks:
+        if chunk["road"] not in anchors or chunk["slot"] not in yaws:
+            continue
+        x, y = anchors[chunk["road"]]
+        yaw = math.radians(yaws[chunk["slot"]])
+        c, s = math.cos(yaw), math.sin(yaw)
+        origin_x, origin_y, _ = chunk["location"]
+        result[chunk["slot"]] = {"x": round(origin_x / 100 + x * c - y * s),
+                                  "y": round(origin_y / 100 + x * s + y * c)}
+    return result
 
 
 def inspect_save(data, stock):
     template, chunks, hero, _ = read_world(data)
-    distances = route_distances(stock, template, chunks, hero)
-    slots = [{"slot": c["slot"], "road": c["road"], "place": c["place"], "distance": distances.get(c["slot"])}
-             for c in chunks if POI.fullmatch(c["place"]) and 1 <= int(c["place"][-2:]) <= 99]
+    yaws = chunk_yaws(stock, template, chunks)
+    routes = road_routes(chunks, hero, yaws)
+    assigned = [c for c in chunks if POI.fullmatch(c["place"]) and 1 <= int(c["place"][-2:]) <= 99]
+    anchors = poi_anchors(stock, assigned, yaws)
+    slots = [{"slot": c["slot"], **road_point(c), "place": c["place"],
+              "anchor": anchors.get(c["slot"]),
+              **routes.get(c["slot"], {"distance": None, "route": []})}
+             for c in assigned]
     if not slots:
         raise ValueError("This save has no assigned roadside POIs.")
     return sorted(slots, key=lambda row: (row["distance"] is None, row["distance"] or 0, row["slot"]))
+
+
+def inspect_with_pak(data, stock, pak):
+    slots = inspect_save(data, stock)
+    maps = pak_places(pak)
+    available = {row["slot"] for row in maps}
+    missing = sorted({row["place"] for row in slots if int(row["place"][-2:]) >= 23} - available)
+    return {"maps": maps, "slots": slots, "missing": missing}
 
 
 def rewrite_save(data, assignments, maps):

@@ -102,8 +102,9 @@ def read_base_assets(path, source_hashes, *, select=None):
             else:
                 data = game.read(uncompressed)
             digest = source_hashes.get(name)
-            if len(data) != uncompressed or digest is not None and hashlib.sha256(data).hexdigest() != digest:
-                raise ValueError(f"{name} does not match Steam build 24481784")
+            accepted = (digest,) if isinstance(digest, str) else digest
+            if len(data) != uncompressed or accepted is not None and hashlib.sha256(data).hexdigest() not in accepted:
+                raise ValueError(f"{name} does not match a supported game archive")
             assets[name] = data
         return assets
 

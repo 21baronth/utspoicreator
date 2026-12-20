@@ -16,11 +16,13 @@ Get the [Windows x64 build](https://github.com/21baronth/utspoicreator/releases/
 
 ## Export a playable POI
 
-1. Create a new **45 × 60 m** plane and place stock mesh buildings or props. You can also open the [Windmill Yard example](examples/Windmill%20Yard.uts-poi.json).
-2. Choose **Export Playable PAK**. Select **Include other saved POI projects** to put several POIs in one PAK. The exporter assigns slots starting at `PLACE_23` and keeps the stock POIs in the world generator.
-3. Close the game and place `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Start a new world to roll a fresh POI list. Keep the projects in the same order when re-exporting for a save that already uses them.
+1. Design on a **45 × 60 m** plane, use **Stock POIs → Edit copy**, or open the [Windmill Yard example](examples/Windmill%20Yard.uts-poi.json).
+2. Choose **Export Playable PAK**. Add saved projects and reorder them to build one named PAK with slots starting at `PLACE_23`. **Check export** lists each map, its slot, and any unsupported placements before you write the PAK.
+3. Close the game and copy `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Start a new world for natural generation, or use **Find POIs in a Save** to choose a road.
 
-Playable export targets Steam build `24481784`. The exporter supports stock static meshes on flat desert or the original terrain of PLACE_07, PLACE_10, PLACE_11 and PLACE_12. Imported interactive actors on those four templates retain their original behavior data when kept in place. Moving or adding Blueprint actors, drawing procedural streets, editing other terrain or using larger planes requires project-only saving. The new underground templates have been checked by reading the exported data back. Player traversal still needs in-game testing. Share projects so other players can export using their own installation.
+All 22 stock POIs can be used as templates. Their original heightfields and openings carry over, along with interactive actors kept at their original transforms and supported background actors such as lights and blocking volumes. To preview a generated site in game, **Export supported objects only** can omit procedural roads, new or moved Blueprint actors, and unavailable meshes. The report lists each omission and the project keeps every placement. Freehand terrain cuts, larger planes and world-tile edits remain available in projects.
+
+The PAK records each project's name. By default, re-exporting against an installed PAK made with this version keeps its named projects in their existing slots and appends new POIs. Keep the existing project names and include all of them. Older PAKs show slot IDs and require the original project order. In the browser, select the full Paks folder to check installed mods and preserve named slots.
 
 ## Underground and infrastructure
 
@@ -29,15 +31,17 @@ Playable export targets Steam build `24481784`. The exporter supports stock stat
 - Choose **Nuclear plant** for an industrial site sized to the current map. The generator looks for a clear parcel and adjusts the tower count, service buildings and equipment. Dense sites include perimeter fences with access gates.
 - Select **Power pole network**, **Train tracks & sidings** or both alongside a scenario. Choose **Infrastructure only** to extend an existing map. Power poles follow a consistent side of roads, the plant aisle, tracks or an empty map perimeter. Straight, clear runs get overhead wires when the matching stock meshes are available. Rail uses gently graded straight runs and adds passing loops where space allows. These are editable scenery meshes. They do not simulate train traffic or electricity.
 
-## Add custom POIs to an existing save
+## Find and assign custom POIs in a save
 
-In the online editor, choose **Add POIs to a Save** and select the `.sav` and the custom PAK you plan to install. Assign a custom map to a specific road slot, use **Force as first encounter** to fill the nearest slot along the roads from your saved position, or randomize the remaining custom maps across available stock slots. For the first POI of a fresh run, generate the world and save in the starting area before using the first-encounter option. At a fork, follow the route toward the road chunk shown in the editor.
+In the Windows app or browser, choose **Find POIs in a Save** and select your `.sav` and the custom PAK. The export report can open the finder with the new PAK already selected. Choose a POI by name to jump to its current road, view the route from your saved position, and see the entrance coordinates when the stock road has a single identifiable attachment point. The route estimates distance to the road chunk and lists the chunks in travel order.
 
-The editor downloads a separate edited save. Close the game, back up the original, and place the edited copy in its slot using the original filename. Keep the selected custom PAK installed. Other road assignments and saved item data are preserved, except that moving a custom POI already present swaps its original slot with the destination.
+To playtest nearby, generate a new world and save in the starting area, then use **Assign to nearest road slot**. You can also assign one POI to a specific road, fill the nearest available stock slots with remaining POIs, or distribute them at random. The editor writes a separate edited copy. Close the game, back up the original, and put the copy in its slot using the original filename. Keep the matching PAK installed. Moving a POI already in the world swaps the old and new assignments.
 
 ## Verification
 
 On Steam build `24481784`, an unmodified New Game autosave selected `PLACE_23` on `ROAD_Biom1_17` alongside five stock POIs. The isolated game had only its stock PAK and a locally exported POI PAK. A separate test streamed the custom POI and a stock POI with Tweaks and Fixes 1.23.2 and SIERRA 0.8.18 enabled. [Verification details](docs/verification.md)
+
+Version 0.10.0 reads back all 22 cooked stock templates on Steam builds `24481784` and `27473603`. The named export, road route, entrance coordinates and separate edited save were checked against an isolated game save.
 
 ## Build from source
 

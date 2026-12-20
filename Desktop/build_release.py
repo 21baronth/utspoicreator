@@ -15,11 +15,13 @@ EDITOR_FILES = (
     "index.html", "style.css", "asset-categories.js", "project.js", "nature-assets.js",
     "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "poi-generator.js",
     "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
+    "export-workflow.js", "save-workflow.js",
 )
 DESKTOP_FILES = (
     "poi_desktop.py", "playable_pak.py", "PakKit.py", "cooked_properties.py",
     "prepare_game_assets.py", "stock_reader.py", "BadgerGeometry.py", "build_catalog.py",
     "build_previews.py", "build_scene_meshes.py", "build_stock_tiles.py", "stock_materials.py",
+    "save_pois.py",
 )
 LICENSE_PACKAGES = ("bottle", "cffi", "clr-loader", "cryptography", "Pillow", "pycparser",
                     "PyInstaller", "pythonnet", "pywebview", "typing-extensions")

@@ -1,10 +1,10 @@
-UNDER the SAND POI Creator 0.9.1
+UNDER the SAND POI Creator 0.10.0
 Community Windows release
 
 Requirements
 - Windows 10 or 11 x64 with the Microsoft WebView2 Runtime installed.
 - A local copy of UNDER the SAND for the stock asset catalog and maps.
-- The stock asset pipeline targets Steam build 24481784.
+- Export templates were checked against Steam builds 24481784 and 27473603.
 
 Getting started
 1. Extract the ZIP and run POI Creator.exe.
@@ -45,17 +45,22 @@ from your own installation. Optional add-on vehicle previews are excluded
 from this community package.
 
 Playable PAK export
-Start with a new 45 x 60 m plane and place stock mesh buildings or props.
-Choose Export Playable PAK and save the generated PAK. With the game closed,
-place it beside the stock PAK in UnderTheSandREDUX\Content\Paks. Existing
-stock POIs remain eligible and new world generation can select the added POI.
-Use Include other saved POI projects to build one PAK with multiple POIs.
-Keep the same project order on re-export if a save already refers to those POIs.
-Stock underground terrain 07, 10, 11 and 12 can also be used. Keep interactive
-actors at their original transforms. Traversal still needs in-game testing.
-Road tools, new Blueprint actors, stock world tile edits and larger planes
-need additional export support. The game archive and saves are read-only
-to the editor. Share JSON projects for others to build from their own game.
+Use a new 45 x 60 m plane or edit a copy of any of the 22 stock POIs.
+Choose Export Playable PAK, add other saved projects to the lineup and run
+Check export. The report shows the names, map IDs and unsupported placements.
+Export supported objects only makes a mesh-only playtest when the design has
+procedural roads or unsupported actors. Stock terrain and openings copy over.
+With the game closed, copy the generated file beside the stock PAK in
+UnderTheSandREDUX\Content\Paks. Keep the existing project names if re-exporting
+an installed named PAK. Older PAKs require the original project order.
+
+Find POIs in a Save
+Open a saved game and the exported PAK, or open the finder from the export
+report. Choose a POI to see its current road, approximate driving route and
+entrance coordinates when known. To place one near the starting area, generate
+a world, save there and use Assign to nearest road slot. Save an edited copy.
+Close the game, back up the original save and put the edited copy in its slot
+using the original filename. Keep the matching PAK installed.
 
 Troubleshooting and removal
 Setup writes a log to %LOCALAPPDATA%\UTS POI Creator\setup.log. The first
