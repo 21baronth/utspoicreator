@@ -13,7 +13,8 @@ def clear_road_grass(c, components, surfaces):
     for panel in surfaces:
         angle = math.radians(panel["yaw"])
         dx, dy = math.cos(angle), math.sin(angle)
-        half, wide = panel["scaleX"] * 2.5, panel["scaleY"] * 5
+        half = panel["scaleX"] * 2.5 * math.cos(math.radians(panel.get("pitch", 0)))
+        wide = panel["scaleY"] * 5
         x = panel["x"] + 22.5 - half * dx
         y = panel["y"] + 30 - half * dy
         radius = math.hypot(half, wide) + 2
@@ -47,9 +48,11 @@ def panel(road, x, y, turn, length, width, paint, lift=0):
     yaw = math.radians(road["yaw"])
     c, s = math.cos(yaw), math.sin(yaw)
     # Stock bounds run from -5 to 0 along local X and -5 to 5 along Y.
+    # The pivot is the high-X end. Compensate for pitch to keep the projected length.
+    slope = road.get("grade", 0) / 100
     return (dict(asset=asset, x=road["x"] + c*x - s*y, y=road["y"] + s*x + c*y,
-                 z=road["z"] + .04 + lift, yaw=road["yaw"] + turn, scale=1,
-                 scaleX=length/5, scaleY=width/10),
+                 z=road["z"] + x*slope + .04 + lift, yaw=road["yaw"] + turn, scale=1,
+                 pitch=math.degrees(math.atan(slope)), scaleX=length*math.hypot(1, slope)/5, scaleY=width/10),
             DIRT if road.get("roadType") == "dirt" else None)
 
 
@@ -66,10 +69,11 @@ def bend(road, sign):
     for i in range(count):
         t = -angle + (i+1) * 2 * half_step
         heading = -sign * (t-half_step)
-        extra = overhang if i < count-1 else 0
+        # At the two tangent points cover the wedge against a joining straight too.
+        extra = overhang
         x = radius * math.sin(t) + extra * math.cos(heading)
         y = sign * radius * (math.cos(t)-math.cos(angle)) + extra * math.sin(heading)
-        yield panel(road, x, y, math.degrees(heading), chord + extra + (overhang if i else 0),
+        yield panel(road, x, y, math.degrees(heading), chord + extra + overhang,
                     width, True, .004 * (i % 2))
 
 
@@ -82,8 +86,11 @@ def panels(road, uneven=False):
         raise ValueError("Use a standard road type and scale")
     if shape not in ("straight", "tee", "cross", "left", "right"):
         raise ValueError("Choose a supported road shape")
+    grade = road.get("grade", 0)
+    if type(grade) not in (float, int) or not -30 <= grade <= 30 or grade and (shape != "straight" or road.get("drape")):
+        raise ValueError("Use a straight road for grades up to 30%")
     if road.get("pitch") or road.get("roll") or uneven and road.get("drape"):
-        raise ValueError("A sloped or terrain-following road needs a flat surface for export")
+        raise ValueError("Use Grade road on a sculptable plane or use a fixed road height before export")
 
     if shape in ("left", "right"):
         yield from bend(road, 1 if shape == "left" else -1)

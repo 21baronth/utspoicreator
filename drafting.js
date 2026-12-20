@@ -107,7 +107,8 @@ const poiDraft=(()=>{
       updateCamera(view);
       const anchor=ghost||selected,kind=poiSpawn.kind(anchor?.asset);
       const rings=clearance&&!measuring&&poiSpawn.rings[kind];
-      if(!rings&&!measuring&&!options.some(active)){overlay.hidden=true;return;}
+      const road=anchor?.asset===poiProject.street&&!measuring;
+      if(!rings&&!road&&!measuring&&!options.some(active)){overlay.hidden=true;return;}
       overlay.hidden=false;
       const w=overlay.clientWidth,h=overlay.clientHeight,d=Math.min(2,devicePixelRatio);
       if(!w||!h)return;
@@ -163,6 +164,23 @@ const poiDraft=(()=>{
           for(const poly of polygons)path(poly.map(([x,y])=>({x,y,z:o.z+.09})),"#ff6959",[],"#ff553840");
         }
       }
+      if(road){
+        const ends=poiRoads.ends(anchor);
+        for(const [i,p] of ends.entries()){
+          if(anchor.drape)p.z=api.height(p);
+          const pos=project(p);
+          if(!pos || pos[0]<0 || pos[1]<0 || pos[0]>w || pos[1]>h)continue;
+          const joined=!!poiRoads.nearest(objects,p,.02,anchor);
+          const color=joined?"#78e3c4":"#ffcd6d";
+          ctx.fillStyle=color;ctx.strokeStyle="#102338";ctx.lineWidth=2;
+          ctx.beginPath();ctx.arc(...pos,5,0,Math.PI*2);ctx.fill();ctx.stroke();
+          if(anchor.length>=.5){
+            const center=project(anchor),right=center && pos[0]>=center[0],down=center && pos[1]>center[1];
+            const dx=view&&center ? (right?1:-1)*Math.max(0,100-Math.abs(center[0]-pos[0])) : 0;
+            label(pos[0]+dx,pos[1]+(down?10:-31),String.fromCharCode(65+i)+"  "+p.z.toFixed(2)+" m",color);
+          }
+        }
+      }
       const nearby=new Set(),blockedRadii=new Set();
       if(rings){
         for(const o of scene.objects){
@@ -215,7 +233,7 @@ const poiDraft=(()=>{
     }
     return {paint,point,stop,measure,choose,markerAt,measuring:()=>measuring,blue:()=>blue&&enabled(),
       reset(){blue=false;stop();overlay.hidden=true;},
-      issues(rows){problems=new Set(rows.filter(r=>/overlap|crosses|duplicate|beyond/i.test(r.message)).map(r=>r.id));}
+      issues(rows){problems=new Set(rows.filter(r=>/overlap|crosses|duplicate|beyond|road buried|road above|steep road/i.test(r.message)).map(r=>r.id));}
     };
   }
   return {setup,distance};

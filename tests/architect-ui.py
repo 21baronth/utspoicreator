@@ -75,6 +75,14 @@ def check(entry):
             js("press('filters');pick('shelf','set:Stops');cards()[0].querySelector('.asset').focus()")
             wait("cards().length===1 && !el('asset-tip').hidden")
             js("press('fit');dropCenter('map3d')")
+            js("""
+              window.roadAction=label=>[...el('details').querySelectorAll('button')].find(b=>b.textContent===label).click();
+              roadAction('Level foundation');true
+            """)
+            assert js("el('grade-dialog').open && el('grade-b').parentElement.hidden")
+            js("el('grade-a').value='1.20';press('grade-apply')")
+            assert js("poiWorkshopProject.snapshot().sculpt.some(z=>z===120)")
+            js("press('undo')")
             for view in ("perspective", "top", "blueprint"):
                 if view != "perspective":
                     js(f"pick('camera-view','{view}');dropCenter('map')")
@@ -186,6 +194,22 @@ def check(entry):
             js("sc('back');sf('filter').value='walk';sf('filter').onchange()")
             assert js("sf('roads').children.length===1 && sf('bundle').hidden && sf('download').disabled")
             js("sc('close')")
+            js("""
+              pick('camera-view','top');press('street');press('road-chain');press('road-angle');
+              window.roadPoint=(x,y)=>{
+                const r=el('map').getBoundingClientRect();
+                el('map').dispatchEvent(new PointerEvent('pointerdown',{
+                  bubbles:true,button:0,clientX:r.left+r.width/2+x,clientY:r.top+r.height/2+y
+                }));
+              };
+              roadPoint(-65,-50);roadPoint(45,-50);roadPoint(45,60);
+              press('road-finish');roadAction('Grade road');true
+            """)
+            assert js("el('grade-dialog').open && !el('grade-join').parentElement.hidden")
+            js("el('grade-b').value='1';press('grade-join');press('grade-apply')")
+            assert js("poiWorkshopProject.snapshot().objects.at(-1).grade>0")
+            js("press('undo');press('undo');press('undo');pick('camera-view','perspective')")
+            assert js("snapshot()===baseline")
             js("window.beforeSwitch=snapshot();press('arch-theme');press('arch-library')")
             for name in ("classic", "studio", "canvas", "survey", "architect"):
                 js(f"layout('{name}')")
@@ -235,7 +259,7 @@ def check(entry):
         webview.start(exercise, gui="edgechromium", private_mode=True, storage_path=profile)
     if errors:
         raise AssertionError(errors[0])
-    print("Architect library, viewport, spawners, export lineup, save finder handoff and compact panels passed.")
+    print("Architect library, viewport, terrain, roads, spawners, export lineup, save finder handoff and compact panels passed.")
 
 
 if __name__ == "__main__":

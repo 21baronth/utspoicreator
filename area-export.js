@@ -18,7 +18,7 @@
     }
     if (end-start < .1) return null;
     const shift = (start+end)/2;
-    return {...o, x:o.x+shift*dx, y:o.y+shift*dy, length:end-start};
+    return {...o, x:o.x+shift*dx, y:o.y+shift*dy, z:o.z+shift*(o.grade??0)/100, length:end-start};
   }
 
   function extract(scene, center, name, assets) {

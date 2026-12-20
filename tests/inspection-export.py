@@ -1,5 +1,6 @@
 """Run with a local stock PAK. Uses private temporary files and never starts the game."""
 import sys
+import math
 import tempfile
 from pathlib import Path
 
@@ -22,12 +23,36 @@ def check(stock):
     assert len(pieces) == 4
     assert [round(p["y"]) for p, _ in pieces] == [-5, 0, 5, 10]
     assert all(abs(p["x"]) < 1e-6 and p["scaleY"] == .6 for p, _ in pieces)
+    for grade in (-30, -8, 10, 30):
+        pitched = list(panels(dict(road, grade=grade), uneven=True))
+        previous = .04 - grade/10
+        for part, _ in pitched:
+            pitch = math.radians(part["pitch"])
+            length = 5 * part["scaleX"]
+            assert math.isclose(length * math.cos(pitch), 5)
+            assert abs(part["z"] - length * math.sin(pitch) - previous) < 1e-6
+            previous = part["z"]
+        assert abs(previous - (.04 + grade/10)) < 1e-6
+    for invalid in [dict(grade=31), dict(grade=2, roadShape="tee"), dict(grade=-5, drape=True)]:
+        try:
+            list(panels(dict(road, **invalid)))
+        except ValueError:
+            continue
+        raise AssertionError("Invalid road passed export checks")
     assert len(list(panels(dict(road, roadShape="cross")))) == 5
     left, right = [list(panels(dict(road, roadShape=shape))) for shape in ("left", "right")]
     assert len(left) == len(right) >= 12
     for (a, _), (b, _) in zip(left, right):
         assert abs(a["x"]+b["x"]) < 1e-6 and abs(a["y"]-b["y"]) < 1e-6
-    assert abs(left[-1][0]["x"]) < 1e-6 and left[-1][0]["y"] == 10
+    # The terminal panels overlap a tangent straight by half the width times
+    # tan(half a chord angle). Recover the design ends before checking positions.
+    extra = road["width"]/2 * math.tan(math.pi/(4*len(left)))
+    for bend in (left, right):
+        for part, sign in [(bend[0][0], -1), (bend[-1][0], 1)]:
+            angle = math.radians(part["yaw"])
+            shift = extra if sign > 0 else part["scaleX"]*5 - extra
+            assert abs(part["x"] - shift*math.cos(angle)) < 1e-6
+            assert abs(part["y"] - shift*math.sin(angle) - sign*10) < 1e-6
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / OUTPUT
         preview = dict(view="camera", camera=dict(x=1, y=-20, z=3, yaw=90, pitch=-8), light="low")

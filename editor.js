@@ -167,26 +167,47 @@
     return tile ? view.pointOnTerrain(tile,x,y) : view.pointOnPlane(x,y);
   }
   const titleOf = obj => obj.asset === STREET ? roadTypes[obj.roadType ?? "street"].name : byId.get(obj.asset)?.name || obj.asset.split(".").pop();
+  function roadPoint(point) {
+    const end=$("road-join").checked && poiRoads.nearest(scene.objects,point,.85);
+    if(end && inside(end))return {x:end.x,y:end.y,z:end.road.drape?terrainHeight(end):end.z,joined:true};
+    const p=snap(point);
+    if(streetStart && $("road-angle").checked){
+      const dx=p.x-streetStart.x,dy=p.y-streetStart.y;
+      const angle=Math.round(Math.atan2(dy,dx)*4/Math.PI)*Math.PI/4;
+      const u=Math.cos(angle),v=Math.sin(angle);
+      const limit=(n,d,size)=>Math.abs(d)<1e-9 ? Infinity : (Math.sign(d)*size/2-n)/d;
+      const length=Math.min(dx*u+dy*v,limit(streetStart.x,u,scene.plane.width),limit(streetStart.y,v,scene.plane.depth));
+      p.x=clamp(streetStart.x+length*u,-scene.plane.width/2,scene.plane.width/2);
+      p.y=clamp(streetStart.y+length*v,-scene.plane.depth/2,scene.plane.depth/2);
+    }
+    return p;
+  }
   function streetBetween(start, end) {
     const dx = end.x-start.x, dy = end.y-start.y;
     const roadType = roadPicker.value, roadShape = roadShapePicker.value;
-    return {asset: STREET, x: (start.x+end.x)/2, y: (start.y+end.y)/2, z: terrainHeight({x:(start.x+end.x)/2,y:(start.y+end.y)/2}), scale: 1,
-            yaw: Math.atan2(dy,dx)*180/Math.PI, length: Math.hypot(dx,dy), width: roadTypes[roadType].width, roadType, roadShape};
+    const x=(start.x+end.x)/2,y=(start.y+end.y)/2,length=Math.hypot(dx,dy);
+    const grade=length && start.joined && end.joined ? (end.z-start.z)*100/length : 0;
+    return {asset:STREET,x,y,z:grade?(start.z+end.z)/2:start.z??end.z??terrainHeight({x,y}),scale:1,
+      grade,yaw:Math.atan2(dy,dx)*180/Math.PI,length,roadType,roadShape,
+      width:$("road-width").checkValidity()?+$("road-width").value:roadTypes[roadType].width};
   }
   function previewPlacement() {
     if (!active || !hover || !inside(hover)) return null;
-    const point = snap(hover);
+    const point = active===STREET ? roadPoint(hover) : snap(hover);
     if (active !== STREET) {
       const ghost={asset:active,...point,z:terrainHeight(point),yaw:heldYaw,scale:1};
       ghost.z=snappedZ(ghost);
       return Number.isFinite(ghost.z) ? ghost : null;
     }
     const road = streetBetween(streetStart || point, point);
+    $("road-readout").textContent=(point.joined?"End snapped · ":"")+(streetStart ?
+      road.length.toFixed(2)+" m · "+road.yaw.toFixed(1)+"° · "+road.grade.toFixed(1)+"% grade":
+      "X "+point.x.toFixed(2)+" · Y "+point.y.toFixed(2)+" m");
     return road.length >= .1 ? road : {...road, length: .25, width: .25, roadShape: "straight"};
   }
   function placeAt(point) {
     if (!point || !inside(point)) return;
-    const snapped = snap(point);
+    const snapped = active===STREET ? roadPoint(point) : snap(point);
     if (active !== STREET) {
       if (room && byId.get(active)?.category==="Buildings") return status("Exit Interior to place buildings");
       const z=snappedZ({asset:active,...snapped,z:terrainHeight(snapped),yaw:heldYaw,scale:1});
@@ -194,6 +215,7 @@
       add(active, snapped, {z, yaw: heldYaw, scale: 1});
       return;
     }
+    if (!$("road-width").reportValidity())return;
     if (!streetStart) {
       streetStart = snapped;
       hover = point;
@@ -206,8 +228,11 @@
       status("Choose a different endpoint");
       return;
     }
-    streetStart = null;
-    active = null;
+    if(Math.abs(road.grade)>30 || (road.grade && road.roadShape!=="straight"))
+      return status("Use a straight road at up to 30% grade or turn off Snap ends.");
+    const chain=$("road-chain").checked;
+    streetStart = chain?{...snapped,z:road.z+road.grade*road.length/200,joined:true}:null;
+    if (!chain)active=null;
     add(STREET, {x: road.x, y: road.y}, road);
     hint();
     draw();
@@ -444,7 +469,8 @@
       panel.scrollTop=0;
       panel.dataset.selection=selected||"";
     }
-    $("arch-properties").textContent=poiSpawn.kind(obj?.asset)&&chosen().every(o=>poiSpawn.kind(o.asset))?"Spawner inspector":"Properties";
+    $("arch-properties").textContent=obj?.asset===STREET && selection.size===1?"Road inspector":
+      poiSpawn.kind(obj?.asset)&&chosen().every(o=>poiSpawn.kind(o.asset))?"Spawner inspector":"Properties";
     if (!obj) {
       panel.replaceChildren(node("p", "Click to select · Shift-click to add · Shift-drag a box · Alt-click for one group member."));
       return;
@@ -465,6 +491,7 @@
     panel.replaceChildren();
     spawnFeedback=spawns.panel(panel,[obj],spawnReport);
     if(!spawnFeedback)panel.append(node("h2", titleOf(obj)), node("small", obj.asset === STREET ? "Road segment" : obj.asset, "path"));
+    if(obj.asset===STREET)roadInspector(panel,obj);
     const fields = [
       ["x", "X (m)", -scene.plane.width / 2, scene.plane.width / 2],
       ["y", "Y (m)", -scene.plane.depth / 2, scene.plane.depth / 2],
@@ -520,25 +547,13 @@
           obj[key] = input.valueAsNumber;
           dirty = true;
           if(spawnFeedback)spawnFeedback(spawns.scan());
+          if(obj.asset===STREET)properties();
           draw();
         };
         label.append(input);
         row.append(label);
       }
       panel.append(row);
-    }
-    if (obj.asset === STREET) {
-      const label = node("label", "Road shape"), picker = node("select");
-      addRoadShapeOptions(picker);
-      picker.value = obj.roadShape ?? "straight";
-      picker.onchange = () => {
-        remember("road shape edit");
-        obj.roadShape = picker.value;
-        dirty = true;
-        draw();
-      };
-      label.append(picker);
-      panel.append(label);
     }
     const actions = node("div", undefined, "actions");
     const copy = node("button", "Duplicate"), remove = node("button", "Delete");
@@ -569,6 +584,8 @@
         status(titleOf(obj)+" rests on "+titleOf(result.support));
       };
       actions.append(ground, rest);
+      if(byId.get(obj.asset).category==="Buildings" && poiSculpt.eligible(scene) && !room && !(workZ<0))
+        actions.append(actionButton("Level foundation",()=>openGrade(obj)));
     }
     actions.append(copy, remove);
     panel.append(actions);
@@ -588,7 +605,7 @@
   }
   function add(asset, point, from, action = "placement") {
     const obj = {id: crypto.randomUUID(), asset, ...point, z: from.z, yaw: from.yaw, scale: from.scale};
-    if (asset === STREET) Object.assign(obj, {length: from.length, width: from.width, roadType: from.roadType ?? "street", roadShape: from.roadShape ?? "straight", ...(from.drape ? {drape:true} : {})});
+    if (asset === STREET) Object.assign(obj, {length: from.length, width: from.width, roadType: from.roadType ?? "street", roadShape: from.roadShape ?? "straight", ...(from.drape ? {drape:true} : {}), ...(from.grade?{grade:from.grade}:{})});
     if (asset !== STREET) {
       if (from.pitch !== undefined) obj.pitch=from.pitch;
       if (from.roll !== undefined) obj.roll=from.roll;
@@ -619,6 +636,8 @@
       "Drag placements to move · Right-drag to pan · Wheel to zoom";
     updateUndo();
     $("street").setAttribute("aria-pressed", String(active === STREET));
+    $("road-bar").hidden=active!==STREET;
+    $("road-readout").textContent="";
     if (walking) $("hint").textContent="WASD move · Drag to look · Q/E height · Shift faster · Esc to exit";
     else if (stamp) $("hint").textContent="Click to place "+stamp.name+" · R to rotate · Esc to cancel";
     else if (lineMode) $("hint").textContent=(lineMode.start ? "Click the end of the line" : "Click the start of the line")+" · R to rotate · Esc to cancel";
@@ -793,6 +812,7 @@
       if (tile) poiStock.drawPlan(ctx,tile,x,y,width*zoom,depth*zoom);
       poiTerrain.drawMask(ctx,scene,x,y,width*zoom,depth*zoom);
     }
+    if(!$("sculpt-bar").hidden && $("slope-map").checked)poiSculpt.slopes(ctx,terrainScene().sculpt,x,y,zoom);
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, width*zoom, depth*zoom); ctx.clip();
     ctx.strokeStyle = plan?"#bce6ff36":"#e4c39126";
@@ -1493,7 +1513,10 @@
   $("undo").onclick = undo;
   $("redo").onclick = redo;
   $("fit").onclick = fit;
-  roadPicker.onchange = roadShapePicker.onchange = draw;
+  roadPicker.onchange=()=>{ $("road-width").value=roadTypes[roadPicker.value].width; draw(); };
+  roadShapePicker.onchange=draw;
+  $("road-bar").oninput=draw;
+  $("road-finish").onclick=()=>select(selected);
   $("street").onclick = () => {
     drafting.stop();
     if(view?.elevation())drafting.choose("perspective");
@@ -1651,6 +1674,87 @@
     select(null);
     status(workZ===null ? "Showing all levels" : "Working floor "+workZ+" m. Choose All levels to see the entire scene.");
   };
+  function openGrade(obj,corner=null){
+    if(!poiSculpt.eligible(scene) || room || workZ<0)return status("Use an open 45 × 60 m desert plane without openings.");
+    const road=obj.asset===STREET;
+    const draft=corner?{...scene,objects:[...scene.objects.map(o=>corner.trimmed.find(t=>t.id===o.id)??o),obj]}:scene;
+    poiGrading.open(draft,obj,byId,(result,follow)=>commit(corner?"Round corner":road?"Grade road":"Level foundation",()=>{
+      const before=stockTile();
+      if(result.grid.some(Boolean))scene.sculpt=result.grid;
+      else delete scene.sculpt;
+      Object.assign(obj,result.placement);
+      for(const {other,placement} of result.linked)Object.assign(other,placement);
+      if(corner){
+        for(const t of corner.trimmed)Object.assign(scene.objects.find(o=>o.id===t.id),t);
+        scene.objects.push(obj);
+      }
+      if(follow){
+        const after=stockTile();
+        for(const o of scene.objects){
+          if(o===obj||o.locked||o.asset===STREET)continue;
+          const delta=(poiStock.height(after,o.x,o.y)??0)-(poiStock.height(before,o.x,o.y)??0);
+          if(delta)o.z=Math.round((o.z+delta)*10000)/10000;
+        }
+      }
+    },[obj.id]),!!corner);
+  }
+  function updateRoadInfo(obj){
+    const info=$("road-info");
+    if(!info)return;
+    const ends=poiRoads.ends(obj), tile=stockTile();
+    const {above,below}=poiRoads.clearance(obj,tile);
+    info.textContent=obj.drape?"Following terrain · Grade before exporting uneven roads.":
+      "A "+ends[0].z.toFixed(2)+" m → B "+ends[1].z.toFixed(2)+" m · "+(obj.grade??0).toFixed(1)+"%"+
+      (below>.10?" · Buried up to "+below.toFixed(2)+" m":"")+
+      (above>.20?" · Above ground up to "+above.toFixed(2)+" m":"");
+  }
+  function roadInspector(panel,obj){
+    const picks=node("div",undefined,"pair"), actions=node("div",undefined,"road-actions");
+    for(const [key,title,options] of [["roadType","Surface",roadTypes],["roadShape","Shape",roadShapes]]){
+      const label=node("label",title),input=node("select");
+      for(const [value,entry] of Object.entries(options))input.add(new Option(entry.name??entry,value));
+      input.value=obj[key]??(key==="roadType"?"street":"straight");
+      input.onchange=()=>commit("Change road "+title.toLowerCase(),()=>{
+        obj[key]=input.value;
+        if(key==="roadShape" && input.value!=="straight")delete obj.grade;
+      });
+      label.append(input);picks.append(label);
+    }
+    const info=node("small");info.id="road-info";
+    panel.append(picks,info,actions);updateRoadInfo(obj);
+    const grading=actionButton("Grade road",()=>openGrade(obj),true);
+    grading.disabled=!poiSculpt.eligible(scene)||!!room||workZ<0;
+    grading.title=grading.disabled?"Requires a 45 × 60 m desert plane without openings":"Preview cut, fill and shoulders";
+    actions.append(grading,actionButton(obj.drape?"Fixed height":"Follow terrain",()=>{
+      const height=terrainHeight(obj);
+      commit("Road surface",()=>{
+        obj.drape=!obj.drape;obj.z=obj.drape?0:height;delete obj.grade;
+      });
+    }));
+    if((obj.roadShape??"straight")==="straight" && obj.length>=.2 && poiRoads.split(obj).every(inside))
+      actions.append(actionButton("Split in half",()=>{
+        const [a,b]=poiRoads.split(obj);b.id=crypto.randomUUID();
+        commit("Split road",()=>{Object.assign(obj,a);scene.objects.push(b);},[b.id]);
+      }));
+    for(const [i,p] of poiRoads.ends(obj).entries()){
+      if(!inside(p))continue;
+      const corner=poiRoads.corner(scene.objects,obj,i);
+      if(corner && !grading.disabled && inside(corner.bend) && corner.trimmed.every(inside)){
+        actions.append(actionButton("Round "+String.fromCharCode(65+i),()=>{
+          corner.bend.id=crypto.randomUUID();
+          openGrade(corner.bend,corner);
+        }));
+      }
+      actions.append(actionButton("Extend "+String.fromCharCode(65+i),()=>{
+        if(view?.elevation())drafting.choose("perspective");
+        select(null);active=STREET;
+        roadPicker.value=obj.roadType??"street";roadShapePicker.value="straight";
+        $("road-width").value=obj.width;
+        streetStart={...p,z:obj.drape?terrainHeight(p):p.z,joined:true};
+        hint();draw();
+      }));
+    }
+  }
   poiSculpt.install({
     scene:()=>scene, status,draw,ready:()=>!walking&&!room&&!(workZ<0),
     clearSelection:()=>select(null),height:terrainHeight,

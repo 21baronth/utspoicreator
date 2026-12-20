@@ -64,7 +64,7 @@
     const {width,depth}=scene.plane;
     const isRoad=o=>o.asset===poiProject.street;
     const ids=new Set(entries.map(o=>o.id));
-    const tile=poiStock.get(scene.stockTile);
+    const tile=scene.sculpt?poiSculpt.tile(scene):poiStock.get(scene.stockTile);
     const openings=scene.holes ?? tile?.holes;
     const supports=[], elevated=[];
     const span=poly=>{
@@ -77,7 +77,7 @@
       const a=assets.get(o.asset);
       if (!a && !isRoad(o)) { issue(o,"Missing asset","Error"); continue; }
       if (o.owner && !ids.has(o.owner)) issue(o,"Interior has no parent building");
-      const signature=[o.asset,o.x,o.y,o.z,o.yaw%360,o.pitch||0,o.roll||0,...poiProject.scaleOf(o),o.roadType,o.roadShape,o.width,o.length].join("|");
+      const signature=[o.asset,o.x,o.y,o.z,o.yaw%360,o.pitch||0,o.roll||0,...poiProject.scaleOf(o),o.roadType,o.roadShape,o.width,o.length,o.grade||0,!!o.drape].join("|");
       if (seen.has(signature)) issue(o,"Duplicate placement");
       seen.set(signature,o.id);
       const polys=isRoad(o) ? poiGenerator.strips(o) : [poiGenerator.footprint(o,assets)];
@@ -87,7 +87,15 @@
         const [z0,z1]=poiProject.placementBounds(a.bounds,o)[2];
         buildings.push({o,...span(polys[0]),low:o.z+z0/100,high:o.z+z1/100});
       }
-      if (isRoad(o)) roads.push({o,segments:polys.map(span)});
+      if (isRoad(o)) {
+        roads.push({o,segments:polys.map(span)});
+        if(!o.drape){
+          const {above,below}=poiRoads.clearance(o,tile);
+          if(below>.10)issue(o,"Road buried by up to "+below.toFixed(2)+" m. Review the road grade.");
+          if(above>.20)issue(o,"Road above ground by up to "+above.toFixed(2)+" m. Check its supports.");
+          if(Math.abs(o.grade??0)>12)issue(o,"Steep road grade. Test the approach in game.");
+        }
+      }
       if (!isRoad(o) && a.bounds) {
         const [z0,z1]=poiProject.placementBounds(a.bounds,o)[2];
         const shape={o,...span(polys[0]),low:o.z+z0/100,high:o.z+z1/100};

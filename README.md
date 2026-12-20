@@ -6,7 +6,7 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.17.0** · [Pick a road and prepare a checkpoint](#pick-a-road-and-prepare-a-checkpoint) in the interactive save finder. Review road swaps and spawns, then download a repeatable playtest ZIP. On Windows, [launch the latest export](#launch-the-exported-poi-on-windows) in a temporary game copy. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
+**New in v0.18.0** · [Draw and grade roads](#draw-and-grade-roads), round corners, level building foundations and inspect slopes. Try [Hillside Bend](examples/Hillside%20Bend.uts-poi.json) to see a pair of inclines meeting a level curve. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
 
 **[Baron's POI Creator - Under the Sand Edition · Field Guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf)** · Illustrated PDF, 24 pages. Follow Roadside Diner from layout to F6 testing, export a playable PAK, find your POI in a save and refresh missing spawns. Includes a measured site plan, marker spacing diagrams and a clickable troubleshooting index.
 
@@ -108,7 +108,27 @@ To repair an empty POI, open the save and its PAK, select the POI and click **Re
 
 The PAK records each project's name. By default, re-exporting against an installed PAK made with this version keeps its named projects in their existing slots and appends new POIs. Keep the existing project names and include all of them. Older PAKs show slot IDs and require the original project order. In the browser, select the full Paks folder to check installed mods and preserve named slots.
 
-## Sculpt a hill (0.10.0)
+## Draw and grade roads
+
+Open [Hillside Bend](examples/Hillside%20Bend.uts-poi.json), select the curve and choose **Grade road**. Lower the bend from 2.40 m to 1.40 m and enable **Match adjoining straight roads**. Compare the cut and fill and click **Apply grade**. Both approaches become gentler while their far ends stay fixed. **Ctrl+Z** restores all three segments and the terrain together.
+
+### Lay out a road
+
+1. In **Roads**, choose the surface and shape, then **Draw road**. Set a width and click the start and end. The readout shows length, heading and grade. For bends, length measures the straight distance between ends.
+2. **Snap ends** picks a visible road endpoint within 0.85 m, including junction arms. This takes priority over grid snap and the **45°** angle constraint. **Chain** keeps the last end as your next start. Choose **Done** to finish.
+3. Select a segment to change its surface or shape, extend a labeled endpoint, or split a straight in half. Splitting preserves the slope. Changing to a bend or junction levels the segment at its center height.
+4. **Round A** or **Round B** appears where two unlocked, fixed-height straights of the same width and surface meet at a right angle. They need a shared elevation, room to trim the approaches and no third branch at that end. Preview the new bend before applying. Use a T or four-way junction for crossings.
+
+### Shape the roadbed
+
+On a **45 × 60 m desert plane without openings**, select a road and choose **Grade road**. Straight segments take start and end heights in metres. Use **Sample ends** to read the terrain or **Level at center** for a flat bed. Curves and junctions take one level. **Match adjoining straight roads** adjusts the immediately connected, visible and unlocked fixed-height straights. Check transitions where several roads overlap.
+
+- **Shoulder** extends the bed beyond the pavement. **Blend** controls the transition into existing ground. The preview estimates cut and fill from the one-metre height grid. The outer border remains at 0 m.
+- Select a building and choose **Level foundation** to level its footprint and set the base height. Optional object adjustment moves unlocked non-road placements by the height change at each pivot. Check groups, interiors and entrances afterward.
+- **Validate** flags sampled sections more than 10 cm below ground or 20 cm above it, and grades above 12%. The editor limits grades to 30%. These are editing thresholds. Check road clearance and drivability in game.
+- **Follow terrain** is a preview on uneven ground. Apply a grade on a sculptable plane to export pitched stock panels, or use **Fixed height** and check clearance. Reapply grading after moving or resizing the road. Terrain edits stay where you applied them.
+
+## Sculpt a hill
 
 1. Start a blank **45 × 60 m** desert plane and click **Sculpt**. Stock tiles and underground openings are separate workflows.
 2. Choose **Raise**, set radius to 8 m, strength to 200 cm and falloff to 100%. Click once near the middle for a two-metre hill. Drag to extend a ridge. Switch to **Smooth** for softer edges. The outer row stays level.
@@ -116,7 +136,9 @@ The PAK records each project's name. By default, re-exporting against an install
 4. By default each unlocked object moves by the height change at its pivot. Turn this off for buildings or grouped furnishings that must keep a fixed elevation. Check foundations and entrances manually. Click **Done** to resume placement. Ctrl+Z undoes a stroke, and Reset terrain restores the whole plane.
 5. Save the project before exporting. Version 1 JSON stores an optional 46 × 61 grid in centimetres with a ±20 m limit. Use this or a newer compatible editor to reopen it.
 
-**Experimental PAK export.** The exporter writes the stock PLACE_08 landscape height textures and PhysX collision samples. Test a fresh world separately before using an edited save. In-game driving, walking, lighting and distant LOD transitions still need verification. Painted openings cannot be combined with sculpting.
+**Level rectangle** uses two opposite corners and the target height. The feather distance is radius times falloff. **Terrace** rounds heights toward the selected step. Use **[** and **]** to adjust the radius in half-metre steps. **Slope map** switches to Top view and colors the steepest triangle per metre from yellow at 8% to orange at 15% and red at 30%. The brush readout shows local slope, rectangle size or ramp grade.
+
+**Experimental PAK export.** The exporter writes the stock PLACE_08 landscape height textures and PhysX collision samples. Hillside Bend was visually checked in the F6 flying preview. Curves use overlapping panels. Inspect seams and test driving, walking and distant transitions in your own layout. Painted openings cannot be combined with sculpting.
 
 ## Underground and infrastructure
 

@@ -704,3 +704,45 @@ body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;c
   #save-pois-roads{max-height:180px}
   #save-pois-dialog .pak-bottom{gap:4px}
 }
+
+/* Road layout and local grading */
+#road-bar:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:6px 12px;border-block:1px solid var(--line);background:var(--panel);font-size:12px}
+#road-bar label,#grade-dialog label:has([type=checkbox]){display:flex;align-items:center;gap:5px}
+#road-bar input,#grade-dialog [type=checkbox]{width:auto;margin:0;accent-color:var(--gold)}
+#road-bar #road-width{width:68px;padding:4px}
+#road-readout{font:12px Consolas,monospace;color:var(--gold)}
+#road-finish{padding:5px 9px}
+#road-info{display:block;color:var(--green);line-height:1.5;font-variant-numeric:tabular-nums}
+.road-actions{display:flex;flex-wrap:wrap;gap:5px;margin-block:8px}
+#details .road-actions button{padding:5px 8px;flex:auto;font-size:12px}
+#details:has(#road-info) select{min-width:0;font-size:12px;padding:5px}
+#grade-dialog{width:min(776px,96vw);max-height:94vh;overflow:auto;padding:0;font-size:13px}
+#grade-dialog [hidden],#sculpt-bar [hidden]{display:none!important}
+#grade-dialog h2{font-size:18px}
+#grade-dialog :is(button,small){font-size:12px}
+#grade-dialog small{line-height:1.45}
+#grade-name{overflow-wrap:anywhere}
+#grade-warning{flex:1 0 200px}
+#grade-dialog .pak-bottom{position:sticky;bottom:0}
+.grade-grid{display:grid;grid-template-columns:39% minmax(0,1fr);padding:18px;gap:20px}
+.grade-grid>div{display:flex;flex-direction:column;gap:10px;justify-content:center;min-width:0}
+.grade-grid canvas{width:100%;height:auto;border-radius:6px}
+.grade-grid b{color:var(--gold)}
+.grade-grid>div:first-child b{color:var(--red,#f69263)}
+.grade-grid em{color:var(--green);font-style:normal;font-weight:600}
+.grade-grid .pak-stats{justify-content:space-between}
+.grade-grid .pak-stats strong{font-size:18px}
+#sculpt-bar label input{width:auto;margin:0}
+#sculpt-bar #brush{width:auto;margin:0}
+#sculpt-bar #slope-key b:nth-child(1){color:#f2c349}
+#sculpt-bar #slope-key b:nth-child(2){color:#eb8836}
+#sculpt-bar #slope-key b:nth-child(3){color:#f14a62}
+@media(max-width:700px){
+  .grade-grid{grid-template-columns:32% minmax(0,1fr);gap:12px;padding:10px}
+  .grade-grid .pak-stats strong{font-size:14px}
+  #grade-dialog button{padding:5px}
+}
+@media(max-width:500px){
+  .grade-grid{grid-template-columns:1fr}
+  #grade-plan{width:140px;align-self:center}
+}

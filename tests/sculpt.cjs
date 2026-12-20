@@ -22,5 +22,14 @@ assert(Math.abs(poiStock.height(tile,-7.5,0)-2)<1e-6);
 assert.equal(poiStock.mesh(tile).faces.length,5400);
 for(const sculpt of [[],[1,...hill.slice(1)],hill.map(v=>v*20)])assert.throws(()=>poiProject.parse(JSON.stringify({...scene,sculpt})));
 assert.throws(()=>poiProject.parse(JSON.stringify({...scene,holes:[1]})));
-console.log('All seven terrain brushes, serialization, constraints and mesh sampling passed.');
+const pad=brush(base,'pad',{x:4.5,y:6});
+assert.equal(pad[idx+5*46+1],300);
+assert.equal(pad[idx+5*46+12],300);
+assert(pad[idx-2]>0 && pad[idx-2]<300);
+const terraces=brush(ramp,'terrace');
+assert(terraces.every(z=>Number.isInteger(z)));
+const bump=base.slice();bump[idx]=-83;
+assert.equal(brush(bump,'terrace')[idx],-100);
+assert.equal(brush(bump,'terrace')[0],0);
+console.log('Nine terrain brushes, serialization, constraints and mesh sampling passed.');
 

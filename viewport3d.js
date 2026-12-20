@@ -407,7 +407,7 @@
       if (object.asset === poiProject.street) {
         const key = object.id || previewKey;
         const tile=object.drape ? terrainTile : null;
-        const signature = [object.roadShape,object.length,object.width,
+        const signature = [object.roadShape,object.length,object.width,object.grade,
           tile?.id,tile && object.x,tile && object.y,tile && object.yaw].join("/");
         let cached = roadBuffers.get(key);
         if (cached?.signature !== signature) {
@@ -418,7 +418,7 @@
           cached = {signature,mesh: upload(points,faces,palette,uv,true)};
           roadBuffers.set(key,cached);
         }
-        return {mesh: cached.mesh, offset: [0,0,.025], scale: [1,1,1]};
+        return {mesh: cached.mesh, offset: [0,0,.04], scale: [1,1,1]};
       }
       const mesh = meshFor(object.asset);
       if (mesh) return {mesh, offset: [0,0,0], scale: [1,1,1], bounds: mesh.bounds};
@@ -450,8 +450,9 @@
         const step = inverse(direction);
         if (obj.asset === poiProject.street) {
           const hit=obj.drape && terrainTile ? pointOnTerrain(terrainTile,x,y) : null;
+          const slope=(obj.grade??0)/100;
           const at=hit ? ((hit.x-origin[0])*direction[0]+(hit.y-origin[1])*direction[1])/
-            (direction[0]**2+direction[1]**2 || 1) : (.025-start[2])/step[2];
+            (direction[0]**2+direction[1]**2 || 1) : (.04+slope*start[0]-start[2])/(step[2]-slope*step[0]);
           if (at >= 0 && Number.isFinite(at) && poiRoads.contains(obj,start[0]+at*step[0],start[1]+at*step[1])) {
             hits.push({obj,at});
           }
@@ -620,7 +621,7 @@
       if (obj.asset===poiProject.street) {
         const tile=obj.drape && terrainTile;
         const z=tile ? (poiStock.height(tile,obj.x,obj.y) ?? 0)+.17 : 0;
-        return {x:obj.x,y:obj.y,z:obj.z+z+.025};
+        return {x:obj.x,y:obj.y,z:obj.z+z+.04};
       }
       const {bounds:[min,max]}=describe(obj);
       const scales=poiProject.scaleOf(obj);

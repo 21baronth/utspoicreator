@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.17.0">
+<link rel="stylesheet" href="style.css?rev=0.18.0">
 <template id="editor-scripts">
 <script src="export-plan.js"></script>
 <script src="export-workflow.js"></script>
@@ -25,6 +25,7 @@
 <script defer src="poi-interiors.js"></script>
 <script defer src="poi-generator.js"></script>
 <script defer src="sculpt.js"></script>
+<script defer src="grading.js"></script>
 <script defer src="terrain.js"></script>
 <script defer src="infrastructure.js"></script>
 <script defer src="edit-tools.js"></script>
@@ -38,14 +39,14 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.17.0"></script>
+<script type="module" src="web/app.js?rev=0.18.0"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.17.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.18.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -96,6 +97,7 @@
       <button class="arch" id="arch-library" aria-label="Asset library" aria-controls="library-panel" title="Toggle asset library"></button>
       <div><strong id="title"></strong><small id="size"></small></div>
       <div class="view-tools"><label>Snap <select id="snap"><option value="0">Off</option><option value=".25">0.25 m</option><option value="1" selected>1 m</option><option value="5">5 m</option></select></label><span class="road-tools"><select id="road-type" aria-label="Road type"></select><select id="road-shape" aria-label="Road shape"></select><button id="street" type="button" aria-pressed="false">Draw road</button></span><button id="fit">Fit plane</button><button id="cutaway" type="button" aria-pressed="false">Cutaway</button><button id="view-toggle" type="button" aria-pressed="true">3D view</button></div>
+
     </div>
     <div class="arch" id="arch-ribbon">
       <div id="arch-tabs" role="group" aria-label="Tool groups">
@@ -146,20 +148,32 @@
       <button id="recover" title="Open local recovery copies">Recovery</button>
       <button id="toggle-scene">Scene</button>
     </div>
+      <div id="road-bar" hidden>
+        <label>Width (m) <input id="road-width" type="number" min=".1" max="150000" step="any" required value="7"></label>
+        <label><input type="checkbox" id="road-join" checked> Snap ends</label>
+        <label><input type="checkbox" id="road-angle"> 45°</label>
+        <label><input type="checkbox" id="road-chain"> Chain</label>
+        <button id="road-finish">Done</button>
+        <output id="road-readout"></output>
+      </div>
     <section id="sculpt-bar" hidden aria-label="Sculpt terrain">
       <div><label>Brush <select id="brush">
         <option value="raise">Raise</option><option value="lower">Lower</option>
         <option value="flatten">Flatten</option><option value="smooth">Smooth</option>
         <option value="ramp">Ramp</option><option value="erosion">Erosion</option>
+        <option value="pad">Level rectangle</option><option value="terrace">Terrace</option>
         <option value="restore">Restore</option></select></label>
         <label>Radius <input type="range" id="radius-m" min="1" max="15" step=".5" value="6"><output></output> m</label>
         <label>Strength <input type="range" id="power-cm" min="1" max="200" value="50"><output></output> cm</label>
         <label hidden>Target (m) <input id="target-m" type="number" min="-20" max="20" step=".01" required value="0"></label>
+        <label hidden>Step (m) <input id="terrace-m" type="number" min=".1" max="5" step=".1" required value=".5"></label>
         <label>Falloff <input type="range" id="falloff" min="10" max="100" value="90"><output></output>%</label>
         <label><input type="checkbox" id="follow-ground" checked> Move unlocked objects</label>
+        <label><input type="checkbox" id="slope-map"> Slope map · Top</label>
         <button id="sculpt-reset">Reset terrain</button><button class="accent" id="sculpt-done">Done</button>
       </div>
-      <small><strong id="brush-height">0.00 m</strong> · <span id="brush-tip"></span> · Esc to exit</small>
+      <small><strong id="brush-height">0.00 m</strong> · <span id="brush-tip"></span> · [ ] radius · Shift-click sample · Esc exit</small>
+      <small id="slope-key" hidden>Steepest slope per metre · <b>Yellow ≥ 8%</b> · <b>Orange ≥ 15%</b> · <b>Red ≥ 30%</b></small>
     </section>
     <div class="viewport"><canvas id="sculpt-ring" aria-hidden="true"></canvas><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div>
       <canvas class="arch" id="draft-overlay" aria-hidden="true"></canvas>
@@ -237,6 +251,38 @@
   <div class="tool-head"><h2 id="tool-title"></h2><button id="tool-close">Close</button></div>
   <div id="tool-body"></div>
   <small role="status" id="tool-message"></small>
+</dialog>
+<dialog id="grade-dialog" aria-labelledby="grade-title">
+  <div class="pak-head">
+    <h2 id="grade-title">Grade road</h2><small id="grade-name"></small><button id="grade-close">Cancel</button>
+  </div>
+  <div class="grade-grid">
+    <div>
+      <canvas id="grade-plan" width="400" height="524" aria-label="Cut and fill across the 45 by 60 metre site"></canvas>
+      <small><b>■ Cut</b> · <em>■ Fill</em> · 5 m grid</small>
+    </div>
+    <div>
+      <div class="pair">
+        <label><span id="grade-a-label">Start A (m)</span><input id="grade-a" type="number" required step=".01" min="-20" max="20"></label>
+        <label>End B (m)<input id="grade-b" type="number" required step=".01" min="-20" max="20"></label>
+      </div>
+      <div class="pak-buttons"><button id="grade-sample">Sample ends</button><button id="grade-level">Level at center</button><button id="grade-zero">Zero</button></div>
+      <div class="pair">
+        <label>Shoulder (m)<input id="grade-shoulder" type="number" required min="0" max="8" step=".1" value="1.5"></label>
+        <label>Blend (m)<input id="grade-blend" type="number" required min="1" max="12" step=".1" value="3"></label>
+      </div>
+      <small>Centerline · <b>Existing ground</b> · <em>Design height</em></small>
+      <canvas id="grade-profile" width="700" height="160" aria-label="Ground and design elevations"></canvas>
+      <div class="pak-stats">
+        <div><strong id="grade-percent"></strong><small>Grade</small></div>
+        <div><strong id="grade-cut"></strong><small>Est. cut</small></div>
+        <div><strong id="grade-fill"></strong><small>Est. fill</small></div>
+      </div>
+      <label><input id="grade-join" type="checkbox"><span id="grade-join-label"></span></label>
+      <label><input id="grade-follow" type="checkbox"> Move nearby unlocked objects with terrain</label>
+    </div>
+  </div>
+  <div class="pak-bottom"><small id="grade-warning" role="status"></small><button class="accent" id="grade-apply">Apply grade</button></div>
 </dialog>
 <dialog id="save-pois-dialog" aria-labelledby="save-pois-heading">
   <div class="pak-head">

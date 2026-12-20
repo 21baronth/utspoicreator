@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.17.0
+Baron's POI Creator - Under the Sand Edition 0.18.0
 Community Windows release
 
 Requirements
@@ -70,6 +70,29 @@ This release includes the POI generator, terrain clutter, 3D handles and
 Workshop. Stock meshes, textures, 258 stock tiles and 22 stock POIs are read
 from your own installation. Optional add-on vehicle previews are excluded
 from this community package.
+
+Terrain and roads
+Open examples/Hillside Bend.uts-poi.json to try a graded turn. Select the
+curve, choose Grade road, enter 1.40 m and enable Match adjoining straight
+roads. Compare the cut and fill, apply the grade and inspect it with F6.
+Ctrl+Z restores the terrain and road geometry in one step.
+
+- Roads → Draw road lets you set a width, snap ends, constrain angles to
+  45-degree increments and chain several segments. Done ends the chain.
+- Select a road to switch surfaces or extend an endpoint. Straight roads can
+  split in half. Round A or Round B trims two matching perpendicular roads
+  and inserts a level bend. This needs enough room for the curve.
+- On a 45 x 60 m desert plane without openings, Grade road reshapes the
+  roadbed. Set end heights for straights, or one level for bends and junctions.
+  A shoulder continues the bed and Blend softens its edges. The outside
+  border stays at zero. Check raised and buried sections with Validate.
+- Select a building and use Level foundation for a pad under its footprint.
+  The optional object adjustment moves unlocked non-road objects by the
+  change in ground height at their pivots. Check interiors separately.
+- Terrain → Sculpt includes Level rectangle and Terrace. Shift-click samples
+  the ground. The bracket keys change radius. Slope map switches to Top view.
+- Curves use overlapping stock panels. Graded panels and sculpted ground
+  are experimental. Inspect joins in game and test driving before sharing.
 
 Test in Game (F6)
 Use your installed game as the source. The editor tests unsaved edits in a

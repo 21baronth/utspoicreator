@@ -164,6 +164,8 @@
           Math.abs(obj.x) > xLimit || Math.abs(obj.y) > yLimit)
         throw new Error("The project contains an invalid placement.");
       if (obj.asset === street && (![obj.length, obj.width].every(n => Number.isFinite(n) && n >= .1 && n <= 150000) ||
+          (obj.grade !== undefined && (!Number.isFinite(obj.grade) || Math.abs(obj.grade)>30 ||
+            (obj.grade!==0 && (obj.drape || (obj.roadShape??"straight")!=="straight")))) ||
           obj.scale !== 1 || [obj.scaleX,obj.scaleY,obj.scaleZ].some(v=>v!==undefined && v!==1) || obj.pitch || obj.roll || (obj.drape !== undefined && typeof obj.drape !== "boolean") || (obj.roadType !== undefined && !Object.hasOwn(roadTypes, obj.roadType)) ||
           (obj.roadShape !== undefined && !Object.hasOwn(roadShapes, obj.roadShape))))
         throw new Error("The project contains an invalid street.");
