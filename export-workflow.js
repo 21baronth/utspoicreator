@@ -1,3 +1,11 @@
+window.poiSpawnSummary = function ({lootAdded, objectsAdded = {}}) {
+  const {cars, trailers, vending, notes = []} = objectsAdded;
+  const counts = [[lootAdded, "loot item"], [cars, "car"], [trailers, "trailer"], [vending, "vending machine"]]
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => count + " " + label + (count === 1 ? "" : "s"));
+  return [counts.length ? "Added " + counts.join(", ") : "No new items or vehicles", ...notes].join(". ");
+};
+
 function placementIssues(issues, dialog, focus) {
   const list = document.createElement("ul");
   for (const issue of issues) {
@@ -114,7 +122,7 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
       open.textContent = "Preview running";
       const skipped = map.unsupported?.length || 0;
       const where = result.road ? " · " + result.road + " · ~" + result.distance + " m away · " +
-        result.lootAdded + " loot items added" : "";
+        window.poiSpawnSummary(result) : "";
       status("Launching " + map.name + where + (skipped ? " · " + skipped + " skipped" : "") + " · Alt+F4 closes the game preview");
       setTimeout(watch, 1400);
     } catch (error) {
@@ -194,7 +202,7 @@ window.setupPoiExport = function (request, chooseArea, useExport, focus) {
       const row = document.createElement("li");
       row.textContent = map.slot + " · " + map.name + " · " +
         (map.error ?? (map.meshes + " meshes" + (map.roads ? " including " + map.roads + " roads" : "") +
-          (map.spawners ? ", " + map.spawners + " item spawners" : "") + ", " + map.retained + " original actors retained"));
+          (map.spawners ? ", " + map.spawners + " spawners" : "") + ", " + map.retained + " original actors retained"));
       if (map.unsupported?.length) {
         const details = document.createElement("details");
         const summary = document.createElement("summary");

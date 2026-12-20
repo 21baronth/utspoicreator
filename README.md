@@ -40,8 +40,20 @@ For other flat plane sizes, **Test in Game** and **Export Playable PAK** open an
 All 22 stock POIs can be used as templates. Their original heightfields and openings carry over, along with interactive actors kept at their original transforms and supported background actors such as lights and blocking volumes.
 
 - Flat streets, town roads and dirt paths use stock panels. Straight sections, bends, T junctions and crossings export. Bends use overlapping short panels. On new flat planes, grass is cleared beneath the panels. Dirt uses a plain brown material.
-- Add or move car, trailer and vending machine spawners. Buried secrets need a base with a matching stock spawner. Verify spawning in game.
+- Add or move car, trailer and vending machine spawners. Buried secrets need a base with a matching stock spawner.
 - Select an **Item spawner** to choose an item or use the automatic mix. **Always Spawn** guarantees a placement. The game rolls ordinary spawners when it generates a new world.
+
+### Vehicles and vending machines
+
+In a **new world**, the game picks a car marker and a trailer marker across the world. Trailers require world loop 3 or later and no existing trailer. Vending machines roll separately. A marker can stay empty.
+
+From v0.12.2, **edited saves and playtest ZIPs** populate the queued Creator POIs. To refresh an existing stop, use **Find POIs in a Save**, select the matching PAK and assign the POI to its current road. Export a separate copy. The result reports additions and explains skipped vehicle placements.
+
+- The editor adds at most one eligible, undiscovered car across the queued roads. It keeps any existing undiscovered car in place. Roadside cars have their stock body panels and may need parts and fuel.
+- The editor adds at most one small trailer, starting at world loop 3. It leaves an existing trailer where it is.
+- Each clear vending marker gets a machine with three units. Existing machines keep their stock. Leave clearance around markers. The editor checks for nearby vehicles and vending machines, but buildings and terrain can still obstruct a placement.
+
+**F6 Survival** can preview a car and trailer before their normal unlocks in the temporary copy. Use a test world without a trailer if you want to check a trailer marker. Flying camera mode only previews the scene.
 
 ### Loot in an existing world
 

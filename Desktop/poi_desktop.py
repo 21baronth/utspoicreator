@@ -13,7 +13,7 @@ from threading import Lock
 from prepare_game_assets import PAK, find_pak
 from inspection import Inspection
 
-VERSION = "0.12.1"
+VERSION = "0.12.2"
 ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -232,7 +232,9 @@ class DesktopApi:
                 pak = self._save_pois["pak"]
                 if pak != self._save_pois["inspected_pak"] or self._pak_identity(pak) != self._save_pois["pak_stat"]:
                     raise ValueError("The PAK changed. Select it again to refresh the loot.")
-                edited, added = prepare_save(data, self._pak, pak, payload["assignments"], self._save_pois["maps"])
+                objects = {}
+                edited, added = prepare_save(data, self._pak, pak, payload["assignments"],
+                                             self._save_pois["maps"], report=objects)
                 destination = self._window.create_file_dialog(webview.FileDialog.SAVE,
                     save_filename=source.stem + ".edited.sav", file_types=("Game saves (*.sav)",))
                 if not destination:
@@ -244,7 +246,7 @@ class DesktopApi:
                     raise ValueError("Choose a new filename for the edited copy.")
                 with output.open("xb") as stream:
                     stream.write(edited)
-                return {"path": str(output), "lootAdded": added}
+                return {"path": str(output), "lootAdded": added, "objectsAdded": objects}
             raise ValueError("Unknown save operation.")
         except (OSError, ValueError, KeyError, TypeError) as error:
             return {"error": str(error)}

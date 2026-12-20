@@ -21,7 +21,7 @@ DESKTOP_FILES = (
     "poi_desktop.py", "playable_pak.py", "PakKit.py", "cooked_properties.py",
     "prepare_game_assets.py", "stock_reader.py", "BadgerGeometry.py", "build_catalog.py",
     "build_previews.py", "build_scene_meshes.py", "build_stock_tiles.py", "stock_materials.py",
-    "save_pois.py", "save_loot.py", "inspection.py", "test_scene.py", "road_export.py",
+    "save_pois.py", "save_loot.py", "save_objects.py", "inspection.py", "test_scene.py", "road_export.py",
 )
 LICENSE_PACKAGES = ("bottle", "cffi", "clr-loader", "cryptography", "Pillow", "pycparser",
                     "PyInstaller", "pythonnet", "pywebview", "typing-extensions")

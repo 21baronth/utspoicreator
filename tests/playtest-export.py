@@ -13,8 +13,8 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "Desktop"))
 
-from playable_pak import ITEM_SPAWNER, OUTPUT, build_playable_pak, read_manifest
-from save_loot import prepare_save
+from playable_pak import EXTERNAL, ITEM_SPAWNER, OUTPUT, build_playable_pak, read_manifest
+from save_loot import prepare_save, seed_loot
 from save_pois import SAVE_CLASS, field, fields, inspect_with_pak, read_world, rewrite_save, write_playtest_bundle
 
 
@@ -106,6 +106,32 @@ def check(stock, save):
             assert archive.read("SaveGames/" + save.name) == seeded
         assert original == save.read_bytes()
         print("Mixed loot, same-road refresh, ZIP and duplicate prevention passed.")
+
+        # Exercise the same combined object + item checkpoint as the Windows preview.
+        points = [dict(asset=asset, x=x, y=y, z=.15, yaw=35, scale=1)
+                  for asset, x in zip(EXTERNAL, (-10, 0, 10)) for y in (-10, 10)]
+        project["objects"] = points + [dict(loot, y=0, alwaysSpawn=True)]
+        assert build_playable_pak(stock, [project], output, preserve_slots=False)["ready"]
+        pinned = rewrite_save(original, job, maps, allow_unchanged=True)
+        report = {}
+        preview, n = seed_loot(pinned, stock, output, {road["slot"]}, preview=True, report=report)
+        assert n == 1 and report["vending"] == 2
+        assert report["trailers"] == int(b"Trailer_Small_C" not in original)
+        assert preview.count(b"BP_Vending_C") == original.count(b"BP_Vending_C") + 2
+        assert seed_loot(preview, stock, output, {road["slot"]}, preview=True) == (preview, 0)
+        normal = {}
+        edited, n = prepare_save(original, stock, output, job, maps, report=normal)
+        assert n == 1 and normal["vending"] == 2
+        if b"WorldLoopNumber_Current" not in original:
+            assert normal["trailers"] == 0 and any("loop 3" in note for note in normal["notes"])
+        assert prepare_save(edited, stock, output, job, maps) == (edited, 0)
+        plan = write_playtest_bundle(bundle, original, stock, output, save.name, output.name, "PLACE_23", job)
+        assert plan["objectsAdded"] == normal
+        with ZipFile(bundle) as archive:
+            assert archive.read("SaveGames/" + save.name) == edited
+            assert "Vending machines added 2" in archive.read("PLAYTEST.txt").decode()
+        assert original == save.read_bytes()
+        print("Vehicle and vending markers, preview, progression, duplicate prevention and playtest ZIP passed.")
 
 
 if __name__ == "__main__":

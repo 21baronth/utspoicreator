@@ -165,7 +165,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
     }
     if (slots.find(row => row.slot === slot)?.place === map.value && !pending.has(slot)) {
       pending.set(slot, map.value);
-      status.textContent = "Queued a loot refresh for " + title(map.value) + " at its current road.";
+      status.textContent = "Queued a spawner refresh for " + title(map.value) + " at its current road.";
     } else {
       pending.set(slot, map.value);
       status.textContent = "Assignment queued for " + selectedSlot().road + ".";
@@ -240,7 +240,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       const filename = inputs.save.name;
       if (download) download(result.bytes, filename.replace(/\.sav$/i, "") + ".edited.sav");
       status.textContent = (result.path ? "Edited copy saved to " + result.path + ". " : "Edited copy downloaded. ") +
-        "Added " + result.lootAdded + " loot items. With the game closed, back up " + filename +
+        window.poiSpawnSummary(result) + ". With the game closed, back up " + filename +
         " and replace it with the edited copy using the original filename. Keep the matching PAK installed.";
     } catch (error) {
       status.textContent = error.message;
@@ -268,7 +268,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       status.textContent = (result.path ? "Playtest ZIP saved to " + result.path : "Downloaded " + filename) +
         ". " + result.name + " is assigned to " + result.road +
         (result.walkDistance ? " with a start about " + result.walkDistance + " m away" : "") +
-        ". Added " + result.lootAdded + " loot items. Open PLAYTEST.txt for setup and directions.";
+        ". " + window.poiSpawnSummary(result) + ". Open PLAYTEST.txt for setup and directions.";
     } catch (error) {
       status.textContent = error.message;
     } finally {

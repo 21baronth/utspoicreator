@@ -7,7 +7,7 @@ import struct
 from pathlib import PurePath
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from PakKit import CookedBlueprint, disk_string, read_base_assets, unpack
+from PakKit import CookedBlueprint, disk_string, pack, read_base_assets, unpack
 from cooked_properties import property_list
 from playable_pak import CONTENT, read_manifest, payload_at
 from stock_reader import exports
@@ -118,6 +118,21 @@ def vector(data, tag):
     if not values or not all(math.isfinite(n) for n in values):
         raise ValueError("The save has an invalid position.")
     return values
+
+
+def save_tag(name, kind, body, extra=b""):
+    return disk_string(name) + disk_string(kind) + pack("ii", len(body), 0) + extra + b"\0" + body
+
+
+def save_struct(name, kind, body, guid=bytes(16)):
+    return save_tag(name, "StructProperty", body, disk_string(kind) + guid)
+
+
+def save_transform(name, point, quat):
+    pose = (save_struct("Rotation", "Quat", pack("4f", *quat))
+            + save_struct("Translation", "Vector", pack("3f", *point))
+            + save_struct("Scale3D", "Vector", pack("3f", 1, 1, 1)) + disk_string("None"))
+    return save_struct(name, "Transform", pose)
 
 
 def read_world(data):
@@ -475,7 +490,8 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         destination = selected["slot"]
         assignments.append({"slot": destination, "place": place})
     from save_loot import prepare_save
-    edited, added = prepare_save(data, stock, pak, assignments, maps)
+    objects = {}
+    edited, added = prepare_save(data, stock, pak, assignments, maps, report=objects)
     _, chunks, _, _ = read_world(edited)
     missing = sorted({chunk["place"] for chunk in chunks if POI.fullmatch(chunk["place"])
                       and int(chunk["place"][-2:]) >= 23} - maps.keys())
@@ -496,10 +512,14 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         slot_id, map_id = item["slot"], item["place"]
         checkpoints.append({**slots_by_id[slot_id], "place": map_id, "name": maps[map_id]})
     primary = next(checkpoint for checkpoint in checkpoints if checkpoint["slot"] == destination)
+    changes = [f"Added {added} loot items to this checkpoint. Existing items were preserved."]
+    if objects:
+        changes.extend([f"Cars added {objects['cars']} · Trailers added {objects['trailers']} · "
+                        f"Vending machines added {objects['vending']}", *objects["notes"]])
     lines = [
         "UNDER the SAND POI playtest", "",
         f"Start with {primary['name']} ({place}) on {primary['road']}.", "",
-        f"Added {added} loot items to this checkpoint. Existing items were preserved.", "",
+        *changes, "",
         "1. Close the game and back up the matching save slot and any PAK this ZIP replaces.",
         f"2. Copy PAKs/{pak_name} beside the stock PAK in UnderTheSandREDUX/Content/Paks.",
         f"3. Copy SaveGames/{save_name} to the game's Saved/SaveGames folder using its included filename.",
@@ -531,7 +551,7 @@ def write_playtest_bundle(output, data, stock, pak, save_name, pak_name, place, 
         archive.writestr(f"SaveGames/{save_name}", edited)
         archive.writestr("PLAYTEST.txt", "\n".join(lines))
     summary = {"place": place, "name": primary["name"], "road": primary["road"], "slot": destination,
-               "lootAdded": added}
+               "lootAdded": added, "objectsAdded": objects}
     if start:
         summary["walkDistance"] = start["distance"]
     return summary

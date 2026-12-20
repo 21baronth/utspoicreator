@@ -48,3 +48,10 @@ The separate test mounted Tweaks and Fixes 1.23.2, SIERRA 0.8.18, and their comp
 - A copied save with five guaranteed bottles loaded all five at the expected positions. A second export of the unchanged copy added zero items. A separate on-foot playtest ZIP produced all 10 expected items in survival, including canned beans, water and fuel. These checks did not call individual spawners.
 - On builds `24481784` and `27473603`, automated checks covered 584 spawners across 22 templates, 20 item categories, same-road refreshes and playtest ZIPs. The F6 staging check verified that the private checkpoint contained the five test items before launch.
 - The editor preserves existing loose items. Refreshing a checkpoint after taking or moving loot can refill those placements.
+
+## POI Creator 0.12.2
+
+- A fresh isolated survival world spawned one car and five vending machines at custom markers. In another isolated run with the world loop set to 3 before generation, the game picked a custom trailer marker. No individual spawn event was called.
+- Loading a previously generated save with nine custom markers initially produced no matching objects. With the fix, the temporary preview checkpoint loaded a Wrangel, one small trailer and three vending machines.
+- A playtest ZIP from a test save set to loop 3 loaded a Cobra, its hood, a trailer, three vending machines and a water bottle. Saving in game and reloading kept them at the custom POI. Refreshing the game-written checkpoint added nothing and left the bytes unchanged.
+- Automated checks on Steam builds `24481784` and `27473603` cover mixed item and vehicle markers, trailer progression, repeat exports and ZIP contents. Tests checked object placement and persistence. Driving, hitching and vending purchases were outside these checks.

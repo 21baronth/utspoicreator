@@ -117,7 +117,9 @@ class Inspection:
             if checkpoint is None:
                 command = stage_runtime(stock, root)
             else:
-                checkpoint, result["lootAdded"] = seed_loot(checkpoint, stock, target, {slot})
+                result["objectsAdded"] = {}
+                checkpoint, result["lootAdded"] = seed_loot(
+                    checkpoint, stock, target, {slot}, preview=True, report=result["objectsAdded"])
                 (root / "Profile/Saved/SaveGames/UTSR_SaveSlot_1.sav").write_bytes(checkpoint)
                 result["road"] = road["road"]
                 result["distance"] = road["anchor"]["onFoot"]["distance"]

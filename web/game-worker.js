@@ -2,7 +2,7 @@ const runtimeURL = "https://cdn.jsdelivr.net/pyodide/v0.28.3/full/";
 const pythonFiles = [
   "playable_pak.py", "cooked_properties.py", "PakKit.py", "stock_reader.py",
   "BadgerGeometry.py", "build_catalog.py", "build_previews.py", "build_scene_meshes.py",
-  "build_stock_tiles.py", "stock_materials.py", "save_pois.py", "save_loot.py", "road_export.py",
+  "build_stock_tiles.py", "stock_materials.py", "save_pois.py", "save_loot.py", "save_objects.py", "road_export.py",
 ];
 const previewFiles = [
   "catalog.js", "scene-meshes.js", "scene-materials.js", "stock-tiles.js",
@@ -109,17 +109,18 @@ function editSave(assignments, pak) {
   fs.writeFile("assignments.json", JSON.stringify(assignments));
   fs.mount(fs.filesystems.WORKERFS, {blobs: [{name: "custom.pak", data: pak}]}, "/save-input");
   try {
-    const lootAdded = python.runPython(`
+    const summary = JSON.parse(python.runPython(`
 from save_loot import prepare_save
 assignments = json.loads(Path('assignments.json').read_text(encoding='utf-8'))
+objects_added = {}
 edited, added = prepare_save(save_original, Path('/game/${stockPak}'), Path('/save-input/custom.pak'),
-                             assignments, save_maps)
+                             assignments, save_maps, report=objects_added)
 Path('/export/modified.sav').write_bytes(edited)
-added
-`);
+json.dumps(dict(lootAdded=added, objectsAdded=objects_added))
+`));
     const bytes = fs.readFile("/export/modified.sav");
     fs.unlink("/export/modified.sav");
-    return {bytes, lootAdded};
+    return {bytes, ...summary};
   } finally {
     fs.unmount("/save-input");
     fs.unlink("assignments.json");

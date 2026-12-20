@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.12.1
+Baron's POI Creator - Under the Sand Edition 0.12.2
 Community Windows release
 
 Requirements
@@ -55,6 +55,8 @@ room for the stock archive if Windows temp storage is on another drive.
 - Survival starts on a road facing the POI. Choose a stock world saved on
   foot, then select a road. Vehicles stay at their saved locations. The
   checkpoint is reused for this session until you choose another file.
+  The temporary copy can preview a car and trailer before normal unlocks.
+  Use a world without a trailer to preview a trailer marker.
 Close with Alt+F4. Progress in the test copy is discarded.
 On larger blank planes, center the 45 x 60 m frame around a selection or
 drag it on the map. Straight roads are trimmed. Red footprints may overhang.
@@ -66,8 +68,12 @@ Choose Export Playable PAK, add other saved projects to the lineup and run
 Check export. The report shows the names, map IDs and unsupported placements.
 Flat roads, bends, T junctions and crossings use stock meshes. Select an
 item spawner to choose a template item or set the game's Always Spawn flag.
-Car, trailer and vending machine spawners can also be placed. Buried
-secrets need a matching stock spawner in the base. Verify spawning in game.
+New worlds choose vehicle markers across the world and roll vending
+machines by chance. To refresh a POI in a save, assign it to its current
+road and save a copy. Edited copies and ZIPs allow one undiscovered car
+and one trailer (world loop 3 or later). Existing vehicles stay in place.
+Clear vending markers get stocked machines. Leave room around each marker.
+Buried secrets need a matching stock spawner in the base.
 New worlds roll loot once. F6 Survival, playtest ZIPs and edited copies
 add loot from named Creator PAKs using Always Spawn and More Items.
 To refresh an empty POI, assign it to its current road and save a copy.

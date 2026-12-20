@@ -5,13 +5,14 @@ import struct
 
 from build_stock_tiles import fields as cooked_fields
 from PakKit import CookedBlueprint, disk_string, pack, read_base_assets, unpack
-from playable_pak import CONTENT, mod_index, payload_at, property_list, read_manifest
+from playable_pak import CONTENT, EXTERNAL, mod_index, payload_at, property_list, read_manifest
 from save_pois import (SAVE_CLASS, chunk_yaws, field, fields, poi_anchors, read_world,
-                       rewrite_save, tag_at, text_value, vector)
+                       rewrite_save, save_tag, save_transform, tag_at, text_value, vector)
+from save_objects import populate_objects
 from stock_reader import exports
 
 
-def spawners(c):
+def spawners(c, markers=None):
     """Only actors in the level list are live. Removed template exports still exist."""
     rows = {row[0]: row for row in exports(c)}
 
@@ -28,8 +29,18 @@ def spawners(c):
     count, = unpack("i", body, at)
     if not 0 <= count <= len(rows):
         raise ValueError("Invalid POI actor list.")
+    kinds = {asset.split(".")[-1] for asset in EXTERNAL}
     for actor in unpack(f"{count}i", body, at + 4):
-        if not actor or kind(actor) != "BP_ItemSpawner_C":
+        if not actor:
+            continue
+        cls = kind(actor)
+        if cls in kinds and markers is not None:
+            root = props(props(actor)["RootComponent"])
+            if root.get("AttachParent"):
+                raise ValueError("Unsupported attached POI spawner.")
+            markers.append((cls, root.get("RelativeLocation", (0, 0, 0)),
+                            root.get("RelativeRotation", (0, 0, 0))))
+        if cls != "BP_ItemSpawner_C":
             continue
         item = props(actor)
         root = props(item["RootComponent"])
@@ -49,7 +60,7 @@ def spawners(c):
                root.get("RelativeRotation", (0, 0, 0)), item.get("AlwaysSpawn", False))
 
 
-def loot_roll(pak, places, more):
+def loot_roll(pak, places, more, markers):
     _, manifest = read_manifest(pak)
     supported = {m["slot"] for m in manifest.get("maps", [])}
     for place in sorted(places & supported):
@@ -57,7 +68,7 @@ def loot_roll(pak, places, more):
         a, b = stem + ".umap", stem + ".uexp"
         _, assets = mod_index(pak, {a, b})
         try:
-            items = list(spawners(CookedBlueprint(assets[a], assets[b])))
+            items = list(spawners(CookedBlueprint(assets[a], assets[b]), markers.setdefault(place, [])))
         except (IndexError, KeyError, StopIteration, RuntimeError, struct.error) as exc:
             raise ValueError(f"Could not read item spawners for {place}.") from exc
         fixed = [item for item in items if item[-1]]
@@ -129,37 +140,37 @@ def world_pose(anchor, location, rotation):
 
 def saved_item(cls, point, quat, params):
     # Tagged STR_SaveItems fields. Omitted attachment and hand fields use game defaults.
-    def tag(name, kind, body, extra=b""):
-        return disk_string(name) + disk_string(kind) + pack("ii", len(body), 0) + extra + b"\0" + body
-
-    def record(name, kind, body):
-        return tag(name, "StructProperty", body, disk_string(kind) + bytes(16))
-
-    end = disk_string("None")
-    pose = (record("Rotation", "Quat", pack("4f", *quat))
-            + record("Translation", "Vector", pack("3f", *point))
-            + record("Scale3D", "Vector", pack("3f", 1, 1, 1)) + end)
-    return (tag("ItemClass_2_DA1982A84863CC77F7F0F9A489FBDA47", "ObjectProperty", disk_string(cls))
-            + record("Transform_5_39C777544B4D84E651FBDEBBF705CAE8", "Transform", pose)
-            + tag("Parameters_Current_37_3F5E52A44F771294121879B966A7511B", "MapProperty", params,
-                  disk_string("StrProperty") + disk_string("IntProperty"))
-            + tag("PaintedColor_40_38C6744C4B06A0CAE77E37A59749292D", "StrProperty", disk_string("none"))
-            + end)
+    return (save_tag("ItemClass_2_DA1982A84863CC77F7F0F9A489FBDA47", "ObjectProperty", disk_string(cls))
+            + save_transform("Transform_5_39C777544B4D84E651FBDEBBF705CAE8", point, quat)
+            + save_tag("Parameters_Current_37_3F5E52A44F771294121879B966A7511B", "MapProperty", params,
+                       disk_string("StrProperty") + disk_string("IntProperty"))
+            + save_tag("PaintedColor_40_38C6744C4B06A0CAE77E37A59749292D", "StrProperty", disk_string("none"))
+            + disk_string("None"))
 
 
-def seed_loot(data, stock, pak, slots):
-    """Return an edited copy and number of new items. Never discard player-owned items."""
+def seed_loot(data, stock, pak, slots, *, preview=False, report=None):
+    """Return the copy and loot count. Report vehicle and machine changes separately."""
     template, chunks, _, _ = read_world(data)
     targets = [ch for ch in chunks if ch["slot"] in slots]
     top, _ = fields(data, data.index(SAVE_CLASS) + len(SAVE_CLASS), len(data))
     settings = field(top, "GameplaySettings", "StructProperty", optional=True)
     more = settings and field(fields(data, settings.value, settings.end)[0],
                               "MoreItems", "StrProperty", optional=True)
-    rolls = dict(loot_roll(pak, {ch["place"] for ch in targets}, more and text_value(data, more) == "1"))
-    targets = [ch for ch in targets if rolls.get(ch["place"])]
+    markers = {}
+    rolls = dict(loot_roll(pak, {ch["place"] for ch in targets}, more and text_value(data, more) == "1", markers))
+    targets = [ch for ch in targets if rolls.get(ch["place"]) or markers.get(ch["place"])]
     if not targets:
         return data, 0
     anchors = poi_anchors(stock, targets, chunk_yaws(stock, template, chunks), precise=True)
+    if any(ch["slot"] not in anchors for ch in targets):
+        raise ValueError("Cannot locate spawners on this road. Choose a road with a known POI entrance.")
+    points = [(kind, *world_pose(anchors[ch["slot"]], loc, rot))
+              for ch in targets for kind, loc, rot in markers[ch["place"]]]
+    if points:
+        data = populate_objects(data, stock, points, preview, report)
+        if not any(rolls.values()):
+            return data, 0
+        top, _ = fields(data, data.index(SAVE_CLASS) + len(SAVE_CLASS), len(data))
     array = field(top, "SavedItems", "ArrayProperty", "StructProperty")
     count, = unpack("i", data, array.value)
     _, entries, end = tag_at(data, array.value + 4, array.end)
@@ -178,8 +189,6 @@ def seed_loot(data, stock, pak, slots):
     params, variants = item_catalog(stock, {item[0] for items in rolls.values() for item in items})
     additions = []
     for ch in targets:
-        if ch["slot"] not in anchors:
-            raise ValueError("Cannot locate loot on this road. Choose a road with a known POI entrance.")
         for cls, location, rotation, _ in rolls[ch["place"]]:
             if cls in variants:
                 choices = variants[cls]
@@ -206,7 +215,7 @@ def seed_loot(data, stock, pak, slots):
     return bytes(out), len(additions)
 
 
-def prepare_save(data, stock, pak, assignments, maps):
+def prepare_save(data, stock, pak, assignments, maps, *, report=None):
     """Include the other side of a swap when it is also a custom POI."""
     edited = rewrite_save(data, assignments, maps, allow_unchanged=True)
     slots = {row["slot"] for row in assignments}
@@ -214,4 +223,4 @@ def prepare_save(data, stock, pak, assignments, maps):
     for ch in read_world(edited)[1]:
         if ch["place"] != before[ch["slot"]]["place"]:
             slots.add(ch["slot"])
-    return seed_loot(edited, stock, pak, slots)
+    return seed_loot(edited, stock, pak, slots, report=report)
