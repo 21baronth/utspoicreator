@@ -1471,12 +1471,20 @@
       const object = scene.objects.find(item => item.id === id);
       if (!object) return;
       exitMode();
+      drafting.stop();
+      workZ=null;
+      $("work-floor").value="";
+      $("scene-filter").value="";
+      if(document.body.classList.contains("scene-closed"))$("toggle-scene").click();
       select(id);
       focusItem(object);
       status(titleOf(object) + " selected for review");
     }
     const chooseArea = poiArea.setup(() => scene, primary, byId, downloadProject);
-    window.setupPoiExport(transport.exportPak, chooseArea, useExport, inspectIssue);
+    window.setupPoiExport(transport.exportPak, chooseArea, useExport, inspectIssue, {
+      session:()=>session, assets:byId, folder:api?.open_export_folder?()=>api.open_export_folder():null,
+      native:!!transport.native,downloadProject
+    });
     if (api?.test_in_game) window.setupInspection(api, chooseArea, primary, inspectIssue, status,
       () => in3d && !view.elevation() ? view.gameCamera() : null);
   }

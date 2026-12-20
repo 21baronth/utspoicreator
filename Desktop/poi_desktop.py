@@ -13,7 +13,7 @@ from threading import Lock
 from prepare_game_assets import PAK, find_pak
 from inspection import Inspection
 
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -159,7 +159,8 @@ class DesktopApi:
                     raise ValueError("Save the PAK outside the game folder, then copy it in with the game closed.")
             result = build_playable_pak(self._pak, projects, path,
                                         omit_unsupported=options.get("omitUnsupported") is True,
-                                        preserve_slots=options.get("preserveSlots") is True)
+                                        preserve_slots=options.get("preserveSlots") is True,
+                                        expected_sha256=options.get("expectedSha256") if not check else None)
             if "path" in result:
                 self._recent_pak = path
             return result
@@ -167,6 +168,15 @@ class DesktopApi:
             return {"error": str(error)}
         finally:
             self._lock.release()
+
+    def open_export_folder(self):
+        if not self._recent_pak or not self._recent_pak.is_file():
+            return {"error": "The last exported file is no longer available."}
+        try:
+            os.startfile(self._recent_pak.parent)
+            return {}
+        except OSError as error:
+            return {"error": str(error)}
 
     def save_workflow(self, action, payload):
         import webview

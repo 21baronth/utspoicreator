@@ -755,7 +755,8 @@ def cook_project(base, mesh_resolver, project, name, *, omit_unsupported=False, 
     return bytes(c.header), bytes(c.exports)
 
 
-def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, preserve_slots=True, preview=None):
+def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, preserve_slots=True, preview=None,
+                       expected_sha256=None):
     """Cook a dry run when output is omitted. A failed batch writes no PAK."""
     if not 1 <= len(projects) <= 77:
         raise ValueError("Choose 1–77 projects for the same PAK.")
@@ -770,7 +771,9 @@ def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, pr
         if key in by_name:
             raise ValueError(f"Give each project a distinct name. Duplicate: {name}")
         by_name[key] = project
+    source_indices = {key: i for i, key in enumerate(by_name)}
     installed = pak.parent / OUTPUT
+    order = []
     if preview is not None and len(projects) != 1:
         raise ValueError("Test one POI at a time.")
     if preview is None and preserve_slots and installed.is_file():
@@ -823,7 +826,9 @@ def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, pr
         for number, project in enumerate(projects, 23):
             name = f"PLACE_{number:02}"
             stem = CONTENT + "_MAPS/_PLACES/" + name
-            row = {"slot": name, "name": project["name"].strip()}
+            key = project["name"].strip().casefold()
+            row = {"slot": name, "name": project["name"].strip(),
+                   "sourceIndex": source_indices[key], "preserved": key in order}
             maps.append(row)
             try:
                 if any(key.endswith(f"/{name.lower()}.{ext}") for key in occupied for ext in ("umap", "uexp")):
@@ -834,18 +839,34 @@ def build_playable_pak(pak, projects, output=None, *, omit_unsupported=False, pr
             except ValueError as error:
                 row["error"] = str(error)
     ready = all("error" not in row for row in maps)
-    result = {"ready": ready, "places": [row["slot"] for row in maps], "maps": maps, "controller": source}
-    if output is None or not ready:
+    result = {"ready": ready, "places": [row["slot"] for row in maps], "maps": maps,
+              "controller": source, "installed": installed.is_file(), "preserved": len(order)}
+    if not ready:
         return result
     payloads[MANIFEST] = json.dumps({"schema": "uts-poi-pak", "version": 1, "controller": source,
                                      "maps": [{key: row[key] for key in ("slot", "name")} for row in maps]},
                                     ensure_ascii=False).encode("utf-8")
     data = make_patch_pak(payloads)
+    # A check builds the exact archive in memory. Refuse to replace a file if
+    # the installed lineup, controller or cooked contents changed in between.
+    digest = hashlib.sha256(data).hexdigest()
+    result.update(sizeBytes=len(data), sha256=digest, filename=OUTPUT)
+    if output is None:
+        return result
+    if expected_sha256 is not None and expected_sha256 != digest:
+        raise ValueError("The PAK changed since the last check. Check export again before writing.")
     with tempfile.TemporaryDirectory(prefix="poi-export-", dir=output.parent) as staging:
         temporary = Path(staging) / OUTPUT
         temporary.write_bytes(data)
+        with temporary.open("rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual != digest:
+            raise ValueError("The saved PAK differs from the checked build. Check free disk space and try again.")
+        entries, manifest = read_manifest(temporary)
+        if entries != set(payloads) or manifest != json.loads(payloads[MANIFEST]):
+            raise ValueError("Could not verify the PAK file list and project slots. Export stopped.")
         os.replace(temporary, output)
-    return {**result, "path": str(output)}
+    return {**result, "path": str(output), "verified": True}
 
 
 if __name__ == "__main__":

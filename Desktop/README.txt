@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.15.0
+Baron's POI Creator - Under the Sand Edition 0.16.0
 Community Windows release
 
 Requirements
@@ -89,8 +89,20 @@ Save project copy keeps the full design open.
 
 Playable PAK export
 Use a new 45 x 60 m plane or edit a copy of any of the 22 stock POIs.
-Choose Export Playable PAK, add other saved projects to the lineup and run
-Check export. The report shows the names, map IDs and unsupported placements.
+Choose Export Playable PAK. Drop saved projects into the lineup, order them
+with the arrows and give each POI a distinct Name in PAK. Save lineup keeps
+editable project copies in resolved slot order after a check. Load lineup
+replaces the list with those snapshots. Save project copy extracts one.
+Replace from file updates an entry under the same name. Save the lineup
+before switching projects.
+
+Choose Check export for the controller, slots, size and SHA-256. Click a
+flagged current placement to fix it, then reopen export. Other entries stay
+in the list. Review any omitted objects. Save report downloads the details.
+Choose Export PAK and save outside the game folder. The file and its map list
+are verified before replacement. Use Open folder to find the PAK, or select
+a map and choose Find POIs in a Save to look up its slot.
+
 Flat roads, bends, T junctions and crossings use stock meshes. Select an
 item spawner to choose a template item or set the game's Always Spawn flag.
 New worlds choose vehicle markers across the world and roll vending

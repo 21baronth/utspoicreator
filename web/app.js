@@ -60,6 +60,10 @@ function request(action, parameters) {
 async function exportPak(projects, options, check) {
   const {result, bytes} = await request("export", {projects, options, check});
   if (!bytes) return result;
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = Array.from(new Uint8Array(hash), n=>n.toString(16).padStart(2,"0")).join("");
+  if (!result.verified || digest !== options.expectedSha256 || digest !== result.sha256)
+    throw new Error("PAK verification failed before download. Check export again.");
   const filename = result.path.split("/").at(-1);
   lastExport = new File([bytes], filename, {type: "application/octet-stream"});
   downloadBinary(lastExport, filename);
@@ -130,7 +134,7 @@ async function startEditor(files) {
       const tag = document.createElement("script");
       const url = new URL(src, document.baseURI);
       // An older cached page may still reference the unversioned bootstrap.
-      url.search = new URL(import.meta.url).search || "?rev=0.15.0";
+      url.search = new URL(import.meta.url).search || "?rev=0.16.0";
       tag.src = url;
       tag.onload = resolve;
       tag.onerror = () => reject(new Error(`Could not load ${src}.`));

@@ -119,6 +119,41 @@ def check(entry):
             js("press('undo');press('spawn-report');el('spawn-rows').firstChild.click()")
             assert js("snapshot()===baseline && el('spawn-item').options.length>1")
             js("press('fit');key('Escape')")
+            # Exercise the lineup without installing a PAK or opening a system file dialog.
+            js("""
+                window.pak=id=>el('pak-export-'+id);
+                window.exportClick=id=>pak(id).click();
+                window.findSlot=null;
+                window.mockBuild=async (projects,options,check)=>{
+                  const maps=projects.map((p,i)=>({name:p.name,slot:'PLACE_'+(24-i),sourceIndex:i,
+                    retained:0,spawners:3,roads:2,meshes:71,unsupported:[],preserved:true})).reverse();
+                  const sha256='a'.repeat(64);
+                  if(!check && options.expectedSha256!==sha256)throw Error('Missing build check');
+                  return {maps,controller:'Test.pak',ready:true,sizeBytes:3456,sha256,installed:true,preserved:2,
+                    filename:'Test.pak',...(!check?{verified:true,path:'Test.pak'}:{})};
+                };
+                setupPoiExport(mockBuild,(_,next)=>next(JSON.parse(snapshot())),slot=>window.findSlot=slot,
+                  ()=>{}, {session:()=>1,assets:new Map(stockCatalog.assets.map(a=>[a.id,a]))});
+                press('export-pak');
+                const transfer=new DataTransfer();
+                transfer.items.add(new File([snapshot()],'duplicate.json'));
+                pak('files').files=transfer.files;pak('files').onchange();true
+            """)
+            wait("pak('projects').children.length===2")
+            assert js("pak('check').disabled && pak('write').disabled")
+            js("pak('name').value='Second';pak('name').oninput();exportClick('check')")
+            wait("!pak('write').disabled")
+            assert js("pak('slot').innerText.includes('PLACE_23')")
+            js("exportClick('omit')")
+            assert js("pak('write').disabled && !pak('report').innerText.includes('SHA-256')")
+            js("exportClick('close');press('export-pak')")
+            assert js("!pak('omit').checked && pak('projects').children.length===2")
+            js("exportClick('check')")
+            wait("!pak('write').disabled")
+            js("exportClick('write')")
+            wait("!pak('find').hidden")
+            js("exportClick('find')")
+            assert js("findSlot==='PLACE_24' && snapshot()===baseline")
             js("window.beforeSwitch=snapshot();press('arch-theme');press('arch-library')")
             for name in ("classic", "studio", "canvas", "survey", "architect"):
                 js(f"layout('{name}')")
@@ -140,6 +175,9 @@ def check(entry):
             js("press('spawn-report')")
             assert js("el('spawn-dialog').scrollWidth<=el('spawn-dialog').clientWidth")
             js("press('spawn-close')")
+            js("press('export-pak')")
+            assert js("pak('dialog').scrollWidth<=pak('dialog').clientWidth")
+            js("exportClick('close')")
             assert js("snapshot()===beforeSwitch")
             js("""
                 el('part-scale').value=140;el('part-scale').onchange();press('markers');
@@ -165,7 +203,7 @@ def check(entry):
         webview.start(exercise, gui="edgechromium", private_mode=True, storage_path=profile)
     if errors:
         raise AssertionError(errors[0])
-    print("Architect library, drops, views, ruler, layouts, project retention, commands and compact panels passed.")
+    print("Architect library, viewport, spawners, export lineup, save finder handoff and compact panels passed.")
 
 
 if __name__ == "__main__":

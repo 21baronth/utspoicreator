@@ -73,7 +73,8 @@ job = json.loads(Path('projects.json').read_text(encoding='utf-8'))
 json.dumps(build_playable_pak(Path('/game/${stockPak}'), job['projects'],
                               None if job['check'] else Path('/export') / OUTPUT,
                               omit_unsupported=job['options']['omitUnsupported'],
-                              preserve_slots=job['options']['preserveSlots']))
+                              preserve_slots=job['options']['preserveSlots'],
+                              expected_sha256=job['options'].get('expectedSha256')))
 `));
     if (!result.path) return {result};
     const bytes = fs.readFile(result.path);

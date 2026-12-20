@@ -6,7 +6,7 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.15.0** · Open the [Spawn report](#spawner-inspector) to check marker spacing, compare loot rolls and vehicle unlocks, and edit several loot markers together. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
+**New in v0.16.0** · [Export Playable PAK](#export-a-playable-poi) now previews each map, saves reusable lineups and verifies the finished PAK. Choose a map after export to open it in the save finder. Architect remains the default workspace. Choose Classic to follow the toolbar screenshots in the field guide.
 
 **[Baron's POI Creator - Under the Sand Edition · Field Guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf)** · Illustrated PDF, 24 pages. Follow Roadside Diner from layout to F6 testing, export a playable PAK, find your POI in a save and refresh missing spawns. Includes a measured site plan, marker spacing diagrams and a clickable troubleshooting index.
 
@@ -40,8 +40,18 @@ For other flat plane sizes, **Test in Game** and **Export Playable PAK** open an
 ## Export a playable POI
 
 1. Design on a **45 × 60 m** plane, use **Stock POIs → Edit copy**, or open [Roadside Diner](examples/Roadside%20Diner.uts-poi.json) or [Windmill Yard](examples/Windmill%20Yard.uts-poi.json).
-2. Choose **Export Playable PAK**. Add saved projects and reorder them to build one named PAK with slots starting at `PLACE_23`. **Check export** lists each map, its slot, and any unsupported placements before you write the PAK.
-3. Close the game and copy `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Start a new world for natural generation, or use **Find POIs in a Save** to choose a road.
+2. Choose **Export Playable PAK**. Drop saved project files into the window or choose **Add saved projects**. Use the arrows to order up to 77 POIs. **Name in PAK** changes the name in the lineup and export while keeping the open project unchanged.
+3. Select a project to review its site plan, roads, spawners and local warnings. **Check export** builds the PAK in memory using the available game files. It resolves slot IDs, checks the active controller and shows the exact size and SHA-256 checksum. The browser can only check the PAKs you selected. Choose the full Paks folder to include installed mods.
+4. Choose **Export PAK**. On Windows, save outside the game folder. The editor checks the staged file and its map list before replacing your previous output. The browser verifies the bytes before starting the download. If the build changes after the check, run **Check export** again.
+5. Close the game. Back up any old Creator PAK outside Paks and copy `UnderTheSand_POICreator_100_P.pak` beside the stock PAK in `UnderTheSandREDUX/Content/Paks`. Keep the exact filename. Start a new world for natural generation, or select a map in the finished lineup and choose **Find POIs in a Save** to open its slot and plan a route.
+
+### Reviewing and reusing a lineup
+
+- **Blocked** means the exporter cannot write the PAK yet. Click a flagged placement from the current project to focus it. Make your correction and reopen export. The current snapshot refreshes and the other entries stay in the list. For larger layouts, confirm the export area again.
+- **Review** marks an estimate, such as a footprint crossing the edge or a tight spawner layout. **Omitted** identifies a placement excluded by **Export supported objects only**. Check every omission. The project keeps the original objects. **Save report** downloads a text record of the slots, issues and available build details.
+- **Save lineup** downloads a `.uts-lineup.json` file with copies of all listed projects. After a check, it uses the resolved slot order. **Load lineup** replaces the export list with these snapshots and restores strict checks and slot preservation. It leaves the map in the editor open. Use **+ Current POI** to include it if needed.
+- Use **Save project copy** on a saved snapshot to edit it separately. **Replace from file** updates that entry while keeping its export name. Save your lineup before opening another project or closing the editor.
+- With **Keep installed slot IDs** on, existing names take priority over the order shown. New POIs follow in list order. Without an installed named PAK, slots start at `PLACE_23`. Changing a slot can change which POI appears on an existing road.
 
 All 22 stock POIs can be used as templates. Their original heightfields and openings carry over, along with interactive actors kept at their original transforms and supported background actors such as lights and blocking volumes.
 

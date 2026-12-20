@@ -4,7 +4,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
   const map = $("map"), road = $("slot"), choices = $("choices"), status = $("status");
   const output = $("download"), first = $("first"), canvas = $("route-map");
   const pending = new Map();
-  let inputs = {}, slots = [], maps = [], busy = false, missing = [];
+  let inputs = {}, slots = [], maps = [], busy = false, missing = [], preferredSlot;
 
   function title(id) {
     return maps.find(item => item.slot === id)?.name ?? id;
@@ -136,6 +136,8 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
       maps = result.maps;
       missing = result.missing;
       map.replaceChildren(...maps.map(({slot, name}) => new Option(name === slot ? slot : name + " · " + slot, slot)));
+      if(maps.some(row=>row.slot===preferredSlot))map.value=preferredSlot;
+      preferredSlot=undefined;
       road.replaceChildren(...slots.map(slot => {
         const distance = slot.distance == null ? " · no connected route" : " · ~" + slot.distance.toLocaleString() + " m by road";
         return new Option(slot.road + " · " + title(slot.place) + distance, slot.slot);
@@ -201,6 +203,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
     try {
       const file = await request(action, {});
       if (file.cancelled) return;
+      if(action==="choose-pak")preferredSlot=undefined;
       inputs[kind] = file;
       await inspect();
     } catch (error) {
@@ -220,7 +223,7 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
     output.textContent = "Save edited copy";
   } else {
     source.onchange = () => { inputs.save = source.files[0]; void inspect(); };
-    pak.onchange = () => { inputs.pak = pak.files[0]; void inspect(); };
+    pak.onchange = () => { preferredSlot=undefined; inputs.pak = pak.files[0]; void inspect(); };
   }
   map.onchange = selectCurrent;
   road.onchange = followSelection;
@@ -285,7 +288,8 @@ window.setupPoiSave = function ({request, download, lastExport, native = false})
     pak.value = "";
     return inspect();
   };
-  return function useExport() {
+  return function useExport(slot) {
+    preferredSlot=slot;
     $("use-export").hidden = false;
     if (!dialog.open) dialog.showModal();
     return $("use-export").onclick();

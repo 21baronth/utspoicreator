@@ -2,12 +2,14 @@
 
 Usage: python tests/playtest-export.py <stock-pak> <game-save>
 """
+import hashlib
 import json
 import math
 import struct
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,8 +30,31 @@ def check(stock, save):
         strict = build_playable_pak(stock, [first, second], output, preserve_slots=False)
         assert not strict["ready"] and not output.exists()
         assert strict["maps"][0]["unsupported"][0]["id"] == "export-test-road"
-        result = build_playable_pak(stock, [first, second], output, omit_unsupported=True, preserve_slots=False)
-        assert result["ready"] and output.is_file()
+        checked = build_playable_pak(stock, [first, second], omit_unsupported=True, preserve_slots=False)
+        assert checked["ready"] and "path" not in checked and not output.exists()
+        assert [row["sourceIndex"] for row in checked["maps"]] == [0, 1]
+        result = build_playable_pak(stock, [first, second], output, omit_unsupported=True,
+                                    preserve_slots=False, expected_sha256=checked["sha256"])
+        assert result["ready"] and result["verified"] and output.is_file()
+        written = output.read_bytes()
+        assert len(written) == checked["sizeBytes"] == result["sizeBytes"]
+        assert hashlib.sha256(written).hexdigest() == result["sha256"] == checked["sha256"]
+        try:
+            build_playable_pak(stock, [second, first], output, omit_unsupported=True,
+                               preserve_slots=False, expected_sha256=checked["sha256"])
+        except ValueError as exc:
+            assert "changed since" in str(exc)
+        else:
+            raise AssertionError("A changed lineup replaced a checked PAK")
+        assert output.read_bytes() == written
+        # Give the stock archive an isolated Paks folder with our named export.
+        isolated = SimpleNamespace(name=stock.name, parent=output.parent, open=stock.open)
+        reordered = build_playable_pak(isolated, [second, first], omit_unsupported=True)
+        assert reordered["installed"] and reordered["preserved"] == 2
+        assert [r["sourceIndex"] for r in reordered["maps"]] == [1, 0]
+        assert reordered["maps"][0]["unsupported"][0]["id"] == "export-test-road"
+        assert all(r["preserved"] for r in reordered["maps"])
+        print("Dry run, verified PAK, stale check rejection and previous file preservation passed.")
         _, manifest = read_manifest(output)
         assert manifest["maps"] == [{"slot": "PLACE_23", "name": first["name"]},
                                     {"slot": "PLACE_24", "name": second["name"]}]

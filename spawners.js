@@ -44,6 +44,17 @@ const poiSpawn=(()=>{
   const guaranteed=(o,table)=>o.alwaysSpawn??table[source(o)]?.always??false;
   const fmt=n=>n.toFixed(2)+" m";
   const gap=c=>names[kind(c.other.asset)]+" at "+fmt(c.distance)+" · need "+fmt(c.limit);
+  const template=s=>poiStock.get(s.stockTile??"/Game/_MAPS/_PLACES/PLACE_08");
+  function forScene(s){
+    const tile=poiSculpt.tile(s),holes=new Set(poiTerrain.holes(s));
+    const {width,depth}=s.plane;
+    return inspect(s,template(s)?.loot??{},o=>{
+      if(Math.abs(o.x)>width/2||Math.abs(o.y)>depth/2)return null;
+      const col=Math.min(width-1,Math.floor(o.x+width/2)),row=Math.min(depth-1,Math.floor(o.y+depth/2));
+      if(holes.has(row*width+col))return null;
+      return tile?poiStock.height(tile,o.x,o.y):0;
+    });
+  }
   function inspect(scene,table,ground){
     const rows=[], counts=Object.fromEntries(keys.map(k=>[k,0])), index=new Map();
     let always=0,ordinary=0;
@@ -108,5 +119,5 @@ const poiSpawn=(()=>{
     if(mode==="new")return "Chance per marker";
     return k==="secret"?"Clear sand only":"3 units if clear";
   }
-  return {ids,keys,kind,names,icons,tips,spacing,conflict,title,source,guaranteed,fmt,gap,inspect,roll,rings,conditions,pool};
+  return {ids,keys,kind,names,icons,tips,spacing,conflict,title,source,guaranteed,fmt,gap,inspect,roll,rings,conditions,pool,template,forScene};
 })();

@@ -1,6 +1,6 @@
 // Presentation and commands. Preview choices are local to the dialog, never saved to a POI.
 function setupSpawnInspector({scene,commit,jump,draw,canOpen,status}) {
-  const {keys,kind,names,icons,tips,inspect,roll,conditions,rings,source,title,guaranteed,fmt}=poiSpawn;
+  const {keys,kind,names,icons,tips,roll,conditions,rings,source,title,guaranteed,fmt}=poiSpawn;
   const $=id=>document.getElementById(id);
   const dialog=$("spawn-dialog"),open=$("spawn-report"),mode=$("spawn-mode"),loop=$("spawn-loop");
   const more=$("spawn-more"),search=$("spawn-search"),warnings=$("spawn-warnings");
@@ -18,18 +18,9 @@ function setupSpawnInspector({scene,commit,jump,draw,canOpen,status}) {
     const b=make("span",icons[k][0],"spawn-badge");
     b.style.backgroundColor=icons[k][1];b.setAttribute("aria-hidden","true");return b;
   }
-  const template=()=>poiStock.get(scene().stockTile??"/Game/_MAPS/_PLACES/PLACE_08");
+  const template=()=>poiSpawn.template(scene());
   const table=()=>template()?.loot??{};
-  function scan(){
-    const s=scene(),tile=poiSculpt.tile(s),holes=new Set(poiTerrain.holes(s));
-    const {width,depth}=s.plane;
-    return inspect(s,table(),o=>{
-      if(Math.abs(o.x)>width/2||Math.abs(o.y)>depth/2)return null;
-      const col=Math.min(width-1,Math.floor(o.x+width/2)),row=Math.min(depth-1,Math.floor(o.y+depth/2));
-      if(holes.has(row*width+col))return null;
-      return tile?poiStock.height(tile,o.x,o.y):0;
-    });
-  }
+  const scan=()=>poiSpawn.forScene(scene());
   let report,filter="",page=60;
   const editable=r=>!r.o.hidden&&!r.o.locked;
   const tag=r=>names[r.k]+" #"+r.n;
