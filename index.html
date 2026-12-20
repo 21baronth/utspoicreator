@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.13.0">
+<link rel="stylesheet" href="style.css?rev=0.14.0">
 <template id="editor-scripts">
 <script src="export-workflow.js"></script>
 <script src="save-workflow.js"></script>
@@ -28,18 +28,20 @@
 <script defer src="edit-tools.js"></script>
 <script defer src="area-export.js"></script>
 <script defer src="architect.js"></script>
+<script defer src="asset-browser.js"></script>
+<script defer src="drafting.js"></script>
 <script defer src="editor.js"></script>
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.13.0"></script>
+<script type="module" src="web/app.js?rev=0.14.0"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.13.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.14.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -63,6 +65,25 @@
     <nav id="tabs" aria-label="Asset categories"></nav>
     <select id="dock-filter" aria-label="Asset group"></select>
     <input id="search" type="search" placeholder="Search assets, groups or packs…" aria-label="Search assets">
+    <div class="arch" id="asset-controls">
+      <div class="browser-row">
+        <select id="shelf" aria-label="Asset collection"></select>
+        <button id="collections" title="Manage collections" aria-label="Manage collections">＋</button>
+        <button id="filters" aria-expanded="false" aria-controls="asset-filters">Filters</button>
+      </div>
+      <div id="asset-filters" hidden>
+        <select id="part-group" aria-label="Asset group"></select>
+        <select id="part-size" aria-label="Longest asset dimension">
+          <option value="">Any size</option><option value="small">Under 1 m</option><option value="medium">1 to 5 m</option><option value="large">Over 5 m</option><option value="unknown">Size unknown</option>
+        </select>
+        <select id="part-support" aria-label="Export compatibility">
+          <option value="">All export types</option><option value="supported">PAK candidates</option><option value="mesh">Stock meshes</option><option value="marker">Supported spawners</option><option value="project">Project only</option>
+        </select>
+        <small>Size uses the longest axis. Run Check export to verify the current map and game files.</small>
+        <button id="clear-filters">Reset filters</button>
+      </div>
+      <div class="browser-row"><output id="part-count"></output><label for="part-scale">Size</label><input type="range" id="part-scale" min="68" max="176" step="4" value="96" aria-label="Thumbnail size"></div>
+    </div>
     <div id="assets"></div>
   </aside>
   <div class="arch splitter" id="library-split" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="library-panel" aria-label="Resize asset library" title="Drag or use arrow keys to resize. Double-click to reset."></div>
@@ -78,12 +99,20 @@
         <button data-tools="roads">Roads</button>
         <button data-tools="terrain">Terrain</button>
         <button data-tools="view">View</button>
+        <button data-tools="draft">Inspect</button>
       </div>
       <div id="arch-tools">
         <div id="build-tools"></div>
         <div id="roads-tools"></div>
         <div id="terrain-tools"></div>
         <div id="view-tools"></div>
+        <div id="draft-tools">
+          <button id="measure" aria-pressed="false" title="Measure between two points (M)">Measure</button>
+          <button id="limits" aria-pressed="false" title="Plane outline and 45 × 60 m export area">Bounds</button>
+          <button id="align-guides" aria-pressed="false" title="Show nearby pivot alignments when placing or moving">Guides</button>
+          <button id="conflicts" aria-pressed="false" title="Estimated overlaps, duplicate placements and overhangs">Overlaps</button>
+          <button id="markers" aria-pressed="false" title="Show icons at visible spawn points">Spawners</button>
+        </div>
       </div>
     </div>
     <button class="arch" id="arch-focus" aria-label="Focus viewport" aria-keyshortcuts="Shift+Space" title="Focus viewport (Shift+Space)"></button>
@@ -129,6 +158,16 @@
       <small><strong id="brush-height">0.00 m</strong> · <span id="brush-tip"></span> · Esc to exit</small>
     </section>
     <div class="viewport"><canvas id="sculpt-ring" aria-hidden="true"></canvas><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div>
+      <canvas class="arch" id="draft-overlay" aria-hidden="true"></canvas>
+      <div class="arch" id="orientation">
+        <svg id="view-cube" viewBox="-50 -50 100 100" aria-label="Choose a camera face"></svg>
+        <select id="camera-view" aria-label="Camera view">
+          <option value="perspective">Perspective</option><option value="top">Top</option>
+          <option value="front">Front</option><option value="right">Right</option>
+          <option value="back">Back</option><option value="left">Left</option>
+          <option value="blueprint">Blueprint</option>
+        </select>
+      </div>
       <div id="mode-bar" hidden></div>
       <div id="marquee" hidden></div></div>
     <button class="arch" id="arch-restore">Exit focus · Shift+Space</button>
@@ -155,6 +194,15 @@
     <section id="details"></section>
   </aside>
 </main>
+<div class="arch" id="asset-tip" hidden>
+  <canvas aria-hidden="true"></canvas><strong></strong><span></span><small></small>
+</div>
+<dialog id="collection-dialog" aria-labelledby="collection-title">
+  <div class="tool-head"><h2 id="collection-title">Collections</h2><button id="collection-close">Done</button></div>
+  <p id="collection-item"></p><div id="collection-list"></div>
+  <form id="collection-create"><input id="collection-name" maxlength="42" aria-label="New collection name" placeholder="New collection name" required><button class="accent">Create</button></form>
+  <small id="collection-message" role="status"></small>
+</dialog>
 <dialog id="arch-palette" aria-label="Editor commands">
   <input id="arch-query" type="search" aria-label="Search commands" placeholder="Search commands…" autocomplete="off" role="combobox" aria-controls="arch-results" aria-expanded="true" aria-autocomplete="list">
   <div id="arch-results" role="listbox" aria-label="Commands"></div>

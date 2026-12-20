@@ -478,3 +478,66 @@ body[data-layout=architect].arch-focused #arch-restore{display:block;position:ab
   body[data-layout=architect] .toolbar{gap:4px}
   body[data-layout=architect] #hint{font-size:10px;bottom:5px;padding:4px}
 }
+
+/* Architect asset shelves and the live model inspector. */
+body[data-layout=architect] .library{--arch-hide-repeated:none}
+body[data-layout=architect] #tabs button{padding-inline:2px;flex:1 0 auto}
+body[data-layout=architect] #bcWorkshop{order:2;flex:none;padding:2px 10px;border-top:1px solid var(--line)}
+body[data-layout=architect] #assets{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--tile)),1fr));gap:6px;padding:0 9px 12px;align-content:start;overflow-x:hidden}
+body[data-layout=architect] .part-card{position:relative;min-width:0;display:flex}
+body[data-layout=architect] .part-card button.asset{
+  display:flex!important;align-items:center;flex-direction:column;justify-content:flex-start;
+  min-width:0;min-height:0;width:100%!important;padding:4px 4px 7px;gap:5px;
+  margin:0;text-align:center;font-size:11.5px;line-height:1.22;cursor:grab}
+body[data-layout=architect] .part-card .asset-preview{
+  display:grid!important;place-items:center;width:min(100%,var(--tile))!important;
+  height:auto!important;aspect-ratio:1;flex:none;border-radius:4px;box-shadow:none}
+body[data-layout=architect] .asset-preview img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+body[data-layout=architect] .part-card .asset small{font:10px/1.4 "Segoe UI",sans-serif}
+body[data-layout=architect] .part-card :is(.part-star,.part-plus){
+  position:absolute;top:4px;width:23px;height:23px;font:17px/1 "Segoe UI Symbol",sans-serif;padding:0;
+  color:var(--text);background:var(--panel);border-color:transparent;opacity:.78}
+body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;color:var(--gold)}
+.part-star{right:4px}.part-plus{left:4px}
+#assets :is(.more-parts,.empty){grid-column:1/-1}
+#asset-controls{padding:0 10px 6px;font-size:11.5px;max-height:36vh;overflow:auto;flex:none}
+#asset-controls :is(select,button){padding:5px;font-size:11.5px;min-width:0}
+.browser-row{display:flex;align-items:center;gap:5px}
+#shelf{flex:1}
+#asset-controls #collections{font-size:14px;padding:3px 5px}
+#asset-controls #filters[aria-expanded=true]{color:var(--gold);border-color:var(--gold)}
+#asset-filters:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:6px}
+#part-scale{width:37%;padding:0;margin:0;min-width:0}
+#part-count{margin-right:auto;color:var(--muted)}
+#asset-controls .browser-row:last-child{height:28px}
+#asset-tip:not([hidden]){position:fixed;display:grid;gap:5px;pointer-events:none;background:var(--panel);color:var(--text);
+  padding:9px;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 27px #0005;z-index:1200;width:214px;overflow-wrap:anywhere}
+#asset-tip canvas{width:194px;height:158px;border-radius:5px}
+#asset-tip .asset-preview{width:132px;height:132px;margin:auto;font-size:43px}
+#asset-tip span{font:12px Consolas,monospace;color:var(--green)}
+#collection-dialog p{margin:14px 0;overflow-wrap:anywhere}
+#collection-list{max-height:40vh;overflow:auto;margin-bottom:12px}
+#collection-list>div,#collection-list label,#collection-create{display:flex;align-items:center;gap:9px}
+#collection-list>div{border-bottom:1px solid var(--line);padding:7px 0}
+#collection-list label,#collection-create input{flex:1;min-width:0;overflow-wrap:anywhere}
+#collection-list input{width:auto;margin:0}
+#collection-message{display:block;margin-top:10px}
+#draft-overlay{position:absolute;inset:0;pointer-events:none;z-index:1}
+#orientation:not([hidden]){display:flex;flex-direction:column;align-items:center;position:absolute;top:8px;right:9px;z-index:2}
+#view-cube{width:76px;height:76px;overflow:visible;filter:drop-shadow(0 2px 3px #0003)}
+#view-cube polygon{fill:var(--field);stroke:var(--muted);stroke-width:1.4;cursor:pointer}
+#view-cube [data-face=top] polygon{fill:var(--raised)}
+#view-cube text{pointer-events:none;fill:var(--text);text-anchor:middle;font:bold 12px Consolas,monospace}
+#view-cube g:hover polygon{fill:var(--hot);stroke:var(--hot)}
+#view-cube g:hover text{fill:var(--on-hot)}
+#camera-view{font-size:11px;padding:4px;width:99px;text-align:center}
+.ruler-on .viewport :is(#map,#map3d){cursor:crosshair!important}
+.ruler-on #hint{display:none}
+@media(max-width:1280px){
+  body[data-layout=architect] #arch-tabs button svg{display:none}
+  body[data-layout=architect] #arch-ribbon{gap:4px}
+}
+@media(max-height:680px){
+  body[data-layout=architect] #asset-controls{max-height:30vh}
+  #view-cube{width:56px;height:56px}
+}

@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.13.0
+Baron's POI Creator - Under the Sand Edition 0.14.0
 Community Windows release
 
 Requirements
@@ -18,7 +18,16 @@ Getting started
 Editing
 - Ctrl+Z undoes an edit. Ctrl+Y or Ctrl+Shift+Z redoes it.
 - Architect is the default. Project holds file actions, generation, recovery
-  and the save finder. Choose Build, Roads, Terrain or View above the map.
+  and the save finder. Choose Build, Roads, Terrain, View or Inspect above the map.
+- Hover over an asset for a larger preview. Use the star for favorites or +
+  to add it to a collection. Filters include group, size and export type.
+  Verify PAK candidates with Check export before building.
+- Drag a card onto Perspective, Top or Blueprint to place one copy. Click a
+  card for repeated placement. Library choices stay local to this profile.
+- Use the cube or view menu to inspect elevations. Press M and click twice
+  to measure on the ground or elevation plane. Esc clears the ruler.
+- Inspect shows bounds, alignment guides, estimated overlaps and spawner
+  locations. Confirm the final area at export and test collisions in game.
 - Ctrl+K searches commands. Shift+Space focuses the viewport. Esc restores it.
 - Drag a divider to resize a panel or double-click to reset its width.
   Panel buttons collapse each side. Narrow windows show one side at a time.

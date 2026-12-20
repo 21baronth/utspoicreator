@@ -55,6 +55,7 @@
       in vec3 point, normal, color, roadUV;
       uniform vec3 eye, right, up, forward, translation, stretch;
       uniform vec2 rotation, lens, clip;
+      uniform float orthoSpan;
       uniform mat3 tilt;
       uniform vec3 sunDirection, ambientLight, directLight;
       out vec3 world, tint;
@@ -71,6 +72,10 @@
         float depth = dot(delta, forward);
         gl_Position = vec4(dot(delta,right)*lens.x, dot(delta,up)*lens.y,
                            clip.x*depth + clip.y, depth);
+        if (orthoSpan>0.) {
+          gl_Position.xy/=orthoSpan;
+          gl_Position.w=1.;
+        }
         vec3 tilted = normalize(tilt * (normal * sign(stretch) / max(abs(stretch), vec3(.00001))));
         vec3 n = vec3(yaw * tilted.xy, tilted.z);
         lighting = ambientLight + directLight * max(0.0, dot(n, sunDirection));
@@ -178,7 +183,7 @@
     const attributes = ["point", "normal", "color", "roadUV"].map(key => gl.getAttribLocation(program, key));
     const uniforms = Object.fromEntries(
       ["eye","right","up","forward","translation","stretch","rotation","lens","clip","mode",
-       "opacity","cutHeight","stepSize","halfPlane","tilt",
+       "opacity","cutHeight","stepSize","halfPlane","tilt","orthoSpan",
        "textures","stockTexturesReady","stockTextures","sunDirection","ambientLight","directLight"].map(key => [key, gl.getUniformLocation(program, key)]));
     const sceneData = window.poiMeshes || {meshes: {}, aliases: {}};
     const buffers = new Map(), roadBuffers = new Map();
@@ -271,7 +276,20 @@
 
     let target = [0,0,0], azimuth = -.68, pitch = .67, distance = 100;
     const tan = Math.tan(radians(43) / 2);
-    let walker=null, mirrorSign=1;
+    let walker=null, mirrorSign=1, face=null, standOff=250, perspective;
+    const angles={front:0,right:Math.PI/2,back:Math.PI,left:-Math.PI/2};
+    function setElevation(name,plane) {
+      if (!Object.hasOwn(angles,name)) {
+        if(face)[azimuth,pitch]=perspective;
+        face=null;
+        return;
+      }
+      if(!face)perspective=[azimuth,pitch];
+      face=name;
+      pitch=0;
+      azimuth=angles[name];
+      standOff=Math.max(250,2*Math.hypot(plane.width,plane.depth));
+    }
     function walk(position,dx=0,dy=0) {
       if (!position) { walker=null; return; }
       if (!walker) walker={heading:azimuth,tilt:.08};
@@ -289,7 +307,7 @@
       }
       const vertical = Math.sin(pitch), horizontal = Math.cos(pitch);
       const offset = [Math.sin(azimuth)*horizontal, -Math.cos(azimuth)*horizontal, vertical];
-      const eye = target.map((v, i) => v + offset[i] * distance);
+      const eye = target.map((v, i) => v + offset[i] * (face?standOff:distance));
       const forward = offset.map(v => -v);
       const right = unit(cross(forward, [0,0,1])), up = cross(right, forward);
       const aspect = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
@@ -302,6 +320,7 @@
       return {x:right,y:unit([-forward[0],-forward[1],0]),z:[0,0,1],yaw:mirrorSign};
     }
     function fit(plane, center = [0,0,0]) {
+      face=null;
       azimuth = -.68;
       pitch = .67;
       target = [...center];
@@ -314,15 +333,16 @@
       target=[x,y,z];
     }
     function orbit(dx, dy,focus) {
+      face=null;
       if (focus) centerOn(focus);
       azimuth -= mirrorSign * dx * .008;
       pitch = clamp(pitch + dy * .007, .13, 1.51);
     }
     function pan(dx, dy) {
-      const {right, forward} = camera();
+      const {right, forward,up} = camera();
       const horizontal = unit([forward[0],forward[1],0]);
       const scale = distance * tan * 2 / Math.max(1,canvas.clientHeight);
-      for (let i = 0; i < 2; i++) target[i] += (-right[i] * dx + horizontal[i] * dy) * scale;
+      for (let i = 0; i < (face?3:2); i++) target[i] += (-right[i] * dx + (face?up:horizontal)[i] * dy) * scale;
     }
     function zoom(delta) {
       distance = clamp(distance * Math.exp(clamp(delta * .0015, -.5,.5)), .18, 700000);
@@ -331,6 +351,7 @@
       const {eye, right, up, forward, aspect} = camera();
       const nx = (2*x/canvas.clientWidth - 1) * tan * aspect;
       const ny = (1 - 2*y/canvas.clientHeight) * tan;
+      if (face && !walker) return {origin:eye.map((v,i)=>v+distance*(nx*right[i]+ny*up[i])),direction:forward};
       return {origin: eye, direction: unit(forward.map((v, i) => v + nx*right[i] + ny*up[i]))};
     }
     function pointOnPlane(x, y, height = 0) {
@@ -338,6 +359,11 @@
       if (Math.abs(direction[2]) < 1e-8) return null;
       const t = (height - origin[2]) / direction[2];
       return t < 0 ? null : {x: origin[0] + direction[0]*t, y: origin[1] + direction[1]*t};
+    }
+    function elevationPoint(x,y) {
+      const {origin,direction}=ray(x,y);
+      const [px,py,z]=origin.map((v,i)=>v+direction[i]*standOff);
+      return {x:px,y:py,z};
     }
 
     function pointOnTerrain(tile, x, y) {
@@ -568,13 +594,18 @@
       terrainTile=tile;
       const far = Math.max(250, distance * 12, Math.max(scene.plane.width,scene.plane.depth)*3);
       gl.uniform2f(uniforms.lens, 1/(tan*aspect), 1/tan);
-      gl.uniform2f(uniforms.clip, (far+near)/(far-near), -2*far*near/(far-near));
+      const parallel=face&&!walker;
+      gl.uniform1f(uniforms.orthoSpan,parallel?distance:0);
+      if(parallel)gl.uniform2f(uniforms.clip,1/standOff,-1);
+      else gl.uniform2f(uniforms.clip, (far+near)/(far-near), -2*far*near/(far-near));
       const half = [scene.plane.width/2,scene.plane.depth/2];
       gl.uniform2fv(uniforms.halfPlane, half);
       gl.uniform1f(uniforms.stepSize, 10 ** Math.floor(Math.log10(distance / 7)));
       const surface=scene.workZ==null ? (window.poiTerrain ? poiTerrain.display(scene) : tile) : null;
-      if (surface) drawTile(surface,scene.sculpt && scene.contours);
-      else renderMesh(ground, [0,0,scene.workZ==null ? -.005 : scene.workZ-.06], [...half,1], [1,0], 1, 1);
+      if (!scene.isolated) {
+        if (surface) drawTile(surface,scene.sculpt && scene.contours);
+        else renderMesh(ground, [0,0,scene.workZ==null ? -.005 : scene.workZ-.06], [...half,1], [1,0], 1, 1);
+      }
       for (const object of scene.objects) drawObject(object, (selected instanceof Set ? selected.has(object.id) : object.id===selected) ? 2 : 0, 1);
       if (ghosts.length) {
         gl.enable(gl.BLEND);
@@ -606,14 +637,15 @@
       const {eye,forward,right,up,aspect}=camera();
       const delta=sub([obj.x,obj.y,obj.z],eye);
       const dot=v=>v.reduce((sum,n,i)=>sum+n*delta[i],0);
-      const z=dot(forward)*tan;
+      const z=(face&&!walker?distance:dot(forward))*tan;
       return z>0 ? [(1+dot(right)/(aspect*z))*canvas.clientWidth/2,(1-dot(up)/z)*canvas.clientHeight/2] : null;
     }
     function gameCamera() {
       const {eye:[x,y,z], forward:[dx,dy,dz]} = camera();
       return {x,y,z, yaw:Math.atan2(dy,dx)*180/Math.PI, pitch:Math.atan2(dz,Math.hypot(dx,dy))*180/Math.PI};
     }
-    return {draw,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter,gameCamera};
+    return {draw,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter,gameCamera,
+      setElevation,elevation:()=>walker?null:face,elevationPoint,basis:camera};
   }
 
   window.createPoi3D = create;

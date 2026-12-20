@@ -30,7 +30,7 @@
  let enabled=true,drag=null;
  function sync(){
    const r=map.getBoundingClientRect();
-   host.hidden=map.hidden || !r.width || !r.height || document.body.classList.contains("walking") ||
+   host.hidden=map.hidden || !r.width || !r.height || document.body.classList.contains("walking") || document.body.classList.contains("ruler-on") ||
      !!q("dialog[open]") || !!q("#bcWorkshop")?.shadowRoot?.querySelector("dialog[open]");
    if(host.hidden)return;
    Object.assign(host.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
@@ -45,6 +45,9 @@
    tool.style.top=visible && y<120 && x<tool.offsetLeft+tool.offsetWidth+80 ? "auto" : "12px";
    tool.style.bottom=tool.style.top==="auto" ? "42px" : "auto";
    if(!anchor)return;
+   const label=anchor.elevation ? "Move selection horizontally and vertically in this elevation" : "Move selection on XY plane";
+   get("center").title=label+" · Shift for fine movement";
+   get("center").setAttribute("aria-label",label);
    pivot.style.left=x+"px";
    pivot.style.top=y+"px";
    get("scale").hidden=get("armscale").hidden=!anchor.scale;

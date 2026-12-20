@@ -6,7 +6,7 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.13.0** · [Architect](#workspaces-and-editing) is the default workspace. Press **Ctrl+K** to find a command or **Shift+Space** to focus on your map. Choose Classic to follow the toolbar screenshots in the field guide.
+**New in v0.14.0** · In [Architect](#asset-browser-and-viewport), organize assets into collections, drag them onto your lot and measure the result in Blueprint or an elevation view. Choose Classic to follow the toolbar screenshots in the field guide.
 
 **[Baron's POI Creator - Under the Sand Edition · Field Guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf)** · Illustrated PDF, 24 pages. Follow Roadside Diner from layout to F6 testing, export a playable PAK, find your POI in a save and refresh missing spawns. Includes a measured site plan, marker spacing diagrams and a clickable troubleshooting index.
 
@@ -124,7 +124,7 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 
 ## Workspaces and editing
 
-**Architect** is the default in v0.13.0. Open **Project** for new planes, stock imports, generation, recovery and the save finder. The **Build**, **Roads**, **Terrain** and **View** tabs switch tool groups above the map. **Validate** stays beside the status line. Use the sun or moon button to switch between Workshop Dark and Architect Light.
+**Architect** is the default workspace. Open **Project** for new planes, stock imports, generation, recovery and the save finder. The **Build**, **Roads**, **Terrain**, **View** and **Inspect** tabs switch tool groups above the map. **Validate** stays beside the status line. Use the sun or moon button to switch between Workshop Dark and Architect Light.
 
 - Press **Ctrl+K** to find a command. Use the arrow keys and Enter to run it, or Esc to close.
 - Press **Shift+Space** to focus the viewport. Press it again or use Esc to restore the workspace.
@@ -151,6 +151,23 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 | Recovery | The eight most recent editing sessions are stored locally in IndexedDB when available. Restore a copy from Recovery. Download projects for durable backups. Clearing site data removes local prefabs and recovery copies. |
 
 Run `node tests/edit-tools.cjs` for placement and validation checks.
+
+### Asset browser and viewport
+
+1. In Architect, select **All** to search across categories. Use **Filters** to narrow by group, longest dimension or export type. **PAK candidates** includes stock meshes and supported spawners. Run **Check export** to verify your map against your game files.
+2. Adjust **Size** to resize the thumbnails. Hover over a model for a larger preview and its X × Y × Z dimensions in meters, when available. Use **☆** to favorite it or **+** on its card to add it to a collection. The menu above the results lists favorites, the last 40 distinct assets placed and your collections. The library stays local to this editor profile.
+3. Drag a card to **Perspective**, **Top** or **Blueprint** for a single placement. Click a card for repeated placement. **Ctrl+Z** undoes a drop. Blueprint shows footprints and road edges without terrain textures.
+4. Click a face on the orientation cube or use the view menu below it. Check heights from **Front**, **Back**, **Left** or **Right**. Drag the center sphere in an elevation to adjust horizontal position and height while keeping depth fixed. Shift + right-drag pans. Right-drag returns to orbit.
+5. Press **M** and click two points. The ruler shows straight-line distance and height change. It samples the ground or working plane in plan and perspective views, and the displayed vertical plane in elevations. Press **Esc** to clear it.
+
+Open **Inspect** for four optional overlays. These settings stay local and the markings never enter your exported POI.
+
+| Overlay | What to look for |
+| --- | --- |
+| Bounds | Gold outlines the map. On other flat plane sizes, cyan shows a 45 × 60 m reference centered on the selection or origin. Confirm the final area in the export picker. |
+| Guides | Dashed lines show nearby pivot alignments along X and Y. Snap still controls placement. |
+| Overlaps | Red footprints flag estimated issues such as building overlaps, roads crossing buildings, duplicates and overhangs. Open **Review** for details. Check actual collisions in game. |
+| Spawners | ◆ loot, C car, T trailer, V vending machine, × buried secret, + other spawn point. An icon marks a location. The game decides what spawns. |
 
 ## Settlement generation
 

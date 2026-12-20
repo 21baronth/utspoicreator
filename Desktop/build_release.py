@@ -16,6 +16,7 @@ EDITOR_FILES = (
     "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "poi-generator.js",
     "sculpt.js", "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
     "export-workflow.js", "save-workflow.js", "area-export.js", "architect.js",
+    "asset-browser.js", "drafting.js",
 )
 DESKTOP_FILES = (
     "poi_desktop.py", "playable_pak.py", "PakKit.py", "cooked_properties.py",

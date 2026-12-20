@@ -16,6 +16,7 @@ root.innerHTML=`<style>
 #bar button{color:var(--arch-ink,inherit);background:var(--arch-field,#26373b);border-color:var(--arch-rule,#485b60)}
 #bar button:is(:hover,.on,.main){background:var(--arch-highlight,#ffc477);color:var(--arch-accent,#162225)}
 #bar button.main{border-color:var(--arch-accent,#485b60)}
+#bar #grid,#bar #fit{display:var(--arch-hide-repeated,inline-block)}
 </style><nav id="bar"><button id="launch" class="main">Workshop</button><button id="grid">Grid</button><button id="fit">Fit</button><button id="modded-native" aria-pressed="false">Modded</button></nav>
 
 <dialog><nav><b>Bell Crossing / Workshop</b><button id="load">Load saved project</button><input hidden type="file" accept=".json" id="file"><button id="undo">Undo</button><button id="redo">Redo</button><button id="all">Fit map</button><button id="save">Export copy</button><button class="main" id="apply">Apply edits</button><button id="close">Close</button></nav>

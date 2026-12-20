@@ -30,6 +30,8 @@
   const defaultSize = catalog.presets.find(p => p.name.includes("POI")) || catalog.presets[0];
   let scene = poiProject.create("Untitled POI", defaultSize.width, defaultSize.depth);
   let category = categories[0], active = null, selected = null, dirty = false;
+  let browser, drafting, dropPreview=null;
+  const isArchitect=()=>document.body.dataset.layout==="architect";
   const selection=new Set();
   const chosen=()=>scene.objects.filter(o=>selection.has(o.id));
   const primary=()=>scene.objects.find(o=>o.id===selected);
@@ -149,12 +151,17 @@
   }
   const toScreen = (x, y) => [cx + x * zoom, cy + y * zoom];
   const toWorld = (x, y) => ({x: (x - cx) / zoom, y: (y - cy) / zoom});
-  const position = e => [e.offsetX, e.offsetY];
+  // Keep pointer and drag events in the same CSS pixels as the camera projection.
+  function position(e) {
+    const r=e.currentTarget.getBoundingClientRect();
+    return [e.clientX-r.left,e.clientY-r.top];
+  }
   let brushPreview=null;
   const terrainScene=()=>brushPreview ? {...scene,sculpt:brushPreview} : scene;
   const stockTile = () => poiSculpt.tile(terrainScene());
   const terrainHeight = ({x,y}) => workZ<0 ? workZ : poiStock.height(stockTile(),x,y) ?? 0;
   function pickGround(x,y) {
+    if(view.elevation())return null;
     const tile = stockTile();
     if (room && house()) return view.pointOnPlane(x,y,house().z);
     if (workZ<0) return view.pointOnPlane(x,y,workZ);
@@ -256,6 +263,8 @@
     button.title = asset.id;
     button.setAttribute("aria-pressed", String(active === asset.id));
     button.onclick = () => {
+      drafting?.stop();
+      if(view?.elevation())drafting.choose("perspective");
       streetStart = null;
       heldYaw = 0;
       active = active === asset.id ? null : asset.id;
@@ -269,7 +278,8 @@
     return button;
   }
   function library() {
-    $("tabs").replaceChildren(...categories.map(name => {
+    if (!isArchitect() && category==="All") category=categories[0];
+    $("tabs").replaceChildren(...(isArchitect()?["All",...categories]:categories).map(name => {
       const button = node("button", name);
       button.setAttribute("aria-pressed", String(name === category));
       button.onclick = () => {
@@ -287,6 +297,7 @@
     }));
     const list = $("assets"), scrollTop = list.scrollTop;
     const words = normalized($("search").value).split(" ").filter(Boolean);
+    if (isArchitect() && browser) return browser.render(category,words,scrollTop);
     const menu = menus.get(category);
     const root = {groups: new Map(), assets: [], count: 0};
     for (const {asset,path,searchText} of searchableAssets) {
@@ -614,6 +625,7 @@
     scene.objects.push(obj);
     if (room) obj.owner=room;
     setIds([obj.id]);
+    browser?.record(asset);
     dirty = true;
     status(titleOf(obj) + " placed");
     scenePanel();
@@ -646,7 +658,9 @@
   }
   function fit() {
     if (in3d) {
+      const elevation=view.elevation();
       view.fit(scene.plane);
+      if(elevation)view.setElevation(elevation,scene.plane);
       if (["architect","studio","canvas"].includes(document.body.dataset.layout)) view.zoom(-165);
       fitted3d = true;
       draw();
@@ -708,11 +722,21 @@
     ctx.translate(...toScreen(obj.x, obj.y));
     ctx.rotate(obj.yaw * Math.PI / 180);
     ctx.globalAlpha = ghost ? .55 : 1;
-    ctx.fillStyle = color + "88";
-    ctx.strokeStyle = chosen ? "#fff0cb" : color;
+    const plan=drafting?.blue();
+    ctx.fillStyle = plan ? (chosen?"#ffcf6e50":"#bce6ff16") : color + "88";
+    ctx.strokeStyle = chosen ? "#fff0cb" : plan?"#bce6ff":color;
     ctx.lineWidth = chosen ? 2 : 1;
     const g = geometry(obj);
-    if (obj.asset === STREET) {
+    if (obj.asset===STREET && plan) {
+      for(const strip of poiRoads.strips(obj)){
+        for (const side of [-1,0,1]){
+          ctx.setLineDash(side===0?[5,4]:[]);
+          ctx.beginPath();
+          poiRoads.path(strip,side).forEach(([x,y],i)=>i?ctx.lineTo(x*zoom,y*zoom):ctx.moveTo(x*zoom,y*zoom));
+          ctx.stroke();
+        }
+      }
+    } else if (obj.asset === STREET) {
       paintRoad(obj, chosen);
     } else if (g) {
       const [[left, right], [top, bottom]] = g;
@@ -745,11 +769,20 @@
       ctx.fillText(label, x + 13, y - 12);
     }
   }
+  function drawAids(objects,ghost) {
+    if (!drafting || !isArchitect())return;
+    drafting.paint({scene,view:in3d?view:null,objects,ghost,
+      blocked:walking || !$("sculpt-bar").hidden,
+      selected:handleDrag?.preview.get(selected)??(selected?objects.find(o=>o.id===selected):null),
+      project:p=>in3d?view.project(p):toScreen(p.x,p.y)});
+  }
   function draw() {
     if (in3d) {
       const visible={...terrainScene(),contours:!$("sculpt-bar").hidden,workZ:workZ<0 ? workZ : null,objects:scene.objects.filter(isVisible)};
       if (handleDrag) visible.objects=visible.objects.map(o=>handleDrag.preview.get(o.id)??o);
-      view.draw(visible,selection,(walking || handleDrag) ? null : previewItems(),{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
+      const ghosts=(walking || handleDrag || view.elevation()) ? [] : previewItems();
+      view.draw(visible,selection,ghosts,{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
+      drawAids(visible.objects,ghosts[0]);
       window.poiHandleController?.sync?.();
       return;
     }
@@ -760,13 +793,14 @@
       canvas.height = Math.round(h*dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const drafting=document.body.dataset.layout==="architect";
-    const light=drafting && document.body.dataset.theme==="light";
+    const architectPlan=isArchitect();
+    const plan=drafting?.blue();
+    const light=architectPlan && !plan && document.body.dataset.theme==="light";
     const grid = 10 ** Math.floor(Math.log10(55 / zoom));
     const step = grid * ([1, 2, 5, 10].find(factor => grid * factor * zoom >= 24) || 10);
-    ctx.fillStyle = drafting ? (light ? "#d6ddd9" : "#102338") : "#161c19";
+    ctx.fillStyle = architectPlan ? (light ? "#d6ddd9" : "#102338") : "#161c19";
     ctx.fillRect(0, 0, w, h);
-    if (drafting) {
+    if (architectPlan) {
       // Extend the plan grid into the margins at the current world scale.
       const unit=step*zoom;
       ctx.strokeStyle=light?"#182f4618":"#acc0ce16";
@@ -778,16 +812,16 @@
     }
     const {width, depth} = scene.plane;
     const [x, y] = toScreen(-width/2, -depth/2);
-    ctx.fillStyle = "#41392b";
+    ctx.fillStyle = plan?"#15446a":"#41392b";
     ctx.fillRect(x, y, width*zoom, depth*zoom);
     const tile = stockTile();
-    if (!(workZ<0)) {
+    if (!plan && !(workZ<0)) {
       if (tile) poiStock.drawPlan(ctx,tile,x,y,width*zoom,depth*zoom);
       poiTerrain.drawMask(ctx,scene,x,y,width*zoom,depth*zoom);
     }
     ctx.save();
     ctx.beginPath(); ctx.rect(x, y, width*zoom, depth*zoom); ctx.clip();
-    ctx.strokeStyle = "#e4c39126";
+    ctx.strokeStyle = plan?"#bce6ff36":"#e4c39126";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let px = cx + Math.ceil((Math.max(0, x) - cx)/(step*zoom))*step*zoom; px < Math.min(w, x+width*zoom); px += step*zoom) {
@@ -803,21 +837,23 @@
     ctx.moveTo(x, cy); ctx.lineTo(x + width*zoom, cy);
     ctx.stroke();
     ctx.restore();
-    ctx.strokeStyle = "#a88b62";
+    ctx.strokeStyle = plan?"#bce6ff":"#a88b62";
     ctx.strokeRect(x, y, width*zoom, depth*zoom);
     for (const obj of scene.objects) if (isVisible(obj) && obj.asset === STREET) paintPlacement(obj);
     for (const obj of scene.objects) if (isVisible(obj) && obj.asset !== STREET && obj.id !== selected) paintPlacement(obj);
     const picked = scene.objects.find(obj => obj.id === selected && obj.asset !== STREET);
     if (picked && isVisible(picked)) paintPlacement(picked);
-    for (const ghost of previewItems()) paintPlacement(ghost,true);
-    if (drafting) {
+    const ghosts=previewItems();
+    for (const ghost of ghosts) paintPlacement(ghost,true);
+    if (architectPlan) {
       ctx.fillStyle=light?"#fff9e9eb":"#182f46eb";
       ctx.fillRect(4,4,104,44);
     }
-    ctx.fillStyle = drafting ? (light?"#182f46":"#faefce") : "#acb6a6";
+    ctx.fillStyle = architectPlan ? (light?"#182f46":"#faefce") : "#acb6a6";
     ctx.font = "12px Segoe UI";
     ctx.fillText("+X →   +Y ↓", 12, 21);
     ctx.fillText("Grid " + step + " m", 12, 39);
+    drawAids(scene.objects.filter(isVisible),ghosts[0]);
   }
   function hit(x, y) {
     const priority = obj => obj.id === selected ? 2 : obj.asset === STREET ? 0 : 1;
@@ -835,6 +871,7 @@
   canvas.onpointerdown = e => {
     if (![0, 1, 2].includes(e.button)) return;
     const [x, y] = position(e), point = toWorld(x, y);
+    if(e.button===0 && drafting.point(x,y,true))return;
     if (e.button !== 0) gesture = {x, y, cx, cy};
     else if (active || stamp || lineMode) {
       placeTool(point);
@@ -850,6 +887,7 @@
   };
   canvas.onpointermove = e => {
     const [x, y] = position(e);
+    drafting.point(x,y);
     if (gesture?.obj && (gesture.moved || Math.hypot(x-gesture.x, y-gesture.y) >= 3)) {
       movePlacement(gesture, snap({x: gesture.origin.x + (x-gesture.x)/zoom,
                                    y: gesture.origin.y + (y-gesture.y)/zoom}));
@@ -885,6 +923,7 @@
     if (![0, 1, 2].includes(e.button) || gesture3d || handleDrag) return;
     const [x,y] = position(e);
     if (walking) { walking.drag=true; canvas3d.setPointerCapture(e.pointerId); return; }
+    if(e.button===0 && drafting.point(x,y,true))return;
     if (e.button === 0 && (active || stamp || lineMode)) {
       placeTool(pickGround(x,y));
       return;
@@ -904,6 +943,7 @@
   };
   canvas3d.onpointermove = e => {
     const [x,y] = position(e);
+    drafting.point(x,y);
     if (walking) {
       if (walking.drag) { walking.heading=view.walk(walking.eye,e.movementX,e.movementY); draw(); }
       return;
@@ -916,7 +956,10 @@
       }
     } else if (g) {
       const focus=primary();
-      if (g.mode==="orbit") view.orbit(x-g.x,y-g.y,focus && isVisible(focus) ? focus : house());
+      if (g.mode==="orbit") {
+        if(view.elevation())drafting.stop();
+        view.orbit(x-g.x,y-g.y,focus && isVisible(focus) ? focus : house());
+      }
       else view.pan(x-g.x,y-g.y);
       Object.assign(g,{x,y});
     }
@@ -959,6 +1002,8 @@
   resize.observe(canvas3d);
 
   function reset(project) {
+    drafting.reset();
+    view?.setElevation(null);
     flushSave();
     session=crypto.randomUUID();
     exitMode();
@@ -1459,7 +1504,7 @@
     const chooseArea = poiArea.setup(() => scene, primary, byId, downloadProject);
     window.setupPoiExport(transport.exportPak, chooseArea, useExport, inspectIssue);
     if (api?.test_in_game) window.setupInspection(api, chooseArea, primary, inspectIssue, status,
-      () => in3d ? view.gameCamera() : null);
+      () => in3d && !view.elevation() ? view.gameCamera() : null);
   }
   setupPlaytest();
   window.addEventListener("pywebviewready", setupPlaytest);
@@ -1468,6 +1513,8 @@
   $("fit").onclick = fit;
   roadPicker.onchange = roadShapePicker.onchange = draw;
   $("street").onclick = () => {
+    drafting.stop();
+    if(view?.elevation())drafting.choose("perspective");
     const wasActive = active === STREET;
     select(null);
     if (wasActive) return;
@@ -1492,11 +1539,19 @@
     e.target.setAttribute("aria-valuetext", clock);
     draw();
   };
-  $("view-toggle").onclick = () => changeView(!in3d);
+  $("view-toggle").onclick = () => {
+    drafting.reset();
+    view?.setElevation(null);
+    changeView(!in3d);
+  };
   $("search").oninput = () => { $("assets").scrollTop = 0; library(); };
   document.addEventListener("keydown", e => {
     if (document.querySelector("dialog[open]") || $("bcWorkshop")?.shadowRoot?.querySelector("dialog[open]")) return;
     if (handleDrag) { e.preventDefault(); return; }
+    if (isArchitect() && !walking && !e.target.closest("input,select,textarea,[contenteditable=true]") &&
+        ((e.key==="Escape" && drafting.measuring()) || (e.key.toLowerCase()==="m" && !e.ctrlKey && !e.metaKey && !e.altKey))) {
+      e.preventDefault();if(!e.repeat)drafting.measure();return;
+    }
     if (architect.shortcut(e)) return;
     if (menu.open && e.key==="Escape") { menu.open=false; return; }
     if (e.key === "F6" && !$("inspect-game").hidden) {
@@ -1668,14 +1723,15 @@
     } else select(obj.id,ids);
   }
   function beginBox(e) {
-    box={canvas:e.currentTarget,x:e.offsetX,y:e.offsetY};
+    const [x,y]=position(e);
+    box={canvas:e.currentTarget,x,y};
     e.currentTarget.setPointerCapture(e.pointerId);
     $("marquee").hidden=false;
     boxMove(e);
   }
   function boxMove(e) {
     if (!box) return;
-    const x=e.offsetX,y=e.offsetY;
+    const [x,y]=position(e);
     Object.assign(box,{left:Math.min(x,box.x),top:Math.min(y,box.y),width:Math.abs(x-box.x),height:Math.abs(y-box.y)});
     for (const key of ["left","top","width","height"]) $("marquee").style[key]=box[key]+"px";
   }
@@ -1703,7 +1759,7 @@
       if (!obj || !movable(chosen())) return null;
       const screen=view.project(view.handleCenter(obj));
       if (!screen) return null;
-      return {screen,name:selection.size>1 ? selection.size+" selected" : titleOf(obj),
+      return {screen,elevation:view.elevation(),name:selection.size>1 ? selection.size+" selected" : titleOf(obj),
         scale:selection.size===1 && obj.asset!==STREET};
     },
     begin(key,x,y) {
@@ -1711,7 +1767,7 @@
       const items=chosen(), obj=primary();
       if (!obj || !movable(items) || (key==="scale" && (items.length>1 || obj.asset===STREET))) return false;
       const plane=view.handleCenter(obj).z;
-      const start=view.pointOnPlane(x,y,plane);
+      const start=view.elevation() ? view.elevationPoint(x,y) : view.pointOnPlane(x,y,plane);
       if (key==="center" && !start) return false;
       handleDrag={key,obj,items,plane,start,axes:view.handleAxes(),preview:new Map()};
       return true;
@@ -1721,7 +1777,13 @@
       if (!d || !view) return;
       const {key,obj,items}=d;
       let next;
-      if (key==="center") {
+      if (key==="center" && view.elevation()) {
+        // Snap the displacement in the visible plane, preserving depth and existing offsets.
+        const p=view.elevationPoint(x,y), step=fine ? .01 : Number($("snap").value)||.01;
+        const delta=axis=>Math.round((p[axis]-d.start[axis])*(fine ? .1 : 1)/step)*step;
+        const dx=delta("x"),dy=delta("y"),dz=delta("z");
+        next=items.map(o=>({...o,x:o.x+dx,y:o.y+dy,z:o.z+dz}));
+      } else if (key==="center") {
         const p=view.pointOnPlane(x,y,d.plane);
         if (!p) return;
         const dx=p.x-d.start.x, dy=p.y-d.start.y;
@@ -1746,7 +1808,7 @@
       }
       draw();
       if(key==="x" || key==="y") return (key==="x" ? "View X " : "View Y ")+amount.toFixed(2)+" m";
-      return key==="center" ? "X "+activeObj.x.toFixed(2)+" · Y "+activeObj.y.toFixed(2)+" m" :
+      return key==="center" ? "X "+activeObj.x.toFixed(2)+" · Y "+activeObj.y.toFixed(2)+" · Z "+activeObj.z.toFixed(2)+" m" :
         key.toUpperCase()+" "+activeObj[key].toFixed(2)+(key==="yaw" ? "°" : key==="scale" ? "×" : " m");
     },
     end(cancel) {
@@ -1836,6 +1898,7 @@
     return [];
   }
   function previewItems() {
+    if (dropPreview) return [dropPreview];
     if ((stamp || lineMode?.start) && hover && inside(hover)) {
       try { return batchAt(snap(hover)); } catch { return []; }
     }
@@ -1975,6 +2038,8 @@
   };
   function checkScene() {
     const issues=poiEdit.validate(scene,byId);
+    drafting?.issues(issues);
+    if(isArchitect() && $("conflicts").getAttribute("aria-pressed")==="true") draw();
     $("issues").textContent=issues.length ? "Review · "+issues.length : "Validate";
     $("issues").title=issues.length+" potential issues";
     $("issues").classList.toggle("warning",issues.length>0);
@@ -2004,6 +2069,7 @@
   };
 
   function showMode(name) {
+    if(name)drafting?.stop();
     const bar=$("mode-bar");
     bar.hidden=!name;
     bar.replaceChildren(node("strong",name||""),actionButton("Exit",exitMode));
@@ -2176,11 +2242,64 @@
   $("scene-filter").oninput=scenePanel;
   const projectActions=[...$("project-actions").children];
   const menu=$("project-menu");
+  function dragAsset(id,x,y) {
+    const point=id && (in3d?pickGround(x,y):toWorld(x,y));
+    dropPreview=null;
+    if (point && inside(point) && !(room && byId.get(id)?.category==="Buildings")) {
+      const obj={asset:id,...snap(point),scale:1,yaw:active===id?heldYaw:0};
+      obj.z=terrainHeight(obj);
+      obj.z=snappedZ(obj);
+      if (Number.isFinite(obj.z)) dropPreview=obj;
+    }
+    draw();
+    return !!dropPreview;
+  }
+  browser=poiBrowser.setup({
+    assets:byId,rows:searchableAssets,makeButton:assetButton,preview:assetPreview,refresh:library,status,position,
+    canDrop:()=>isArchitect()&&!walking&&!handleDrag&&$("sculpt-bar").hidden&&!(in3d && view?.elevation()),
+    onDrag:dragAsset,
+    onDrop(id,x,y){
+      if(!dragAsset(id,x,y))return status("Drop inside the plane on a reachable surface");
+      const obj=dropPreview;
+      dropPreview=null; hover=null;
+      drafting.stop(); cancelPlacement(); active=streetStart=null;heldYaw=0;
+      add(id,{x:obj.x,y:obj.y},obj);
+      library();hint();
+    }
+  });
+  drafting=poiDraft.setup({
+    assets:byId,draw,status,height:terrainHeight,check:checkScene,has3D:()=>!!view,
+    canView:()=>!room&&!walking&&!handleDrag&&$("sculpt-bar").hidden,
+    canMeasure:()=>!walking&&!room&&!gesture&&!gesture3d&&!handleDrag&&$("sculpt-bar").hidden,
+    cancel:()=>{if(active||stamp||lineMode)select(null);},
+    sample(x,y){
+      if(in3d && view.elevation())return view.elevationPoint(x,y);
+      const p=in3d?pickGround(x,y):toWorld(x,y);
+      return p && inside(p)?{...p,z:terrainHeight(p)}:null;
+    },
+    camera(name){
+      const plan=name==="blueprint"||name==="top";
+      view?.setElevation(null);
+      changeView(!plan);
+      if(!plan && view && name!=="perspective"){
+        if(active||stamp||lineMode)select(null);
+        view.setElevation(name,scene.plane);
+        status("Elevation · Pan with Shift + right-drag. Use Z handles to adjust height or right-drag to orbit.");
+      } else status(plan?"Plan view · +X right, +Y down":"Perspective view");
+    }
+  });
+  for(const id of ["walk","interior","sculpt-open","prefabs","line"])$(id).addEventListener("click",()=>{
+    drafting.stop();
+    if(view?.elevation())drafting.choose("perspective");
+  },true);
   const architect=setupArchitect(draw);
   document.addEventListener("click",e=>{
     if (!menu.contains(e.target) || e.target.closest("button")) menu.open=false;
   });
   function switchLayout(name) {
+    browser.hide();
+    drafting?.reset();
+    view?.setElevation(null);
     const layout=["classic","studio","canvas","survey"].includes(name) ? name : "architect";
     architect.detach();
     menu.hidden=layout==="classic";

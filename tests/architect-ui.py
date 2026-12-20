@@ -31,6 +31,7 @@ def check(entry):
     def exercise():
         try:
             wait("!!window.poiWorkshopProject")
+            print("Display scale", js("devicePixelRatio"))
             js("""
                 window.el=id=>document.getElementById(id);
                 window.press=id=>el(id).click();
@@ -46,6 +47,71 @@ def check(entry):
             js("window.example=" + json.dumps(json.loads(project.read_text(encoding="utf-8"))) + ";true")
             js("el('file').onchange({target:{files:[{text:async()=>JSON.stringify(example)}]}});true")
             wait("el('title').textContent===example.name")
+            js("""
+                window.baseline=snapshot();
+                window.pick=(id,value)=>{
+                  el(id).value=value;
+                  el(id).dispatchEvent(new Event('change'));
+                };
+                window.cards=()=>document.querySelectorAll('.part-card');
+                window.dropCenter=id=>{
+                  const canvas=el(id), tile=cards()[0].querySelector('.asset');
+                  const r=canvas.getBoundingClientRect(), dataTransfer=new DataTransfer();
+                  const send=(target,type)=>target.dispatchEvent(new DragEvent(type,{
+                    bubbles:true,cancelable:true,dataTransfer,clientX:r.left+r.width/2,clientY:r.top+r.height/2
+                  }));
+                  send(tile,'dragstart');send(canvas,'dragover');send(canvas,'drop');send(tile,'dragend');
+                };
+                el('search').value='diner';el('search').oninput();
+                cards()[0].querySelector('.part-star').click();
+                cards()[0].querySelector('.part-plus').click();
+                el('collection-name').value='Stops';
+                el('collection-create').requestSubmit();press('collection-close');
+                pick('shelf','favorites');
+            """)
+            assert js("cards().length===1")
+            js("pick('shelf','');press('filters');pick('part-support','marker')")
+            assert js("cards().length===5")
+            js("press('filters');pick('shelf','set:Stops');cards()[0].querySelector('.asset').focus()")
+            wait("cards().length===1 && !el('asset-tip').hidden")
+            js("press('fit');dropCenter('map3d')")
+            for view in ("perspective", "top", "blueprint"):
+                if view != "perspective":
+                    js(f"pick('camera-view','{view}');dropCenter('map')")
+                data = json.loads(js("snapshot()"))
+                assert len(data["objects"]) == js("example.objects.length") + 1
+                placed = data["objects"][-1]
+                assert "Diner" in placed["asset"] and placed["x"] == placed["y"] == 0, placed
+                if view == "perspective":
+                    js("pick('camera-view','front')")
+                    assert js("poiHandleController.begin('center',250,250)")
+                    js("poiHandleController.move(310,190,0,false);poiHandleController.end(false)")
+                    moved = json.loads(js("snapshot()"))["objects"][-1]
+                    assert moved["x"] > 0 and moved["y"] == 0 and moved["z"] > placed["z"]
+                    js("press('undo')")
+                    assert json.loads(js("snapshot()")) == data
+                js("press('undo');pick('shelf','recent')")
+                assert js("cards().length===1 && snapshot()===baseline")
+            for face in ("front", "right", "back", "left"):
+                js(f"pick('camera-view','{face}');press('fit')")
+                assert js(f"el('camera-view').value==='{face}' && !el('map3d').hidden")
+            js("""
+                pick('camera-view','blueprint');press('fit');key('m');
+                for(const x of [0,.1]){
+                  const r=el('map').getBoundingClientRect();
+                  el('map').dispatchEvent(new PointerEvent('pointerdown',{
+                    clientX:r.left+r.width*(.5+x),clientY:r.top+r.height/2,button:0,bubbles:true
+                  }));
+                }
+            """)
+            assert js("!el('draft-overlay').hidden")
+            assert js("""
+                const map=el('map');
+                const zoom=Math.min((map.clientWidth-84)/example.plane.width,(map.clientHeight-84)/example.plane.depth);
+                Math.abs(parseFloat(el('status').textContent)-map.getBoundingClientRect().width*.1/zoom)<.01
+            """)
+            js("key('Escape');pick('camera-view','perspective');pick('shelf','')")
+            assert js("el('measure').getAttribute('aria-pressed')==='false' && snapshot()===baseline")
             js("window.beforeSwitch=snapshot();press('arch-theme');press('arch-library')")
             for name in ("classic", "studio", "canvas", "survey", "architect"):
                 js(f"layout('{name}')")
@@ -65,6 +131,20 @@ def check(entry):
             js("press('toggle-scene')")
             assert js("!el('library-panel').clientWidth && el('scene-panel').clientWidth>0")
             assert js("snapshot()===beforeSwitch")
+            js("""
+                el('part-scale').value=140;el('part-scale').onchange();press('markers');
+                window.onbeforeunload=null;location.reload();
+            """)
+            wait("!window.baseline && !!window.poiWorkshopProject")
+            assert js("document.getElementById('part-scale').value==='140'")
+            assert js("document.getElementById('markers').getAttribute('aria-pressed')==='true'")
+            for value in ("favorites", "recent", "set:Stops"):
+                js(f"""
+                    const shelf=document.getElementById('shelf');
+                    shelf.value='{value}';shelf.onchange();
+                """)
+                assert js("document.querySelectorAll('.part-card').length===1")
+                assert js("document.querySelector('.part-card').textContent.includes('Diner')")
         except Exception:
             errors.append(traceback.format_exc())
         finally:
@@ -75,7 +155,7 @@ def check(entry):
         webview.start(exercise, gui="edgechromium", private_mode=True, storage_path=profile)
     if errors:
         raise AssertionError(errors[0])
-    print("Architect layout, project retention, commands, focus and compact panels passed.")
+    print("Architect library, drops, views, ruler, layouts, project retention, commands and compact panels passed.")
 
 
 if __name__ == "__main__":

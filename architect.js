@@ -29,6 +29,7 @@ function setupArchitect(redraw) {
     build:"M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10",
     roads:"M8 3 3 21 M16 3l5 18 M12 4v3 M12 11v3 M12 18v3",
     terrain:"M2 19l7-14 5 10 3-6 5 10z M6 11l3 2 3-2",
+    draft:"M3 16 16 3l5 5L8 21z M7 12l3 3 M10 9l2 2 M13 6l3 3",
     view:"M2 12q10-15 20 0-10 15-20 0 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
     sun:"M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1 1 M18 18l1 1 M5 19l1-1 M18 6l1-1",
     moon:"M20 16A9 9 0 0 1 8 4a9 9 0 1 0 12 12Z"
@@ -176,8 +177,9 @@ function setupArchitect(redraw) {
     "inspect-game","export-pak","save-pois-open","recover","issues","fit","view-toggle","walk",
     "surface","line","interior","prefabs","regen","street","sculpt-open","terrain-open",
     "view-mirror","view-textures","cutaway","all","group","ungroup","hide","reveal","lock",
-    "arch-library","toggle-scene","arch-focus","arch-theme"];
+    "arch-library","toggle-scene","arch-focus","arch-theme","measure","limits","align-guides","conflicts","markers"];
   const aliases={street:"Draw road", "terrain-open":"Terrain openings","view-toggle":"Switch 3D / top view",
+    limits:"Show export bounds",markers:"Show spawner icons","align-guides":"Alignment guides",conflicts:"Highlight overlaps",
     "arch-library":"Toggle asset library","toggle-scene":"Toggle scene and properties",
     "arch-focus":"Focus viewport","all":"Select all visible objects"};
   let matches=[],index=0;
