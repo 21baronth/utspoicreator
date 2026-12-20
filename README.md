@@ -18,6 +18,8 @@ The online editor downloads the playable PAK through your browser. With the game
 
 ## Test in Game on Windows
 
+[Download the latest Windows x64 release](https://github.com/21baronth/utspoicreator/releases/latest). Extract the ZIP and run **Baron's POI Creator - Under the Sand Edition.exe**.
+
 From version 0.12.0, press **F6** in a local Windows build. The editor uses the current scene, including unsaved edits. It stages a clean game copy with its own profile and leaves the installed PAKs and original saves alone. Allow space for a temporary copy of the game archive when the Windows temp folder is on another drive.
 
 | Mode | What to do |

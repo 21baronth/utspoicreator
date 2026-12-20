@@ -41,3 +41,10 @@ The separate test mounted Tweaks and Fixes 1.23.2, SIERRA 0.8.18, and their comp
 - In a temporary game copy, the inspection map opened directly with a moving camera. Windmill Yard, the diner, road junctions and curved roads were checked in game. The temporary profile was removed after exit.
 - F6 survival loaded a private checkpoint from a test save on an inactive desktop. The player started on `ROAD_Biom1_17` facing the diner about 53 m away. The on-foot ZIP check compared the save against an ordinary pinned copy. Only the player's translation and rotation changed.
 - On builds `24481784` and `27473603`, the export tests read back all 22 stock landscapes and 584 item spawner copies. In a separate instrumented survival run, the five water bottle spawners had the expected positions, item class and Always Spawn flag. Calling the game's item generation event produced all five items. Automatic triggering in the loaded save was not confirmed for either the test spawners or stock controls.
+
+## POI Creator 0.12.1
+
+- In an isolated new world, the game generated all 20 guaranteed water bottles at four custom POIs. Loading an existing world skipped generation at both custom and stock POIs.
+- A copied save with five guaranteed bottles loaded all five at the expected positions. A second export of the unchanged copy added zero items. A separate on-foot playtest ZIP produced all 10 expected items in survival, including canned beans, water and fuel. These checks did not call individual spawners.
+- On builds `24481784` and `27473603`, automated checks covered 584 spawners across 22 templates, 20 item categories, same-road refreshes and playtest ZIPs. The F6 staging check verified that the private checkpoint contained the five test items before launch.
+- The editor preserves existing loose items. Refreshing a checkpoint after taking or moving loot can refill those placements.
