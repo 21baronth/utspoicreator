@@ -6,7 +6,11 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.18.0** · [Draw and grade roads](#draw-and-grade-roads), round corners, level building foundations and inspect slopes. Try [Hillside Bend](examples/Hillside%20Bend.uts-poi.json) to see a pair of inclines meeting a level curve.
+**New in v0.20.0** · [Prefab workshop](#prefab-workshop) lets you assemble a café terrace, supply pallet, furnished garage, service bay or checkpoint. Preview a group in 3D, fill a row or grid and transfer your library between projects and computers.
+
+**[Illustrated Prefab Workshop guide v0.20.0](https://21baronth.github.io/utspoicreator/docs/Prefab-Workshop-0.20.0.html)** · Download Courtyard Sets and the finished Courtyard Stop project. Follow the screenshots from the first placement to the in-game test.
+
+[Check driving paths, walking access and parking](#drive-and-access) in Architect. Follow [Diner Drive Test](examples/Diner%20Drive%20Test.uts-poi.json) from the street into a parking bay. On Windows, start an [F6 driving test](#driving-test-on-windows) with a fueled vehicle and an optional trailer.
 
 **[Illustrated field guide v0.18.0](https://21baronth.github.io/utspoicreator/docs/POI_Creator_Field_Guide_0.18.0.pdf)** · 32 pages. Start in Architect with Roadside Diner, lower the curve in Hillside Bend, inspect spawn points, export a lineup and find your POI in a save. Click the contents, bookmarks or troubleshooting rows to jump to a task.
 
@@ -26,6 +30,127 @@ Chrome and Edge can remember your PAK or folder. If your browser asks again, cli
 
 The online editor downloads the playable PAK through your browser. With the game closed, move it to `UnderTheSandREDUX/Content/Paks` beside the stock PAK.
 
+## Prefab workshop
+
+Open **Build → Prefabs**. A prefab is a set of placements you can reuse. Each placed copy is independent. Renaming or removing a library entry leaves existing copies alone.
+
+### Try a six-table terrace
+
+1. Choose **Café terrace**. Drag the 3D preview to orbit, scroll to zoom or double-click to fit. **Plan** shows the dimensions from above. Expand the object count below the preview for a parts list.
+2. Set **Columns** to 3 and **Rows** to 2. The two gaps are clear distances in metres between the original footprint boxes. **Turn** rotates the whole array. **Center layout on site** centers all six sets together.
+3. In **Site**, click or drag to set the first pivot using the editor grid. Type X and Y for precise coordinates. The original pivot is the primary selection’s location when the prefab was captured. **Center** uses the midpoint of one copy’s bounds. **Lift** adds a vertical offset. **Follow ground per copy** samples the terrain at each pivot while keeping each set rigid. Turn it off to keep the same base elevation across the array.
+4. **Place at X, Y** adds 30 objects in one edit. With **Group each copy** enabled, each table and its four chairs form a separate group. **Ctrl+Z** removes the entire array. With grouping off, the original groups are preserved. Owner links between included buildings and furnishings stay inside each copy.
+5. Alternatively choose **Place with cursor**. Press **R** for a 45° turn, Shift-click to keep placing, click for the last copy or press Esc to cancel. **Ctrl+C** and **Ctrl+V** copy a selection into placement mode across projects in this editor session. Use the name field and **Save to library** for a permanent local entry.
+
+### Move a library between computers
+
+Try the [Courtyard Sets pack](examples/Courtyard%20Sets.uts-prefabs.json), also included in the Windows ZIP. Open **Build → Prefabs → Import JSON** and choose the file. Start with **Motor court** for a furnished garage and two service bays, **Sidewalk café** for outdoor seating or **Loading yard** for stacked pallets. Turn off **Group each copy** to edit the smaller groups separately.
+
+Select objects before opening **Prefabs** to capture a new set. Search by prefab or part name. **Export JSON** writes the current set and **Export library** writes all saved entries to a portable `.uts-prefabs.json` file. Keep a backup before clearing browser data. **Import JSON** reads one or more packs for this session. Save one entry or choose **Save imports** to keep all of them locally. Identical entries are skipped during bulk save.
+
+You can also import a `.uts-poi.json` project as a set of placements with the site origin as its pivot. Terrain, holes, route plans, test logs and save files stay out of the prefab. Hidden and locked objects become visible and editable. Loot references depend on the destination template. Some original interactive actors only work at their original transforms. Review **Spawn report**, **Validate** and **Check export** after positioning, especially on sloping terrain. The workshop limits a single placement to 2,000 objects.
+
+## Drive and access
+
+Open **Project → Drive & access** for the playability report. In Architect, **Inspect → Drive** opens the path planner directly. Zoom with the wheel, drag empty space to pan and choose **Fit** to reset the view. Hidden and locked placements count. Start with a small site or an extracted area. The planner handles up to 250 m per side, 200 roads and 2,500 placements.
+
+1. Open **Diner Drive Test** and choose **Drive**. Press **Play** or drag the slider to follow the pickup to the middle bay. Turn on **Tow trailer** to compare the gold trailer track against the mint vehicle path. Coral marks samples to inspect. Choose a finding to locate it. **Select in editor** focuses the related placement when available.
+2. Choose a path for the rear axle. **Undo**, **Redo** and **Reverse** work within the planner.
+   - **Route by road** lets you click a start and destination on the pavement. Connected road pieces turn mint after the first click. The planner picks the shortest connected centerline path, including branches and driveways. It checks joins for gaps and height steps. Press Esc or right-click to cancel. Inspect tight turns and obstacles before driving.
+   - **Trace road** follows the selected road and its unambiguous end connections. For a path across the sand, **Clear** the route and click points on the plan. Space the first two points far enough apart to define the starting direction.
+   - Drag a point to adjust it, right-click to remove it, or Shift-click near a leg to insert a point. **Edit waypoints** lets you select a point, type X and Y in metres, snap to a road centerline or split the next leg in half. The plan holds up to 100 points.
+3. Choose **On foot → Set start** and click the road. Click a destination for an estimated walking route. Green is reachable, amber marks steeper ground, red marks obstacles and gray marks isolated ground. Blue dots suggest entrances. Blue rings show accessible building edges. **Show vehicle clearance instead** checks for a corridor from any site edge using the current vehicle width, 10 cm of margin on each side and a 30% slope limit.
+4. Choose **Report** to inspect roads, the vehicle path, walking access, parking, spawners, terrain, export layout and saved starts. Click a gold dot for advice or select a category and filter by text or coordinates. Click the same location again to cycle through overlapping findings. A path warning can take you straight to the corresponding distance in Drive. Scores average the categories with samples. A clear report can still miss obstacles, physics or game-file conflicts. Run **Check export** separately.
+5. **Keep plan** stores the route, vehicle choice, trailer option, walking start, pinned destination and parking outlines in the project. Save the project JSON to keep them after closing. **Inspect → Route** shows the plan in the main viewport. A and B mark the start and finish of the drive. W and D mark the walking start and destination. These guides never become actors in the PAK. Extracting a smaller site carries over a drive path only when every point fits.
+
+The chart below **Drive** shows ground height at the rear axle. Blue bands mark turns of 10° or more. The steering cue counts down to the start of each turn. Hover over the chart for a quick check, or click and drag it to inspect a grade, hitch angle or estimated ground clearance. Coral marks samples with warnings. **Next warning** jumps to the start of each problem. **Save report** includes turn directions, radii and distances from the start. **Save CSV** exports measurements along the route, including side slopes and trailer clearance. Coordinates are local to the site, in metres.
+
+Open **Compare all vehicles** to run the same waypoints with all eight vehicles, solo and towing. Clear cells show minimum estimated ground clearance. Other cells show distance to the first warning. If the vehicle center finishes in a saved bay, the planner checks whether the vehicle or trailer extends past the outline. Select any cell to switch the preview to that setup and inspect the warning. Hover for peak grade and hitch angle. When all 16 results are ready, **Save report** includes them. Editing the route invalidates the comparison.
+
+For a tight parking row, select a bay finding in **Report** and choose **Preview** to enlarge the bays for the current vehicle. The preview preserves any larger dimension. Check the aisle and spawners before choosing **Keep edited outline**. Existing objects stay where they are. **Cancel edit** discards the preview.
+
+### Share a playability report
+
+**Report → Save illustrated report** downloads a single HTML file that works offline. Select a numbered pin to read the finding and its suggested fix. Select the number in the table to return to the map. Hide layers for a clearer view or use the browser’s **Print → Save as PDF**. The report includes all findings, even when the editor list is filtered. **Save report** still downloads plain text.
+
+Choose **Add all 16 vehicle setups** to compare each model solo and towing. If you already ran **Compare all vehicles** on this path, both reports include those results automatically. The illustrated report also includes the current route, walking legs, parking checks, spawn locations and F6 starts when present. Review project and start names before sharing. The file contains a rendered plan and measurements and requires no game files.
+
+### Preview a drive in 3D
+
+Choose **3D follow** above the map to follow the vehicle and trailer through the scene. The camera rises over nearby roofs and terrain. Drag to orbit, use the wheel to change distance and choose **Fit** to reset the camera. Switch to **Driver view** to check what a player might see on approach. Drag to look around. Switch back to **Plan** to edit points.
+
+Use **Play** at a quarter to twice normal speed. At 1× the preview travels at 4 m/s. **Pause on warning** stops at each new issue. In either 3D view **Save view** exports a PNG of the camera frame. The preview uses WebGL 2 and simplified vehicle bodies, suspension heights and driver positions. It includes hidden placements and uses the same estimates as the planner. Use F6 for actual driving.
+
+Choose **Save map** on any tab for a 2400 × 1800 PNG of the whole site, including the scale, legend and test settings. In Drive, pause at a tricky turn first. The map includes the current vehicle position. In Parking, proposed changes appear in gold and the scores describe the saved layout.
+
+### Preview a walk
+
+In **On foot**, choose an entrance, spawn marker or parking bay from the destination list, or click the map. The planner estimates distance, ascent, descent and the steepest grade on the route. It favors gentler terrain and checks both sides of a diagonal step for obstacles. Routes to blocked markers can end on nearby clear ground.
+
+Choose **Walk in 3D** or scrub the slider to follow the route at eye level. Drag to look around. The gold line marks the route and mint rings mark visits. **Map** returns to editing. **Swap ends** reverses the visit order and starts at the last clear step. **Pin destination** saves a location with the plan. The route is recalculated when you reopen the planner.
+
+Enable **Route around possible parked vehicles** to see how much walking space is left if every ground-level car and trailer site fills. Car footprints use the vehicle selected in **Drive**. The map and walking previews show estimated parked vehicles. Actual spawns depend on the save and world rules. This check leaves the vehicle approach map and the PAK unchanged.
+
+### Plan a walking tour
+
+1. Choose **Set start**, click the plan, then pick a destination and choose **Add stop**. Up to 12 stops can precede the pinned destination. If you use the automatic start, adding a stop saves the first clear starting cell.
+2. Expand **Walking stops**. **Add nearby** visits reachable spawn points, building approaches or parking aisles in order of proximity. Review the numbers and adjust the order with **Earlier** and **Later**. **Return to start** sets the end of a loop.
+3. **Shorten walk** tests a different visit order using terrain and obstacle costs. It keeps the start and destination fixed and only changes the order if the measured route gets shorter. **Undo reorder** restores the previous order.
+4. Choose **Next stop** to jump to a visit or **Pause at stops** to inspect each one in 3D. If a saved stop becomes blocked, the preview ends before the broken leg. Move or remove the stop to recover the rest of the walk. **Save walk CSV** exports distances, coordinates, heights, grades and visits. The text report lists each leg.
+5. Choose **Mark stops for F6** to save a walking start at each visit. The marks retain their positions and headings if the tour changes. **Keep plan** and save the project. On Windows, the main F6 walking start faces the first distinct stop, then the pinned destination if there are no such stops. Follow the route manually in game.
+
+### Save repeatable test starts
+
+Open **Diner Drive Test** and expand **Test starts** under the report. **Before the parking turn** puts a Wrangel and trailer on the approach. **Through the garage gap** points a pedestrian between the garage and the small building.
+
+1. In **Drive**, scrub to a point before a turn or slope. In **On foot**, select a starting point or pause a 3D walk and look toward the spot you want to inspect.
+2. Choose **Mark test start here**. Edit the name or heading in degrees and choose **Update**. **Locate** shows the numbered arrow on the map. **Preview** shows the estimated view from that position. Drag to look around and select **Map** to return.
+3. Choose **Keep plan** and save the project. Up to 24 starts travel with each project, including projects saved from the browser. They keep their original coordinates when you edit a route. Check the **Test starts** findings after moving buildings or reshaping the ground.
+4. On Windows, choose **Test in F6** on the saved start or press **F6** and select it under **Saved test start**. Select a test save and road. Each driving start remembers its model and tow setting. A hitched trailer starts straight behind the vehicle even on a bend. Leave space behind it. Choose **Use regular test settings** to return to standard starts.
+
+The editor saves positions and headings. F6 creates a fresh temporary checkpoint for each run. Vehicle speed, steering and progress from a previous drive are discarded. A saved test start requires a 45 × 60 m desert site without openings. When extracting a site from a larger map, only starts inside the frame are kept.
+
+**Check the first 2 m.** The planner and both reports flag possible obstructions at a saved start and straight ahead. Windows F6 shows a small plan when you use a saved start, a path endpoint or the walking point. The white arrow shows the first 2 m. Change the vehicle or switch between a hitched trailer and one parked 7 m behind to see how the footprint changes. Yellow shows possible parked vehicles or spawn markers. These estimates cannot see vehicles already in your save. Only a vehicle origin outside the site or path points less than 5 cm apart prevent launch in this check.
+
+**Find a clearer position.** For a matching full-site start, select **Review T… in planner** in F6. You can also open **Test starts → Find nearby position** directly. Compare up to five samples within 10 m. The mint outline previews the new position at the same heading. **Use position** moves only the start and marks a previous result for retesting. **Undo move** restores it. Choose **Keep plan** and save the project. If the search finds nothing, try turning the arrow or moving the start manually.
+
+**Try another vehicle at the same spot.** Select a driving start and choose **Compare setups here**. Inspect all eight vehicles solo and towing at the same rear axle and heading. **Add as new start** creates a separate log. **Open T…** selects an existing match. On Windows, changing the vehicle or hitch in F6 also offers **Compare this setup in planner** on a full site. A detached trailer parked 7 m behind is a temporary F6 option.
+
+**Save all test starts as CSV** exports the current plan’s coordinates, headings, vehicles, first 2 m checks, manual results, previous results, dates and notes. Review the notes before sharing. The CSV is a snapshot. Save your project to keep editing the log.
+
+**Adjust a start.** In **Test starts**, choose **Locate**. Drag the selected number to move it, or drag the arrow tip to aim it. The outline shows the estimated vehicle and straight trailer. Coral warns of a possible obstruction. Press Esc during the drag to cancel. For precision, enter X, Y and heading and choose **Update**. Coordinates refer to the rear axle for driving starts. **Undo move** steps back through position and heading edits for that start while the planner stays open.
+
+In **Preview**, drag to look around and choose **Use heading** to face that direction. **Orbit vehicle** lets you inspect the sides and trailer before launching. The models and camera are approximations.
+
+### Track manual playtests
+
+Open **Test starts → Playtest log** to record **Passed** or **Needs work** and a short note for the selected start. **Next to test** skips current passes. On Windows, it is also available in F6. When a matching saved start finishes in a full-site preview, use **Log T… result** in the status bar to return to that start. The shortcut is unavailable for a different vehicle or trailer, an extracted test area or a run with skipped objects.
+
+Choose **Keep plan** and save the project JSON. Both reports include these notes and the UTC date of each recorded result. Review the notes before sharing. **Retest** means the site or start changed since the recorded result. Moving a prop or changing terrain can affect every start. Editing a guide or renaming a start leaves the results current. These are manual records, independent of the automatic estimates. Check again when changing saves, mods or game versions.
+
+### Parking and driveways
+
+On a blank 45 × 60 m desert plane, draw a street down the center. In **Drive**, choose the largest vehicle you want to accommodate. Open **Parking** and set the count and arrangement. The **Fit** button sizes bays for that vehicle, allowing at least 25 cm on each side and 15 cm at each end.
+
+**Find an approach.** Choose a saved parking bay in **Drive**. **Find approach** checks that bay. **Find unmarked bay** compares the whole row and skips spaces with car or trailer markers. In Diner Drive Test, try the first bay and then search the row. The second bay has a clear approach for the Pickup from entry 1. The shorter approach from entry 2 requires a very tight turn.
+
+The planner tries up to six nearby road entrances and up to four road connections per entrance and bay. It follows connected road centerlines and checks a final approach of up to 24 m, which can cross open ground. Suggestions prioritize paths with no sampled warnings, then favor shorter routes and less travel off road. The starting point leaves room behind the rear axle. Try manual waypoints if the search misses a usable entrance.
+
+Choose an alternative from the list, scrub the distance slider and inspect the flagged samples. **Use this path** replaces your current route. **Use path & mark start** also saves the selected vehicle and tow setup at A. **Undo** restores the path and leaves any test start in place. Esc or **Back to Drive** cancels the preview. **Finish in bay** still appends an approach to waypoints you plot yourself.
+
+**Simulate parked vehicles.** In **Drive**, choose a model under **Parked vehicles** to test full body outlines at ground-level car and trailer markers. Gold vehicles show the occupied spaces in 3D. The selected parked model stays fixed when you compare all 16 driving setups. This setting applies to the driving path, driving starts and suggested approaches. The separate option in **On foot** controls walking checks. Both settings simulate possible occupancy. They leave actual game spawns unchanged.
+
+Choose **Find space** to preview a roadside position, then **Next space** to compare alternatives. The search samples both sides of roads and favors the selected road, nearby positions and flatter ground. It checks space for the row and an approach, reserved rows, walking access and the requested spawners. The search is limited to 1,200 candidates, so a manual placement can still work if no suggestion appears. Click beside the street and choose **Face road** to position a row yourself. Leave room on the arrow side for the driveway.
+
+- **Add parking row** keeps an outline in the plan. **Pave pad** adds an unmarked town road surface under the row. **Level pad** grades the terrain to the height at the row center. **Grade driveway** creates a 3.6 m road to the nearest street edge and grades the connecting ground. Leveling and driveway grading require a 45 × 60 m desert plane without openings.
+- Under **Bay spawners**, assign a car or trailer to individual bays. **Car + trailer** places markers at opposite ends of the row. Leave at least 4.5 m between them. **All cars** offers alternate spawn sites. World rules still limit eligible vehicles. **Clear new** clears the proposed markers.
+- Check the cut and fill estimate and nearby props. Terrain work leaves props in place. **Ctrl+Z** in the editor undoes the entire addition together. Removing an outline later keeps its panels, grading and markers.
+- **Edit row** changes the outline and can add markers in empty bays. Existing road panels, terrain, markers, test starts and routes stay in place. Use the main editor to move or remove exported placements.
+- In **Drive**, start a path on the aisle side, select the destination row and bay, then choose **Finish in bay**. This adds a forward approach and centers the chosen vehicle in the bay. Use **Undo** to try another bay. A spawn warning means a vehicle might occupy that space in game.
+- Choose **Check bays** beside a saved row or expand **Check bay & test exits** in Drive. Select a bay to inspect estimated clearance and marker occupancy. **Mark drive out** saves a solo F6 start in a clear bay facing the aisle. Parallel spaces use the row heading. **Walk from aisle** sets the walking start beside the bay. Pin a destination to face it in F6. **Save report** lists each bay, its aisle coordinates and any issues.
+
+The planner estimates ground-level access from terrain samples, building previews and object bounds. Vehicle wheel positions come from stock components. Body sizes, steering radii, trailer motion and clearance limits are estimates. A vehicle can cross open sand. A road network without an end at the boundary warrants a look. Check actual turns, doors, overhead obstacles and changes of floor in game.
+
 ## Test in Game on Windows
 
 [Download the latest Windows x64 release](https://github.com/21baronth/utspoicreator/releases/latest). Extract the ZIP and run **Baron's POI Creator - Under the Sand Edition.exe**.
@@ -35,11 +160,23 @@ From version 0.12.0, press **F6** in a local Windows build. The editor uses the 
 | Mode | What to do |
 | --- | --- |
 | Flying camera | Open just the POI. Start at the current 3D camera, near the selection, at eye level, overhead or from either side. Pick daylight or low sun. Fly with WASD and look with the mouse. |
-| Survival | Choose a stock world saved on foot and pick a road. The test uses a copy of that checkpoint with the POI assigned and the player on the road facing it. Cars stay where they were. The editor remembers the checkpoint for this session. Choose the save again to refresh it. |
+| Survival | Choose a stock world and a road. The test starts on foot facing the POI. The temporary copy leaves cars where they were, even if you saved in a vehicle. The editor remembers the checkpoint for this session. Choose the save again to refresh it. |
+| Driving test | Choose a vehicle, road, heading and optional small trailer. Start in the driver’s seat with fuel and test equipment. The selected vehicle replaces a matching car and its cargo only in the temporary session. |
+
+To start inside the site, use **On foot → Set start** on clear ground, then **Keep plan & test on foot**. The player faces the pinned destination if present, otherwise the site center. Steer around any obstacles yourself. You can switch back to the roadside in F6 by clearing **Start at the walking point on the plan**. A planned start needs a 45 × 60 m desert plane without openings.
 
 Close the game window with **Alt+F4**, change the scene and press F6 again. Test progress is temporary. Use **Export Playable PAK** to keep a build or test with installed mods.
 
 For other flat plane sizes, **Test in Game** and **Export Playable PAK** open an area picker. Select a landmark first or drag the 45 × 60 m frame. Objects are included by pivot, with red warnings for footprints crossing the edge. Straight roads are trimmed to fit. **Save project copy** downloads the extracted area and keeps the full design open.
+
+With a saved access plan, **Center plan** centers the frame around its guides. Read the count below the map before continuing. A path or parking row crossing the frame turns coral and stays out of the copy. Walking stops transfer together when all stops and saved endpoints fit. Road panels and spawn markers still follow the ordinary placement rules.
+
+### Driving test on Windows
+
+1. From **Drive**, choose **Keep plan & test from start** to carry the model, tow option and first path point into F6. Alternatively press **F6**, then select **Driving test**. Choose a stock test save and a road. Keep using that save to repeat the checkpoint.
+2. **Face POI** starts on the approach facing the site. **Along road** and **Opposite direction** follow the local road tangent. **First path point** and **Last path point** start on the planned path facing the adjacent point. Path starts require a 45 × 60 m desert plane without openings. Begin on clear, supported ground. A raised panel without terrain beneath can give an unsafe starting position.
+3. Choose **Start hitched** to tow a small trailer or **Park 7 m behind** for manual hitching. Use a test save without an existing trailer for either option. Leave space behind the starting vehicle. The planned path is a guide. You steer in game.
+4. Click **Launch driving test**. Press **C** with the default bindings to change camera. Close with **Alt+F4** and reopen F6 for another run. The editor uses an isolated game copy. It keeps the source save and installed mods untouched.
 
 ## Export a playable POI
 
@@ -211,7 +348,7 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 | 3D handles | Drag the center sphere to move the selection across the XY plane. X moves screen-right, Y moves toward the camera along the ground and Z moves up. The arrow rotates and S scales a single model. **Mirror view** flips the 3D camera horizontally without changing saved coordinates. Hold Shift for fine control. All handles preview live. Release to commit, Esc to cancel, Ctrl+Z to undo. |
 | Groups | Ctrl+G creates a named group. Ctrl+Shift+G ungroups. Alt-click selects an individual member. Generated buildings also select their attached interiors by default. |
 | Surface snap | Places or drags a single object onto the highest overlapping visible mesh or terrain. Switch off for manual heights. |
-| Prefabs | Select objects, name a prefab, then use Place in any project in this browser. R rotates the preview. |
+| Prefabs | Build → Prefabs opens the [workshop](#prefab-workshop). Ctrl+C and Ctrl+V reuse a selection across projects. |
 | Line | Choose a prop and mark two endpoints. Use zero spacing for contiguous panels or a positive distance for poles. Maximum 500 objects per operation. |
 | Interior | Select a building with reachable mesh floors. The editor isolates it and uses a cutaway in 3D. Choose a fine grid for furniture. Esc exits. |
 | Regenerate | Preview generated furniture, indoor loot, clutter, nature or a generated batch. Preview points show replacements in green and removals in coral. Room generation needs upright, unscaled buildings. Earlier project versions have no generation tags, so their objects are treated as manual. |

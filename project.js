@@ -151,6 +151,42 @@
         (project.stockTile && !isStockPoi(project.stockTile)) ||
         project.holes.some((n,i,a)=>!Number.isInteger(n) || n<0 || n>=plane.width*plane.depth || (i && a[i-1]>=n))))
       throw new Error("The terrain opening grid is invalid.");
+    if(project.access!==undefined){
+      const a=project.access;
+      const inPlane=p=>p && Number.isFinite(p.x) && Number.isFinite(p.y) &&
+        Math.abs(p.x)<=plane.width/2+.00001 && Math.abs(p.y)<=plane.depth/2+.00001;
+      const profiles=["pickup","wrangel","cobra","farmer","varan","sparrow","hamster","bear"];
+      if(!a || !profiles.includes(a.profile) || typeof a.trailer!=="boolean" ||
+         !Array.isArray(a.route) || a.route.length>100 || !a.route.every(inPlane) ||
+         (a.entry!==null && !inPlane(a.entry)) || (a.goal!=null && !inPlane(a.goal)) ||
+         !Array.isArray(a.parking) || a.parking.length>60 ||
+         a.parking.some(r=>!inPlane(r) || !Number.isFinite(r.yaw) || Math.abs(r.yaw)>360 ||
+          ![0,45,60,90].includes(r.angle) || !Number.isInteger(r.count) || r.count<1 || r.count>12 ||
+          !Number.isFinite(r.width) || r.width<2 || r.width>5 ||
+          !Number.isFinite(r.depth) || r.depth<4 || r.depth>12))
+        throw new Error("Invalid drive path, walking start or parking row in this project.");
+      if(a.walkStops!==undefined&&(!Array.isArray(a.walkStops)||a.walkStops.length>12||
+        !a.walkStops.every(p=>inPlane(p)&&(p.label===undefined||typeof p.label==="string"&&p.label.length<=60&&!/[\x00-\x1f]/.test(p.label)))))
+        throw new Error("Invalid walking stops. Keep up to 12 points inside the site.");
+      if(a.reserveSpawns!==undefined&&typeof a.reserveSpawns!=="boolean")
+        throw new Error("Invalid pedestrian clearance setting.");
+      if(a.parkedProfile!==undefined&&!profiles.includes(a.parkedProfile))
+        throw new Error("Invalid parked vehicle profile.");
+      if(a.starts!==undefined && (!Array.isArray(a.starts)||a.starts.length>24||
+          a.starts.some(s=>!inPlane(s)||!Number.isFinite(s.yaw)||Math.abs(s.yaw)>360||
+            typeof s.name!=="string"||!s.name.trim()||s.name.length>40||/[\u0000-\u001f]/.test(s.name)||
+            !["drive","walk"].includes(s.kind)||s.kind==="drive"&&(!profiles.includes(s.profile)||typeof s.trailer!=="boolean"))))
+        throw new Error("Invalid test start. Check the location, heading, name and vehicle.");
+      for(const {test} of a.starts??[]){
+        if(test===undefined)continue;
+        if(!test||typeof test!=="object"||Array.isArray(test)||
+           test.note!==undefined&&(typeof test.note!=="string"||test.note.length>240||/[\x00-\x09\x0b-\x1f]/.test(test.note))||
+           test.outcome!==undefined&&(!["passed","issue"].includes(test.outcome)||
+             typeof test.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(test.date)||
+             typeof test.key!=="string"||!test.key.length||test.key.length>160))
+          throw new Error("Invalid test result. Check the outcome, date and note for this start.");
+      }
+    }
     const ids = new Set();
     const xLimit = isStockPoi(project.stockTile) ? Math.max(1000,plane.width/2) : plane.width/2;
     const yLimit = isStockPoi(project.stockTile) ? Math.max(1000,plane.depth/2) : plane.depth/2;

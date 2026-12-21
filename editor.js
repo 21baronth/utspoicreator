@@ -631,7 +631,7 @@
     status("Placement deleted");
   }
   function hint() {
-    canvas.style.cursor = canvas3d.style.cursor = active ? "crosshair" : "default";
+    canvas.style.cursor = canvas3d.style.cursor = active || stamp ? "crosshair" : "default";
     const controls = in3d ? "Right-drag to orbit selection · Shift + right-drag to pan · F to center" :
       "Drag placements to move · Right-drag to pan · Wheel to zoom";
     updateUndo();
@@ -639,7 +639,7 @@
     $("road-bar").hidden=active!==STREET;
     $("road-readout").textContent="";
     if (walking) $("hint").textContent="WASD move · Drag to look · Q/E height · Shift faster · Esc to exit";
-    else if (stamp) $("hint").textContent="Click to place "+stamp.name+" · R to rotate · Esc to cancel";
+    else if (stamp) $("hint").textContent=stamp.data.name+" · "+heldYaw+"° · Click to place · Shift to repeat · R to rotate · Esc to cancel";
     else if (lineMode) $("hint").textContent=(lineMode.start ? "Click the end of the line" : "Click the start of the line")+" · R to rotate · Esc to cancel";
     else if (active === STREET) {
       $("hint").textContent = (streetStart ? "Click the end of the road" : "Click the start of the road") + " · Esc to cancel";
@@ -868,7 +868,7 @@
     if(e.button===0 && drafting.point(x,y,true))return;
     if (e.button !== 0) gesture = {x, y, cx, cy};
     else if (active || stamp || lineMode) {
-      placeTool(point);
+      placeTool(point,e.shiftKey);
       return;
     } else {
       const obj = drafting.markerAt(x,y)??hit(x, y);
@@ -919,7 +919,7 @@
     if (walking) { walking.drag=true; canvas3d.setPointerCapture(e.pointerId); return; }
     if(e.button===0 && drafting.point(x,y,true))return;
     if (e.button === 0 && (active || stamp || lineMode)) {
-      placeTool(pickGround(x,y));
+      placeTool(pickGround(x,y),e.shiftKey);
       return;
     }
     if (e.button === 0) {
@@ -1506,7 +1506,8 @@
       native:!!transport.native,downloadProject
     });
     if (api?.test_in_game) window.setupInspection(api, chooseArea, primary, inspectIssue, status,
-      () => in3d && !view.elevation() ? view.gameCamera() : null);
+      () => in3d && !view.elevation() ? view.gameCamera() : null,
+      {assets:byId,canReview:project=>project===scene,review:(index,setup)=>accessPanel.reviewStart(index,setup)});
   }
   setupPlaytest();
   window.addEventListener("pywebviewready", setupPlaytest);
@@ -1583,6 +1584,20 @@
       return;
     }
     if (e.target.closest("input,select,textarea,[contenteditable=true]")) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.repeat && !gesture && !gesture3d &&
+        $("sculpt-bar").hidden && !window.getSelection()?.toString()) {
+      if(e.key.toLowerCase()==="c" && primary()){
+        e.preventDefault();
+        try{
+          copiedPrefab=capturePrefab();
+          status("Copied "+copiedPrefab.items.length+" to the editor · Ctrl+V to place in any open project");
+        }catch(error){status(error.message);}
+        return;
+      }
+      if(e.key.toLowerCase()==="v" && copiedPrefab){
+        e.preventDefault();startPrefab(copiedPrefab,poiPrefabs.defaults());return;
+      }
+    }
     if ((e.ctrlKey || e.metaKey) && ["g","d"].includes(e.key.toLowerCase())) {
       e.preventDefault();
       if (e.key.toLowerCase()==="g") (e.shiftKey ? $("ungroup") : $("group")).click();
@@ -1840,7 +1855,7 @@
   // continue to see the last committed scene until the pointer is released.
   window.poiHandleController={
     anchor() {
-      if (!in3d || !view || walking || !selected) return null;
+      if (!in3d || !view || walking || stamp || !selected) return null;
       const obj=handleDrag?.preview.get(selected) ?? primary();
       if (!obj || !movable(chosen())) return null;
       const screen=view.project(view.handleCenter(obj));
@@ -1849,7 +1864,7 @@
         scale:selection.size===1 && obj.asset!==STREET};
     },
     begin(key,x,y) {
-      if (!view || gesture3d || handleDrag || walking || !selected) return false;
+      if (!view || gesture3d || handleDrag || walking || stamp || !selected) return false;
       const items=chosen(), obj=primary();
       if (!obj || !movable(items) || (key==="scale" && (items.length>1 || obj.asset===STREET))) return false;
       const plane=view.handleCenter(obj).z;
@@ -1979,7 +1994,7 @@
     $("line").setAttribute("aria-pressed","false");
   }
   function batchAt(point) {
-    if (stamp) return poiEdit.relocate(stamp.items,stamp.anchor,{...point,z:terrainHeight(point)},heldYaw);
+    if (stamp) return stampBatches(point).flat().map((o,i)=>({...o,id:stamp.prefix+i}));
     if (lineMode?.start) return poiEdit.line(lineMode.asset,lineMode.start,point,lineMode.spacing,heldYaw,terrainHeight);
     return [];
   }
@@ -1991,16 +2006,25 @@
     const ghost=previewPlacement();
     return ghost ? [ghost] : [];
   }
-  function placeTool(point) {
+  function placeTool(point,repeat=false) {
     if (!point || !inside(point)) return;
     if (!stamp && !lineMode) return placeAt(point);
     if (lineMode && !lineMode.start) {
       lineMode.start=snap(point); hint(); draw(); return;
     }
     try {
+      if(stamp){
+        const prior=stamp;
+        const batches=stampBatches(snap(point));
+        const items=poiPrefabs.copies(prior.data,batches,prior.opts.group);
+        if(!items.every(inside))return status("Move the preview inward · At least one origin is outside the plane");
+        insert(items,"Place "+prior.data.name);
+        if(repeat){stamp=prior;hint();draw();}
+        return;
+      }
       const items=batchAt(snap(point));
       if (!items.length) return status("Choose a different endpoint");
-      const name=stamp?.name || lineMode.asset.name+" line";
+      const name=lineMode.asset.name+" line";
       insert(poiEdit.clone(items,name),"Place "+name);
     } catch (error) { status(error.message); }
   }
@@ -2089,38 +2113,39 @@
       }
     } catch { message("Local storage unavailable."); }
   };
-  $("prefabs").onclick=async()=>{
-    const items=chosen();
-    dialog("Prefab library",node("small","Reusable selections are stored in this browser. Place a copy and rotate it with R."));
-    if (items.length) {
-      const {input,row}=textField("Save selection · "+items.length+" objects",primary().groupName||titleOf(primary()));
-      input.maxLength=60;
-      const anchor={x:primary().x,y:primary().y,z:terrainHeight(primary())};
-      body.append(row,actionButton("Save prefab",async()=>{
-        if (!input.value.trim()) return message("Name your prefab first.");
-        try {
-          await storeData("prefabs","put",{id:crypto.randomUUID(),name:input.value.trim(),anchor,items});
-          $("prefabs").click();
-        } catch {message("Could not store this prefab.");}
-      },true));
-    }
-    try {
-      const library=await storeData("prefabs","getAll");
-      if (!library.length) return message("Select objects in Scene to create your first prefab.");
-      for (const entry of library.sort((a,b)=>a.name.localeCompare(b.name))) {
-        const row=node("div",undefined,"tool-row");
-        row.append(node("span",entry.name+" · "+entry.items.length),actionButton("Place",()=>{
-          if (entry.items.some(o=>o.asset!==STREET && !byId.has(o.asset))) return message("Some assets are missing from your PAK.");
-          tool.close(); exitMode(); select(null);
-          stamp={...entry,items:poiEdit.clone(entry.items)};
-          heldYaw=0; hint(); draw();
-        }),actionButton("Remove",async()=>{
-          if (!confirm("Remove "+entry.name+" from this library?")) return;
-          await storeData("prefabs","delete",entry.id); row.remove();
-        }));
-        body.append(row);
-      }
-    } catch {message("Local storage unavailable.");}
+  let copiedPrefab=null;
+  function capturePrefab(){
+    const obj=primary();
+    if(!obj)return null;
+    return poiPrefabs.capture(scene,chosen(),obj,obj.groupName||titleOf(obj),terrainHeight);
+  }
+  function stampBatches(point){
+    return poiPrefabs.layout(stamp.data,stamp.box,{...stamp.opts,yaw:heldYaw},point,terrainHeight);
+  }
+  function startPrefab(data,opts){
+    const info=poiPrefabs.describe(data,byId);
+    if(info.missing.length)return status("Missing assets · "+info.missing.join(", "));
+    drafting.stop();if(view?.elevation())drafting.choose("perspective");
+    exitMode();select(null);
+    stamp={data,opts,box:info.box,prefix:crypto.randomUUID()+"-"};heldYaw=opts.yaw;hint();draw();
+  }
+  const prefabPanel=setupPrefabPanel({
+    scene:()=>scene,assets:byId,selection:capturePrefab,height:terrainHeight,snap,
+    store:(command,...args)=>storeData("prefabs",command,...args),
+    async keep(entries){
+      const db=await storage();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction("prefabs","readwrite");
+        tx.oncomplete=()=>resolve();
+        tx.onabort=()=>reject(tx.error);
+        for(const entry of entries)tx.objectStore("prefabs").add(entry);
+      });
+    },
+    cursor:startPrefab,insert:(items,label)=>{exitMode();insert(items,label);}
+  });
+  $("prefabs").onclick=()=>{
+    if(!$("sculpt-bar").hidden||gesture||gesture3d||handleDrag)return status("Finish the active edit before opening Prefabs");
+    prefabPanel.open();
   };
   function checkScene() {
     const issues=poiEdit.validate(scene,byId);
@@ -2383,6 +2408,26 @@
     if(view?.elevation())drafting.choose("perspective");
   },true);
   const architect=setupArchitect(draw);
+  const accessPanel=setupAccessPanel({
+    scene:()=>scene,assets:byId,primary,status,
+    available:()=>!walking&&!room&&!gesture&&!handleDrag&&$("sculpt-bar").hidden,
+    save(plan,addition){
+      const items=addition?[...addition.roads,...addition.markers].map(o=>({...o,id:crypto.randomUUID()})):[];
+      commit(addition?.editing?"Add bay spawners":addition?"Add parking row":"Keep access plan",()=>{
+        scene.access=structuredClone(plan);
+        if(addition){
+          scene.objects.push(...items);
+          if(addition.editing)return;
+          if(addition.grid?.some(Boolean))scene.sculpt=addition.grid;
+          else delete scene.sculpt;
+        }
+      },items.length?items.map(o=>o.id):[...selection],items.at(-1)?.id??selected);
+    },
+    focus(o){
+      drafting.stop();levelPicker.value="";workZ=null;$("scene-filter").value="";
+      select(o.id);focusItem(o);status(titleOf(o)+(o.hidden?" · Hidden placement":""));
+    }
+  });
   const spawns=setupSpawnInspector({
     scene:()=>scene,status,draw,canOpen:()=>!walking&&!handleDrag&&$("sculpt-bar").hidden,
     commit:(action,apply)=>commit(action,apply,[...selection],selected),
@@ -2410,7 +2455,7 @@
     menu.hidden=layout==="classic";
     menu.open=false;
     $("project-actions").replaceChildren(...projectActions);
-    if (!menu.hidden) for (const id of ["new","open","stock-open","poi-open","save-pois-open","forget-game-current"])
+    if (!menu.hidden) for (const id of ["new","open","stock-open","poi-open","access-open","save-pois-open","forget-game-current"])
       menu.querySelector("div").append($(id));
     document.body.dataset.layout=layout;
     document.body.classList.remove("scene-closed");

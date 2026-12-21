@@ -80,7 +80,7 @@ def int_parameter(name, key, value):
     return save_tag(name, "MapProperty", body, disk_string("StrProperty") + disk_string("IntProperty"))
 
 
-def body_parts(stock, model):
+def body_parts(stock, model, *, extra=()):
     """Fit the stock doors and lids for this model, without copying another vehicle's inventory."""
     prefix = CONTENT + "_ITEMS/Doors/" + model + "/ITEM_Car"
     assets = read_base_assets(stock, {}, select=lambda k: k.startswith(prefix) and k.endswith((".uasset", ".uexp")))
@@ -116,7 +116,7 @@ def body_parts(stock, model):
     if not parts:
         raise ValueError(f"Missing stock body parts for {model}.")
     return object_array("AttachedItems_10_C4747DF641123533712A0DA8001E1009", "STR_SaveItems_Attachments",
-                        "128b0f56e1551d4e9545645bc9f7c795", parts)
+                        "128b0f56e1551d4e9545645bc9f7c795", [*parts, *extra])
 
 
 def car_class(model):

@@ -320,7 +320,7 @@ def road_instructions(route, anchor):
     return steps, approach
 
 
-def roadside_start(tile):
+def roadside_start(tile, *, with_heading=False):
     """Choose a road center sample outside the footprint of the streamed POI."""
     x, y = tile["anchors"][0][:2]
     candidates = []
@@ -329,8 +329,14 @@ def roadside_start(tile):
             u, v, z = ((a+b)/2 for a, b in zip(row[:3], row[3:]))
             distance = math.hypot(u-x, v-y)
             if 40 <= distance <= 160 and max(abs(u), abs(v)) <= 374 and math.isfinite(z):
-                candidates.append((distance, u, v, z))
-    return min(candidates) if candidates else None
+                # The left-to-right edge is perpendicular to the driving direction.
+                dx, dy = row[3]-row[0], row[4]-row[1]
+                tangent = math.atan2(-dx, dy) if math.hypot(dx, dy) > 1 else None
+                candidates.append((distance, u, v, z, tangent))
+    if not candidates:
+        return None
+    best = min(candidates, key=lambda item: item[:4])
+    return best if with_heading else best[:4]
 
 
 def poi_anchors(stock, chunks, yaws, *, precise=False):
@@ -347,7 +353,7 @@ def poi_anchors(stock, chunks, yaws, *, precise=False):
         name = headers[0]
         tile = read_tile(CookedBlueprint(data[name], data[name[:-5] + ".uexp"]), name, {}, {})
         if tile and len(tile["anchors"]) == 1:
-            anchors[road] = (*tile["anchors"][0], tile["origin"], roadside_start(tile))
+            anchors[road] = (*tile["anchors"][0], tile["origin"], roadside_start(tile, with_heading=True))
     result = {}
     for chunk in chunks:
         if chunk["road"] not in anchors or chunk["slot"] not in yaws:
@@ -365,10 +371,12 @@ def poi_anchors(stock, chunks, yaws, *, precise=False):
             continue
         anchor = {"x": round(ax), "y": round(ay)}
         if start:
-            distance, u, v, z = start
+            distance, u, v, z, tangent = start
             px, py = world(u, v)
             anchor["onFoot"] = {"x": px, "y": py, "z": origin_z/100 + z + 1.65,
                                 "yaw": math.atan2(ay-py, ax-px), "distance": round(distance)}
+            if tangent is not None:
+                anchor["roadYaw"] = tangent + yaw
         result[chunk["slot"]] = anchor
     return result
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.18.0">
+<link rel="stylesheet" href="style.css?rev=0.20.0">
 <template id="editor-scripts">
 <script src="export-plan.js"></script>
 <script src="export-workflow.js"></script>
@@ -32,21 +32,27 @@
 <script defer src="area-export.js"></script>
 <script defer src="architect.js"></script>
 <script defer src="spawners.js"></script>
+<script defer src="prefabs.js"></script>
+<script defer src="prefab-panel.js"></script>
 <script defer src="spawn-inspector.js"></script>
+<script defer src="access.js"></script>
+<script defer src="access-replay.js"></script>
+<script defer src="access-report.js"></script>
+<script defer src="access-panel.js"></script>
 <script defer src="asset-browser.js"></script>
 <script defer src="drafting.js"></script>
 <script defer src="editor.js"></script>
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.18.0"></script>
+<script type="module" src="web/app.js?rev=0.20.0"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.18.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.20.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -62,6 +68,7 @@
   <div class="actions" id="project-actions"><button id="undo" type="button" title="Undo (Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button>
     <button id="redo" type="button" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Redo</button>
     <button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="inspect-game" type="button" title="Test the current scene (F6)" aria-keyshortcuts="F6" hidden>Test in Game</button>
+    <button id="access-open" type="button" title="Check playability, drive a path and plan parking">Drive &amp; access</button>
     <button id="export-pak" type="button" hidden>Export Playable PAK</button><button id="save-pois-open" type="button" hidden>Find POIs in a Save</button><button id="forget-game-current" type="button" hidden>Forget saved PAK</button><input id="file" type="file" accept=".json" hidden></div>
 </header>
 <main>
@@ -113,6 +120,8 @@
         <div id="terrain-tools"></div>
         <div id="view-tools"></div>
         <div id="draft-tools">
+          <button id="access-drive" title="Check vehicle paths, walking access and parking">Drive</button>
+          <button id="route-guide" aria-pressed="false" title="Show the saved drive path, walking start and parking bays">Route</button>
           <button id="measure" aria-pressed="false" title="Measure between two points (M)">Measure</button>
           <button id="limits" aria-pressed="false" title="Plane outline and 45 × 60 m export area">Bounds</button>
           <button id="align-guides" aria-pressed="false" title="Show nearby pivot alignments when placing or moving">Guides</button>
@@ -189,7 +198,7 @@
       <div id="mode-bar" hidden></div>
       <div id="marquee" hidden></div></div>
     <button class="arch" id="arch-restore">Exit focus · Shift+Space</button>
-    <footer><span id="status" role="status"></span><span id="coords"></span></footer>
+    <footer><span id="status" role="status"></span><button id="access-return" type="button" hidden>Record test result</button><span id="coords"></span></footer>
   </section>
   <div class="arch splitter" id="scene-split" tabindex="0" role="separator" aria-orientation="vertical" aria-controls="scene-panel" aria-label="Resize scene panel" title="Drag or use arrow keys to resize. Double-click to reset."></div>
   <aside id="scene-panel" class="inspector">
@@ -251,6 +260,329 @@
   <div class="tool-head"><h2 id="tool-title"></h2><button id="tool-close">Close</button></div>
   <div id="tool-body"></div>
   <small role="status" id="tool-message"></small>
+</dialog>
+<dialog id="kit-dialog" aria-labelledby="kit-title">
+  <div class="kit-head"><h2 id="kit-title">Prefab workshop</h2>
+    <input id="kit-file" type="file" accept=".json,application/json" hidden multiple>
+    <button id="kit-import" title="Read prefab packs or placements from a project JSON">Import JSON…</button>
+    <button id="kit-keep" hidden>Save imports</button>
+    <button id="kit-backup" title="Save a portable pack of your local library">Export library</button>
+    <button id="kit-close">Close</button>
+  </div>
+  <div class="kit-columns">
+    <div class="kit-library">
+      <input id="kit-search" type="search" aria-label="Search prefabs" placeholder="Find a prefab or part">
+      <div id="kit-list" aria-label="Prefab library"></div>
+    </div>
+    <div class="kit-preview">
+      <div class="kit-head"><strong id="kit-label"></strong>
+        <button id="kit-model" aria-pressed="true">3D</button>
+        <button id="kit-detail" aria-pressed="false">Plan</button><button id="kit-site" aria-pressed="false">Site</button>
+      </div>
+      <canvas id="kit-3d" hidden aria-label="Orbit the 3D prefab preview"></canvas>
+      <canvas id="kit-map" aria-label="Top view of the prefab and its placement"></canvas>
+      <small id="kit-legend"></small>
+      <details id="kit-contents"><summary id="kit-summary"></summary><div id="kit-parts"></div></details>
+    </div>
+    <div class="kit-options">
+      <label>Prefab name<input id="kit-name" maxlength="60"></label>
+      <div class="kit-row"><button id="kit-save">Save to library</button><button id="kit-export">Export JSON</button><button id="kit-remove">Remove</button></div>
+      <div class="kit-section">Placement</div>
+      <div id="kit-controls">
+        <div class="kit-row">
+          <label>Pivot<select id="kit-pivot"><option value="anchor">Original</option><option value="center">Center</option></select></label>
+          <label>Turn (°)<input type="number" id="kit-yaw" min="-360" max="360" step="any"></label>
+          <button id="kit-turn" title="Turn 90 degrees" aria-label="Turn 90 degrees">↻ 90°</button>
+        </div>
+        <div class="kit-row">
+          <label>X (m)<input type="number" id="kit-x" step="any"></label>
+          <label>Y (m)<input type="number" id="kit-y" step="any"></label>
+          <label>Lift (m)<input type="number" id="kit-lift" min="-500" max="500" step="any"></label>
+        </div>
+        <div class="kit-section">Repeat</div>
+        <div class="kit-row">
+          <label>Columns<input type="number" id="kit-columns" min="1" max="50"></label>
+          <label>Rows<input type="number" id="kit-rows" min="1" max="50"></label>
+        </div>
+        <div class="kit-row">
+          <label>Gap X (m)<input type="number" id="kit-gapX" min="0" max="1000" step="any"></label>
+          <label>Gap Y (m)<input type="number" id="kit-gapY" min="0" max="1000" step="any"></label>
+        </div>
+        <label class="kit-check"><input id="kit-follow" type="checkbox">Follow ground per copy</label>
+        <label class="kit-check"><input id="kit-group" type="checkbox">Group each copy</label>
+        <button id="kit-center">Center layout on site</button>
+      </div>
+      <small id="kit-check" role="status"></small>
+    </div>
+  </div>
+  <div class="kit-head kit-foot"><div><strong id="kit-total"></strong><small id="kit-status" role="status"></small></div>
+    <button id="kit-cursor">Place with cursor</button><button class="accent" id="kit-apply">Place at X, Y</button>
+  </div>
+</dialog>
+<dialog id="access-dialog" aria-labelledby="access-title">
+  <div class="pak-head">
+    <h2 id="access-title">Drive &amp; access</h2>
+    <nav id="access-tabs" aria-label="Playability tools">
+      <button data-mode="report">Report</button><button data-mode="drive">Drive</button>
+      <button data-mode="walk">On foot</button><button data-mode="park">Parking</button>
+    </nav>
+    <button id="access-close">Close</button>
+  </div>
+  <div class="access-body">
+    <section class="access-plot">
+      <div><b id="access-name"></b>
+        <select id="access-view" aria-label="Drive preview" hidden>
+          <option value="plan">Plan</option><option value="chase">3D follow</option><option value="driver">Driver view</option>
+        </select>
+        <button id="access-fit" title="Reset camera or plan zoom and position">Fit</button>
+      </div>
+      <canvas id="access-map" tabindex="0" aria-label="Site plan. Click to place points. Wheel to zoom. Drag to pan."></canvas>
+      <canvas id="access-3d" hidden aria-label="3D drive preview. Drag to look around. Choose Plan to edit."></canvas>
+      <canvas id="access-elevation" hidden aria-label="Rear axle ground height over distance. Use the distance slider to step through samples." title="Click or drag to inspect a sample. Coral marks warnings."></canvas>
+      <small id="access-key"></small>
+    </section>
+    <section class="access-panel">
+      <div id="access-report">
+        <h3>Playability report</h3>
+        <div id="access-summary"></div>
+        <button id="access-include" hidden>Add all 16 vehicle setups</button>
+        <button id="access-html">Save illustrated report</button>
+        <small>Opens offline with a linked map and all findings. Print to PDF from your browser.</small>
+        <small>Each score counts checks passed. These are layout estimates. Use Check export to verify the PAK and F6 on Windows to test collisions.</small>
+      </div>
+      <div id="access-drive-tools">
+        <h3>Vehicle path</h3>
+        <div class="access-row"><select id="access-car" aria-label="Vehicle profile"></select><label><input id="access-trailer" type="checkbox">Tow trailer</label></div>
+        <small id="access-dimensions"></small>
+        <label id="access-traffic">Parked vehicles
+          <select id="access-parked" aria-label="Parked vehicles for driving checks"><option value="">Markers only</option></select>
+        </label>
+        <small id="access-traffic-note" hidden></small>
+        <div id="access-route-controls" class="access-row"><button id="access-follow">Trace road</button><button id="access-route" aria-pressed="false" title="Choose two points on connected roads">Route by road</button><button id="access-reverse">Reverse</button></div>
+        <div class="access-row"><button id="access-pop">Undo</button><button id="access-redo">Redo</button><button id="access-clear">Clear</button></div>
+        <small id="access-routing" role="status" hidden></small>
+        <details id="access-waypoints" hidden>
+          <summary id="access-waypoint-count">Edit waypoints</summary>
+          <div>
+            <div class="access-row"><select id="access-waypoint" aria-label="Drive waypoint"></select><button id="access-snap-point">Snap to road</button></div>
+            <small id="access-point-note"></small>
+            <div class="access-fields">
+              <label>X (m)<input id="access-point-x" type="number" step="any"></label>
+              <label>Y (m)<input id="access-point-y" type="number" step="any"></label>
+            </div>
+            <div class="access-row"><button id="access-move-point">Update</button><button id="access-insert">Insert after</button><button id="access-delete-point">Remove</button></div>
+            <small>Insert after splits the next leg in half. Shift-click the plan to insert a point along the nearest leg.</small>
+          </div>
+        </details>
+        <small id="access-plan-help">Click to add a rear-axle point. Drag a point to move it or right-click to remove it. Trace road follows the selected segment and its bends. Vehicle dimensions are estimates.</small>
+        <small id="access-3d-help" hidden>Clearance preview with simplified vehicle shapes and estimated sight lines. For actual handling, collision and visibility, use F6 on Windows.</small>
+        <div id="access-finish" hidden>
+          <div class="access-row"><select id="access-bay" aria-label="Destination parking bay"></select><button id="access-arrive">Finish in bay</button></div>
+          <div class="access-row" id="access-search-actions">
+            <button id="access-find-bay" title="Compare routes from boundary roads to the selected bay">Find approach</button>
+            <button id="access-find-row" title="Compare entrances and skip bays with car or trailer markers in this row">Find unmarked bay</button>
+          </div>
+          <details id="access-bay-tools">
+            <summary>Check bay &amp; test exits</summary>
+            <small id="access-bay-check"></small>
+            <div class="access-row">
+              <button id="access-bay-exit" title="Save a solo driving start facing out of the bay">Mark drive out</button>
+              <button id="access-bay-walk" title="Set the walking start on the aisle side of this bay">Walk from aisle</button>
+            </div>
+            <small id="access-bay-guidance"></small>
+          </details>
+        </div>
+        <div id="access-approaches" hidden>
+          <h3>Driving approaches</h3>
+          <b id="access-approach-title"></b>
+          <small id="access-approach-status" role="status"></small>
+          <div id="access-approach-options" hidden>
+            <select id="access-approach-list" aria-label="Suggested driving approach"></select>
+            <div id="access-approach-stats"></div>
+            <small id="access-approach-note"></small>
+            <div class="access-row">
+              <input type="range" id="access-approach-slider" aria-label="Inspect suggested approach by distance" min="0" step="1">
+              <button id="access-approach-next">Next warning</button>
+            </div>
+            <small id="access-approach-point"></small>
+            <button id="access-approach-use" class="accent">Use this path</button>
+            <button id="access-approach-mark">Use path &amp; mark start</button>
+            <small>Using a suggestion replaces the current path. Undo restores the path. A saved start stays in Test starts until you remove it.</small>
+          </div>
+          <button id="access-approach-cancel">Back to Drive</button>
+          <small>Checks up to six nearby entrances. The last stretch may cross open ground. Verify the approach in game.</small>
+        </div>
+        <div class="access-row"><button id="access-play">Play</button><input id="access-slider" type="range" aria-label="Distance along path" min="0" max="1" value="0"></div>
+        <div class="access-row">
+          <select id="access-speed" aria-label="Playback speed"><option value="1">0.25× speed</option><option value="2">0.5× speed</option><option value="4" selected>1× speed</option><option value="8">2× speed</option></select>
+          <label><input type="checkbox" id="access-pause">Pause on warning</label>
+        </div>
+        <div><strong id="access-cue" hidden></strong><div id="access-readout"></div></div>
+        <div class="access-row"><button id="access-next">Next warning</button><button id="access-csv" title="Save drive path measurements and warnings">Save CSV</button></div>
+        <details id="access-compare" hidden>
+          <summary>Compare all vehicles</summary>
+          <small>Choose a result for the first warning. A clear result shows the lowest estimated ground clearance. Towing includes the trailer.</small>
+          <div id="access-comparisons"></div>
+          <small id="access-progress" role="status"></small>
+        </details>
+        <button id="access-mark" title="Bookmark the current rear axle position, heading and vehicle for F6">Mark test start here</button>
+        <button id="access-test" class="accent" hidden title="Keep this plan and open F6 at the first path point. For another position, mark a test start.">Keep plan &amp; test from start</button>
+      </div>
+      <div id="access-walk-tools">
+        <h3>Walking access</h3>
+        <div class="access-row"><button id="access-start">Set start</button><button id="access-destination">Find path</button><button id="access-reset">Auto start</button></div>
+        <select id="access-target" aria-label="Walking destination" title="Choose a marker, building entrance or parking bay"></select>
+        <p id="access-walk-result"></p>
+        <div class="access-row" id="access-goals">
+          <button id="access-add-stop" title="Keep the current destination as a stop along the way">Add stop</button>
+          <button id="access-pin" title="Keep this point in the plan and face it in F6">Pin destination</button><button id="access-swap" title="Start at the last clear step and pin the old start">Swap ends</button>
+          <button id="access-clear-goal" title="Remove the destination and keep intermediate stops">Clear end</button>
+        </div>
+        <details id="access-tour">
+          <summary id="access-tour-count">Walking stops</summary>
+          <div>
+            <div class="access-row">
+              <select id="access-visit" aria-label="Add walking stops from">
+                <option value="spawn">Spawn points</option>
+                <option value="door">Building access</option>
+                <option value="bay">Parking aisles</option>
+              </select>
+              <button id="access-visit-add">Add nearby</button>
+            </div>
+            <small>Add nearby appends reachable stops in order of proximity, up to 12. A pinned end stays last.</small>
+            <select id="access-stops" aria-label="Walking stops in order"></select>
+            <div class="access-row" id="access-stop-tools">
+              <button id="access-earlier">Earlier</button><button id="access-later">Later</button>
+              <button id="access-remove-stop">Remove</button><button id="access-remove-stops">Clear stops</button>
+            </div>
+            <div class="access-row">
+              <button id="access-order" title="Reorder the stops to reduce distance while keeping the start and destination">Shorten walk</button>
+              <button id="access-undo-order" hidden>Undo reorder</button>
+              <button id="access-batch" title="Create saved walking test starts at the route stops">Mark stops for F6</button>
+            </div>
+            <div class="access-row">
+              <button id="access-loop">Return to start</button>
+              <button id="access-walk-csv">Save walk CSV</button>
+            </div>
+          </div>
+        </details>
+        <div class="access-row" id="access-stroll" hidden>
+          <button id="access-stroll-play">Walk in 3D</button><input type="range" id="access-steps" aria-label="Position on walking route" min="0" step=".01" value="0">
+          <button id="access-overhead">Map</button>
+          <div class="access-row" id="access-leg-tools" hidden>
+            <label><input type="checkbox" id="access-stop-pause">Pause at stops</label>
+            <button id="access-next-stop">Next stop</button>
+          </div>
+          <small id="access-leg-note"></small>
+        </div>
+        <button id="access-mark-walk" title="Bookmark the walking start or the current 3D walking position for F6">Mark test start here</button>
+        <button id="access-foot-test" class="accent" hidden>Keep plan &amp; test on foot</button>
+        <label><input id="access-reserve" type="checkbox"> Route around possible parked vehicles</label>
+        <small id="access-reserved" hidden></small>
+        <label><input id="access-lanes" type="checkbox"> Show vehicle clearance instead</label>
+        <small>Filled blue points mark possible entrances. Rings mark reachable building edges. Pin a destination before Keep plan to save it. Walking estimates use ground level and preview geometry. Check doors, stairs and upper floors in game.</small>
+      </div>
+      <div id="access-park-tools">
+        <h3>Parking row</h3>
+        <small>Click the center of a row or find space beside a road. The arrow points toward the aisle. Dimensions are per bay.</small>
+        <div class="access-row"><button id="access-find-space" title="Search both sides of nearby roads for space, favoring the selected road and the current location">Find space</button><button id="access-next-space" hidden>Next space</button></div>
+        <small id="access-spaces" role="status" hidden></small>
+        <div class="access-fields">
+          <label>Bays<input type="number" id="access-count" min="1" max="12" value="3"></label>
+          <label>Arrangement<select id="access-angle"><option value="90">Perpendicular</option><option value="60">60°</option><option value="45">45°</option><option value="0">Parallel</option></select></label>
+          <label>Width (m)<input type="number" id="access-width" min="2" max="5" step=".1" value="2.8"></label>
+          <label>Length (m)<input type="number" id="access-depth" min="4" max="12" step=".1" value="5.8"></label>
+          <label>Heading (°)<input type="number" id="access-yaw" min="-360" max="360" step="any" value="0"></label>
+          <button id="access-size" title="Size the bays for the selected vehicle, with 25 cm on either side and 15 cm at each end">Fit vehicle</button>
+        </div>
+        <div class="access-row"><button id="access-turn">Rotate 90°</button><button id="access-face">Face road</button></div>
+        <details id="access-bay-markers">
+          <summary id="access-marker-count">Bay spawners</summary>
+          <div id="access-marker-grid" class="access-fields">
+            <label>Bay 1<select id="access-marker"><option value="">No marker</option><option value="car">Car spawner</option><option value="trailer">Trailer spawner</option></select></label>
+          </div>
+          <div class="access-row"><button id="access-fill-cars">All cars</button><button id="access-pair">Car + trailer</button><button id="access-unmark">Clear new</button></div>
+          <small>Extra markers offer alternative locations. The world can spawn one eligible car and one small trailer. Allow 4.5 m between car and trailer markers.</small>
+        </details>
+        <div class="access-row"><label><input id="access-level" type="checkbox">Level pad</label><label><input id="access-pave" type="checkbox">Pave pad</label><label><input id="access-driveway" type="checkbox">Grade driveway</label></div>
+        <small>Bay outlines stay in the project. Spawners and paved surfaces export as game placements. Leveling changes terrain and leaves props in place.</small>
+        <p id="access-estimate"></p>
+        <div class="access-row"><button id="access-place" class="accent">Add parking row</button><button id="access-cancel-row" hidden>Cancel edit</button></div>
+        <div id="access-rows"></div>
+      </div>
+      <details id="access-starts" hidden>
+        <summary id="access-start-count">Test starts</summary>
+        <div>
+          <select id="access-start-list" aria-label="Saved test start"></select>
+          <div class="access-row">
+            <input id="access-start-name" maxlength="40" aria-label="Test start name">
+            <button id="access-rename" title="Apply the name, position and heading to this test start">Update</button>
+          </div>
+          <div id="access-start-position">
+            <label>X (m)<input type="number" id="access-start-x" aria-label="Test start X in metres" step="any"></label>
+            <label>Y (m)<input type="number" id="access-start-y" aria-label="Test start Y in metres" step="any"></label>
+            <label>Heading (°)<input type="number" id="access-start-yaw" aria-label="Start heading in degrees" min="-360" max="360" step="any"></label>
+          </div>
+          <small id="access-start-note"></small>
+          <div class="access-row"><button id="access-locate">Locate</button><button id="access-preview" title="Preview the saved start at eye level">Preview</button><button id="access-remove">Remove</button><button id="access-run" class="accent" hidden>Test in F6</button></div>
+          <div class="access-row" id="access-pose-tools">
+            <button id="access-orbit" hidden>Orbit vehicle</button>
+            <button id="access-match-view" hidden>Use view heading</button>
+            <button id="access-undo-start" hidden>Undo move</button>
+          </div>
+          <small id="access-move-help">Select Locate, then drag the number to move this start or drag its arrow tip to turn it.</small>
+          <div class="access-row">
+            <button id="access-find-start">Find nearby position</button>
+            <button id="access-setups">Compare setups here</button>
+          </div>
+          <div id="access-variants" hidden>
+            <small id="access-variant-count"></small>
+            <select id="access-variant" aria-label="Vehicle and trailer at this start"></select>
+            <small id="access-variant-check" role="status"></small>
+            <div class="access-row">
+              <button id="access-add-variant" class="accent">Add as new start</button>
+              <button id="access-close-variants">Cancel</button>
+            </div>
+          </div>
+          <div id="access-start-alternatives" hidden>
+            <small id="access-start-hint" role="status"></small>
+            <select id="access-start-choice" aria-label="Nearby test position"></select>
+            <div class="access-row">
+              <button id="access-use-position" class="accent">Use position</button>
+              <button id="access-cancel-position">Cancel</button>
+            </div>
+          </div>
+          <div id="access-log">
+            <strong>Playtest log</strong>
+            <small id="access-log-count" role="status"></small>
+            <div class="access-row">
+              <select id="access-result" aria-label="Manual playtest result">
+                <option value="pending">Not tested</option>
+                <option value="passed">Passed</option>
+                <option value="issue">Needs work</option>
+                <option value="retest" disabled hidden>Retest</option>
+              </select>
+              <button id="access-next-test" title="Select the next saved start without a current pass">Next to test</button>
+            </div>
+            <small id="access-log-date"></small>
+            <textarea id="access-log-note" aria-label="Playtest note" maxlength="240" rows="3" placeholder="What to check or what happened in game"></textarea>
+            <button id="access-log-csv">Save all test starts as CSV</button>
+            <small>Manual results stay in the plan and both reports. They do not change the estimated scores.</small>
+          </div>
+        </div>
+      </details>
+      <div id="access-review" hidden>
+        <input type="search" id="access-query" placeholder="Filter findings or coordinates" aria-label="Filter findings by category, text or coordinates">
+        <div class="access-row">
+          <small id="access-count-findings" role="status"></small>
+          <button id="access-back" aria-label="Previous findings page">Previous</button>
+          <button id="access-more" aria-label="Next findings page">Next</button>
+        </div>
+      </div>
+      <div id="access-findings"></div>
+    </section>
+  </div>
+  <div class="pak-bottom"><small id="access-status" role="status"></small><button id="access-png" title="Save this view as a full-site plan with measurements and checks">Save map</button><button id="access-download">Save report</button><button id="access-save" class="accent">Keep plan</button></div>
 </dialog>
 <dialog id="grade-dialog" aria-labelledby="grade-title">
   <div class="pak-head">
@@ -400,6 +732,7 @@
       <label>Center X (m)<input id="area-x" type="number" step="any"></label>
       <label>Center Y (m)<input id="area-y" type="number" step="any"></label>
       <button id="area-selection" type="button">Use selection</button>
+      <button id="area-plan" type="button" title="Center on the path, walking start and parking rows" hidden>Center plan</button>
     </div>
     <label>POI name<input id="area-name" maxlength="100" required></label>
     <small id="area-count" role="status"></small>
@@ -414,10 +747,16 @@
   <div class="game-setup">
     <h2 id="inspection-title">Test in Game</h2>
     <strong id="inspection-project"></strong>
+    <label id="inspection-start-tools" hidden>Saved test start
+      <select id="inspection-start" aria-label="Saved test start"><option value="">Use regular test settings</option></select>
+      <small id="inspection-start-info"></small>
+    </label>
+    <button type="button" id="inspection-next" hidden>Next to test</button>
     <label>Test mode
       <select id="inspection-mode">
         <option value="inspect">Flying camera · POI only</option>
         <option value="survival">Survival · start on foot nearby</option>
+        <option value="drive">Driving test · start in a vehicle</option>
       </select>
     </label>
     <div id="inspection-fly">
@@ -442,7 +781,36 @@
     </div>
     </div>
     <div id="inspection-survival" hidden>
-      <p>Choose a world saved on foot. The temporary copy can preview a car and trailer before they unlock. Existing vehicles stay in place. A trailer already in the world prevents a second one.</p>
+      <div id="inspection-foot-note">
+        <p>Start on foot in a temporary copy. Saved vehicles stay in place. An existing trailer prevents a second one.</p>
+        <label class="checkbox-label"><input id="inspection-walking-start" type="checkbox"> Start at the walking point on the plan</label>
+        <small id="inspection-walk-info"></small>
+      </div>
+      <div id="inspection-rig" hidden>
+        <p>Start in a fueled test vehicle. The temporary copy replaces any matching car and its cargo for this run only. Your original save stays unchanged.</p>
+        <div class="pair">
+          <label>Test vehicle<select id="inspection-car">
+            <option>Pickup</option><option>Wrangel</option><option>Cobra</option><option>Farmer</option>
+            <option>Varan</option><option>Sparrow</option><option>Hamster</option><option>Bear</option>
+          </select></label>
+          <label>Heading<select id="inspection-heading">
+            <option value="toward">Face POI</option><option value="forward">Along road</option><option value="reverse">Opposite direction</option>
+            <option value="path">First path point</option><option value="path-end">Last path point</option>
+          </select></label>
+        </div>
+        <label>Small trailer<select id="inspection-tow">
+          <option value="none">No test trailer</option><option value="hitch">Start hitched</option><option value="park">Park 7 m behind</option>
+        </select></label>
+        <small>Use Drive &amp; access → Keep plan for path starts on a 45 × 60 m desert plane. Press C in game to change camera. Close with Alt+F4, then press F6 to repeat.</small>
+      </div>
+      <div id="inspection-clearance" hidden>
+        <canvas width="240" height="240" id="inspection-sketch" aria-label="Start clearance on the site plan"></canvas>
+        <div>
+          <strong id="inspection-check-title"></strong>
+          <small id="inspection-check" role="status"></small>
+          <button type="button" id="inspection-review" hidden>Review start</button>
+        </div>
+      </div>
       <button id="inspection-choose" type="button">Choose test save…</button>
       <label>Road and distance to POI<select id="inspection-road" disabled></select></label>
       <div id="inspection-approach" class="pak-counts" hidden></div>

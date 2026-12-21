@@ -6,7 +6,8 @@ const poiDraft=(()=>{
     const $=id=>document.getElementById(id),overlay=$("draft-overlay"),ctx=overlay.getContext("2d");
     const cube=$("view-cube"),select=$("camera-view");
     const enabled=()=>document.body.dataset.layout==="architect";
-    const options=["limits","align-guides","conflicts","markers"];
+    const options=["limits","align-guides","conflicts","markers","route-guide"];
+    let guide;
     const hits=[];
     let blue=false,measuring=false,start,end,tip,problems=new Set(),lastBasis="";
     const active=id=>$(id).getAttribute("aria-pressed")==="true";
@@ -23,6 +24,9 @@ const poiDraft=(()=>{
         if(id==="markers" && on)api.status("◆ Loot · C Car · T Trailer · V Vending · × Secret · + Other spawn point");
         if(id==="conflicts" && on)api.status("Red outlines are estimated conflicts. Open Review for details.");
         api.draw();
+        if(id==="route-guide" && on)api.status(guide?
+          "Mint · rear axle path, A to B. Gold · parking bays. Blue · walk from W to D.":
+          "Use Drive → Keep plan to show the path and parking bays here.");
       };
     }
     function stop() {
@@ -104,6 +108,14 @@ const poiDraft=(()=>{
     function paint({scene,view,objects,ghost,selected,project,blocked,clearance}) {
       hits.length=0;
       if(!enabled() || blocked){overlay.hidden=true;$("orientation").hidden=true;return;}
+      const access=scene.access;
+      if(!access||!(access.route.length>1||access.entry||access.goal||access.walkStops?.length||access.parking.length||access.starts?.length))guide=null;
+      else if(active("route-guide")){
+        const streets=scene.objects.filter(o=>o.asset===poiProject.street);
+        const key=JSON.stringify(streets),tile=poiSculpt.tile(scene);
+        if(guide?.plan!==access||guide.key!==key||guide.tile!==tile)
+          guide={plan:access,key,tile,...poiAccess.guide(access,tile,streets)};
+      }
       updateCamera(view);
       const anchor=ghost||selected,kind=poiSpawn.kind(anchor?.asset);
       const rings=clearance&&!measuring&&poiSpawn.rings[kind];
@@ -137,6 +149,36 @@ const poiDraft=(()=>{
         path([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
           const p={x:x+i*a/2,y:y+j*b/2};return {...p,z:api.height(p)+.04};
         }),color,dash);
+      }
+      if(active("route-guide")&&guide){
+        for(const [i,p] of guide.walkStops.entries()){
+          const xy=project(p);
+          if(xy&&xy[0]>=0&&xy[0]<=w&&xy[1]>=0&&xy[1]<=h)label(xy[0],xy[1]-11,"W"+(i+1),"#a0ead9");
+        }
+        for(const [i,p] of guide.starts.entries()){
+          const xy=project(p);
+          if(!xy||xy[0]<0||xy[0]>w||xy[1]<0||xy[1]>h)continue;
+          path([p,poiAccess.offset(p,p.yaw*Math.PI/180,2)].map(q=>({...q,z:p.z})),"#d5b5ff");
+          label(xy[0],xy[1]-30,"T"+(i+1),"#d5b5ff");
+        }
+        for(const poly of guide.bays)path(poly,"#ffce75",[5,3],"#ffce7518");
+        const points=guide.points.map(project);
+        if(points.length){
+          ctx.beginPath();
+          for(let i=0;i<points.length;i++){
+            const p=points[i];if(!p)continue;
+            if(points[i-1])ctx.lineTo(...p);else ctx.moveTo(...p);
+          }
+          ctx.strokeStyle="#102338c9";ctx.lineWidth=5;ctx.stroke();
+          ctx.strokeStyle="#76ffd4";ctx.lineWidth=2.5;ctx.stroke();
+        }
+        for(const [p,text,color] of [[points[0],"A","#76ffd4"],[points.at(-1),"B","#76ffd4"],
+          [guide.entry&&project(guide.entry),"W","#82caff"],[guide.goal&&project(guide.goal),"D","#82caff"]]){
+          if(!p)continue;
+          ctx.beginPath();ctx.arc(...p,9,0,2*Math.PI);
+          ctx.strokeStyle=color;ctx.lineWidth=1.7;ctx.fillStyle="#102338";ctx.fill();ctx.stroke();
+          ctx.fillStyle=color;ctx.font="bold 11px Segoe UI";ctx.fillText(text,p[0]-ctx.measureText(text).width/2,p[1]+4);
+        }
       }
       if(active("limits")){
         rect(0,0,width,depth,"#ffbf59",[]);

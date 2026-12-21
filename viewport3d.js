@@ -558,7 +558,15 @@
       for (const [x,y,z,yaw] of tile.anchors)
         renderMesh(anchorPin,[x,y,z],[size,size,size],yawOf({yaw}),11,1);
     }
-    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes, mirror}) {
+    // A path replay supplies its own camera and temporary geometry. Keep
+    // these out of the scene, selection, stock mesh cache and picking.
+    const previewMeshes=new Map();
+    function clearPreview(keep){
+      for(const [shape,mesh] of previewMeshes)if(!keep?.has(shape)){
+        gl.deleteBuffer(mesh.buffer);previewMeshes.delete(shape);
+      }
+    }
+    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes, mirror, replay}) {
       mirrorSign=mirror ? -1 : 1;
       cutaway = showCutaway;
       if (!canvas.clientWidth || !canvas.clientHeight || gl.isContextLost()) return;
@@ -588,13 +596,14 @@
       else gl.clearColor(.063,.137,.22,1);
       gl.viewport(0,0,width,height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      const {eye, right, up, forward, aspect} = camera();
+      const {eye, right, up, forward, aspect} = replay?{...replay.camera,aspect:canvas.clientWidth/canvas.clientHeight}:camera();
       for (const [key,value] of Object.entries({eye,right,up,forward})) gl.uniform3fv(uniforms[key],value);
-      const near = walker ? .025 : Math.max(.012, distance * .0003);
+      const near = walker||replay ? .025 : Math.max(.012, distance * .0003);
       const tile=scene.sculpt ? poiSculpt.tile(scene) : poiStock.get(scene.stockTile);
       terrainTile=tile;
       const far = Math.max(250, distance * 12, Math.max(scene.plane.width,scene.plane.depth)*3);
-      gl.uniform2f(uniforms.lens, 1/(tan*aspect), 1/tan);
+      const span=replay?Math.tan(radians(replay.camera.verticalFov)/2):tan;
+      gl.uniform2f(uniforms.lens, 1/(span*aspect), 1/span);
       const parallel=face&&!walker;
       gl.uniform1f(uniforms.orthoSpan,parallel?distance:0);
       if(parallel)gl.uniform2f(uniforms.clip,1/standOff,-1);
@@ -607,7 +616,21 @@
         if (surface) drawTile(surface,scene.sculpt && scene.contours);
         else renderMesh(ground, [0,0,scene.workZ==null ? -.005 : scene.workZ-.06], [...half,1], [1,0], 1, 1);
       }
-      for (const object of scene.objects) drawObject(object, (selected instanceof Set ? selected.has(object.id) : object.id===selected) ? 2 : 0, 1);
+      for(const object of scene.objects){
+        if(replay?.hiddenMarkers?.has(object.id))continue;
+        drawObject(object, (selected instanceof Set ? selected.has(object.id) : object.id===selected) ? 2 : 0, 1);
+      }
+      if(replay){
+        clearPreview(new Set(replay.parts.map(p=>p.shape)));
+        for(const {shape,position,yaw=0,tilt,scale} of replay.parts){
+          if(!previewMeshes.has(shape))previewMeshes.set(shape,upload(shape.points,shape.faces,shape.colors));
+          if(shape.opacity){
+            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          }
+          renderMesh(previewMeshes.get(shape),position,scale??[1,1,1],[Math.cos(yaw),Math.sin(yaw)],shape.flat?10:0,shape.opacity??1,tilt);
+          if(shape.opacity){gl.depthMask(true);gl.disable(gl.BLEND);}
+        }
+      }
       if (ghosts.length) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -645,7 +668,7 @@
       const {eye:[x,y,z], forward:[dx,dy,dz]} = camera();
       return {x,y,z, yaw:Math.atan2(dy,dx)*180/Math.PI, pitch:Math.atan2(dz,Math.hypot(dx,dy))*180/Math.PI};
     }
-    return {draw,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter,gameCamera,
+    return {draw,clearPreview,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter,gameCamera,
       setElevation,elevation:()=>walker?null:face,elevationPoint,basis:camera};
   }
 

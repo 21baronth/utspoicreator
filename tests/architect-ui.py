@@ -70,6 +70,187 @@ def check(entry):
                 pick('shelf','favorites');
             """)
             assert js("cards().length===1")
+            js("window.kit=id=>el('kit-'+id);press('prefabs');true")
+            wait("kit('dialog').open && kit('list').querySelectorAll('button').length===5")
+            wait("!kit('3d').hidden && kit('3d').width>100")
+            js("""
+              kit('columns').value=3;kit('rows').value=2;
+              press('kit-turn');press('kit-center');true
+            """)
+            assert js("kit('total').textContent.includes('30 objects') && !kit('map').hidden")
+            js("kit('x').value=-21;kit('x').dispatchEvent(new Event('input',{bubbles:true}));true")
+            assert js("kit('apply').disabled && !kit('cursor').disabled")
+            js("press('kit-center');press('kit-apply');true")
+            assert js("JSON.parse(snapshot()).objects.length===example.objects.length+30")
+            assert js("new Set(JSON.parse(snapshot()).objects.slice(-30).map(o=>o.group)).size===6")
+            js("press('prefabs');true")
+            wait("kit('dialog').open && kit('summary').textContent.includes('30 objects')")
+            js("kit('name').value='Patio';press('kit-save');true")
+            wait("kit('status').textContent.includes('Saved locally')")
+            js("press('kit-close');press('undo');true")
+            assert js("snapshot()===baseline")
+            js("press('prefabs');true")
+            wait("kit('dialog').open && kit('list').innerText.includes('Patio')")
+            js("""
+              press('kit-cursor');
+              const map=el('map3d'), rect=map.getBoundingClientRect();
+              map.dispatchEvent(new PointerEvent('pointerdown',{button:0,clientX:rect.x+rect.width/2,
+                clientY:rect.y+rect.height/2,shiftKey:true,bubbles:true}));
+              true
+            """)
+            assert js("JSON.parse(snapshot()).objects.length===example.objects.length+30 && !poiHandleController.anchor()")
+            js("key('Escape');press('undo');true")
+            assert js("snapshot()===baseline")
+            js("""
+              window.access=id=>el('access-'+id);
+              window.accessTab=mode=>document.querySelector('#access-tabs [data-mode='+mode+']').click();
+              window.mapClick=(x,y)=>{
+                const c=access('map'),r=c.getBoundingClientRect(),scale=Math.min((r.width-32)/45,(r.height-32)/60);
+                const e={button:0,clientX:r.x+r.width/2+x*scale,clientY:r.y+r.height/2+y*scale};
+                const capture=c.setPointerCapture;
+                c.setPointerCapture=()=>{};
+                try{c.onpointerdown(e);c.onpointerup(e);}finally{c.setPointerCapture=capture;}
+              };
+              press('access-open');true
+            """)
+            assert js("access('dialog').open && access('summary').querySelectorAll('button').length===7")
+            js("accessTab('drive');press('access-follow');press('access-trailer')")
+            assert js("!access('play').disabled && +access('slider').max>100")
+            js("press('access-route');mapClick(0,-19);mapClick(-5,-3.982);true")
+            assert js("access('routing').hidden && access('waypoint').options.length===3")
+            assert js("access('cue').textContent.includes('Right 90°')")
+            js("access('compare').open=true;true")
+            wait("access('comparisons').querySelectorAll('button:enabled').length===16")
+            assert js("access('comparisons').querySelectorAll('[data-review]').length>0")
+            js("access('compare').open=false;true")
+            js("""
+              accessTab('report');
+              const download=HTMLAnchorElement.prototype.click;
+              try{
+                HTMLAnchorElement.prototype.click=function(){
+                  fetch(this.href).then(r=>r.text()).then(html=>{
+                    window.sheet=new DOMParser().parseFromString(html,'text/html');
+                  });
+                };
+                press('access-html');
+              }finally{HTMLAnchorElement.prototype.click=download;}
+              true
+            """)
+            wait("!!window.sheet")
+            assert js("sheet.querySelectorAll('#driving table:last-of-type tbody tr').length===16")
+            assert js("sheet.querySelector('.site img').src.startsWith('data:image/png') && !sheet.querySelector('script')")
+            assert js("Array.from(sheet.links).every(a=>sheet.getElementById(a.hash.slice(1)))")
+            js("access('query').value='no such finding';access('query').oninput();true")
+            assert js("!access('findings').querySelector('.finding')")
+            js("access('query').value='';access('query').oninput();accessTab('drive');true")
+            js("press('access-insert');true")
+            assert js("access('waypoint').options.length===4 && access('waypoint').value==='1'")
+            js("press('access-pop');press('access-pop');true")
+            assert js("+access('slider').max>100")
+            assert js("!access('elevation').hidden && !access('csv').disabled && access('readout').textContent.includes('% grade')")
+            js("pick('access-view','chase');true")
+            wait("access('map').hidden && !access('3d').hidden && access('3d').width>300")
+            js("press('access-play');true")
+            wait("+access('slider').value>0")
+            js("press('access-play');pick('access-view','driver');press('access-fit');true")
+            assert js("access('view').value==='driver' && access('png').textContent==='Save view'")
+            js("press('access-mark');access('start-name').value='Delivery';access('start-name').oninput();press('access-rename');true")
+            assert js("access('start-list').options.length===1 && access('start-list').innerText.includes('Delivery')")
+            js("accessTab('walk');press('access-start');mapClick(0,-25);mapClick(0,15);true")
+            assert js("access('elevation').hidden && access('3d').hidden && !access('map').hidden")
+            assert js("access('walk-result').textContent.includes('walking route')")
+            js("press('access-reserve');true")
+            assert js("!access('reserved').hidden && access('reserved').innerText.includes('Pickup')")
+            js("press('access-reserve');true")
+            js("press('access-add-stop');mapClick(0,22);press('access-add-stop');press('access-loop');true")
+            assert js("access('stops').options.length===2 && !access('walk-csv').disabled")
+            js("press('access-earlier');press('access-next-stop');true")
+            wait("!access('3d').hidden && access('leg-note').innerText.includes('arrived')")
+            js("press('access-overhead');press('access-remove-stops');press('access-clear-goal');mapClick(0,15);true")
+            assert js("access('target').options.length>2 && !access('pin').disabled")
+            js("press('access-pin');press('access-stroll-play');true")
+            wait("!access('3d').hidden && +access('steps').value>0")
+            js("press('access-stroll-play');press('access-mark-walk');press('access-overhead');true")
+            assert js("access('start-list').options.length===2")
+            js("press('access-locate');true")
+            assert js("access('summary').querySelectorAll('button').length===8")
+            js("press('access-preview');access('start-yaw').value=45;access('start-yaw').oninput();press('access-rename');true")
+            assert js("!access('3d').hidden && access('start-note').textContent.includes('45°')")
+            js("press('access-preview');true")
+            js("""
+              pick('access-result','passed');
+              access('log-note').value='Walk through garage';
+              access('log-note').oninput();
+              press('access-next-test');true
+            """)
+            assert js("access('start-list').value==='0' && access('result').value==='pending'")
+            js("press('access-setups');true")
+            assert js("access('variant').options.length===16 && access('add-variant').textContent==='Open T1'")
+            js("pick('access-variant','14');true")
+            assert js("access('variant-check').textContent.includes('Bear solo')")
+            js("press('access-close-variants');true")
+            assert js("access('start-list').options.length===2 && access('variants').hidden")
+            js("pick('access-result','issue');pick('access-start-list','1');true")
+            assert js("access('log-count').textContent.includes('1 / 2 passed') && access('log-note').value==='Walk through garage'")
+            js("access('start-yaw').value=46;access('start-yaw').oninput();press('access-rename');true")
+            assert js("access('result').value==='retest' && access('log-note').value==='Walk through garage'")
+            js("access('start-yaw').value=45;access('start-yaw').oninput();press('access-rename');true")
+            assert js("access('result').value==='passed'")
+            js("window.startXY=()=>['x','y'].map(k=>access('start-'+k).value).join(',');window.priorXY=startXY();press('access-find-start');true")
+            assert js("!access('start-alternatives').hidden && access('start-choice').options.length>0 && startXY()===priorXY")
+            js("press('access-cancel-position');press('access-find-start');press('access-use-position');true")
+            assert js("access('result').value==='retest' && startXY()!==priorXY && access('start-yaw').value==='45'")
+            js("press('access-undo-start');true")
+            assert js("startXY()===priorXY && access('result').value==='passed'")
+            js("accessTab('walk');true")
+            assert js("access('3d').hidden && access('pin').textContent==='Pinned'")
+            js("press('access-save');true")
+            assert js("JSON.parse(snapshot()).access.trailer && JSON.parse(snapshot()).access.entry.y < -24 && JSON.parse(snapshot()).access.goal.y > 14")
+            assert js("JSON.parse(snapshot()).access.starts.map(s=>s.kind).join(',')==='drive,walk'")
+            assert js("JSON.parse(snapshot()).access.starts.map(s=>s.test.outcome).join(',')==='issue,passed'")
+            js("if(el('route-guide').getAttribute('aria-pressed')==='false')press('route-guide');true")
+            assert js("!el('draft-overlay').hidden")
+            js("press('route-guide');true")
+            js("press('undo');true")
+            assert js("snapshot()===baseline")
+            js("""
+              press('access-open');accessTab('park');mapClick(11,24);
+              access('count').value=1;press('access-face');
+              press('access-pave');press('access-level');press('access-driveway');
+              pick('access-marker','car');access('park-tools').oninput();true
+            """)
+            assert js("!access('place').disabled"), js("access('estimate').textContent")
+            js("press('access-place');true")
+            assert js("JSON.parse(snapshot()).objects.length===example.objects.length+3 && JSON.parse(snapshot()).access.parking.length===1")
+            js("press('undo');true")
+            assert js("snapshot()===baseline")
+            js("""
+              press('access-open');accessTab('park');
+              access('count').value=3;press('access-size');
+              press('access-level');press('access-pave');press('access-driveway');
+              press('access-pair');press('access-find-space');true
+            """)
+            assert js("!access('place').disabled && !access('spaces').hidden"), js("access('estimate').innerText")
+            js("pick('access-marker-2','trailer');access('park-tools').oninput();true")
+            assert js("access('place').disabled && access('estimate').textContent.includes('4.5 m')")
+            js("press('access-pair');press('access-place');true")
+            assert js("JSON.parse(snapshot()).objects.length===example.objects.length+4")
+            js("press('access-open');accessTab('drive');true")
+            assert js("access('bay-exit').disabled && access('bay-check').textContent.includes('Car marker')")
+            js("pick('access-parked','bear');press('access-find-row');true")
+            wait("!access('approach-options').hidden || access('approach-status').textContent.includes('No usable')")
+            assert js("!access('approach-options').hidden && access('approach-list').selectedOptions[0].textContent.includes('Bay 2')")
+            assert js("access('save').disabled && access('download').disabled && access('approach-title').textContent.includes('Bear')")
+            js("press('access-approach-use');true")
+            assert js("access('bay').value==='0,1' && !access('play').disabled && !access('pop').disabled")
+            js("press('access-pop');pick('access-parked','');true")
+            assert js("access('play').disabled")
+            js("pick('access-bay','0,1');press('access-bay-exit');true")
+            assert js("access('start-name').value.includes('Exit row 1')")
+            js("press('access-bay-walk');press('access-save');true")
+            assert js("!!JSON.parse(snapshot()).access.entry")
+            js("press('undo');press('undo');true")
+            assert js("snapshot()===baseline")
             js("pick('shelf','');press('filters');pick('part-support','marker')")
             assert js("cards().length===5")
             js("press('filters');pick('shelf','set:Stops');cards()[0].querySelector('.asset').focus()")
@@ -259,7 +440,7 @@ def check(entry):
         webview.start(exercise, gui="edgechromium", private_mode=True, storage_path=profile)
     if errors:
         raise AssertionError(errors[0])
-    print("Architect library, viewport, terrain, roads, spawners, export lineup, save finder handoff and compact panels passed.")
+    print("Architect library, viewport, terrain, roads, drive paths, walking, parking, spawners, export lineup, save finder handoff and compact panels passed.")
 
 
 if __name__ == "__main__":

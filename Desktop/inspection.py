@@ -9,7 +9,8 @@ from threading import Thread
 
 from playable_pak import OUTPUT, build_playable_pak
 from prepare_game_assets import PAK
-from save_pois import inspect_save, position_hero, rewrite_save
+from save_pois import inspect_save, rewrite_save
+from drive_test import driving_checkpoint, existing_trailer, walking_checkpoint
 from save_loot import seed_loot
 
 BIN = Path("UnderTheSandREDUX/Binaries/Win64")
@@ -78,9 +79,10 @@ class Inspection:
         if not roads:
             raise ValueError("No road with a known approach in this save. Choose another test world.")
         roads.sort(key=lambda row: row["place"] != "PLACE_23")
+        has_trailer = existing_trailer(data)
         self.roads = {r["slot"]: r for r in roads}
         self.checkpoint = data
-        return {"name": path.name, "roads": [
+        return {"name": path.name, "hasTrailer": has_trailer, "roads": [
             {"slot": r["slot"], "road": r["road"], "distance": r["anchor"]["onFoot"]["distance"],
              "place": r["place"], "anchor": r["anchor"], "driving": r["distance"]}
             for r in roads]}
@@ -100,7 +102,11 @@ class Inspection:
             road = self.roads[slot]
             assigned = rewrite_save(self.checkpoint, [{"slot": slot, "place": "PLACE_23"}],
                                     ["PLACE_23"], allow_unchanged=True)
-            checkpoint = position_hero(assigned, road["anchor"]["onFoot"])
+            if options.get("driving") is True:
+                checkpoint = driving_checkpoint(assigned, stock, road, options, project)
+            else:
+                walking = project if options.get("walkingStart") is True or options.get("testStart") is not None else None
+                checkpoint = walking_checkpoint(assigned, stock, road, walking, options.get("testStart"))
         session = tempfile.TemporaryDirectory(prefix="POI-Inspection-", ignore_cleanup_errors=True)
         try:
             root = Path(session.name)
@@ -125,6 +131,16 @@ class Inspection:
                 (root / "Profile/Saved/SaveGames/UTSR_SaveSlot_1.sav").write_bytes(checkpoint)
                 result["road"] = road["road"]
                 result["distance"] = road["anchor"]["onFoot"]["distance"]
+                if options.get("testStart") is not None:
+                    result["testStart"] = options["testStart"]
+                    result["distance"] = 0
+                if options.get("driving") is True:
+                    result["vehicle"] = options["vehicle"]
+                    if options.get("direction") in ("path", "path-end"):
+                        result["distance"] = 0
+                elif options.get("walkingStart") is True:
+                    result["walkingStart"] = True
+                    result["distance"] = 0
             self._start(session, command)
             return {**result, "running": True}
         except Exception:

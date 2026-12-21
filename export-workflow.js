@@ -26,37 +26,199 @@ function placementIssues(issues, dialog, focus) {
   return list;
 }
 
-window.setupInspection = function (api, chooseArea, primary, focus, status, getCamera) {
+window.setupInspection = function (api, chooseArea, primary, focus, status, getCamera, planner={}) {
   const open = document.getElementById("inspect-game");
   const dialog = document.getElementById("inspection");
   const field = name => document.getElementById("inspection-" + name);
   const launch = field("launch"), message = field("message"), view = field("view");
   const omit = field("omit"), light = field("light"), report = field("report");
   const mode = field("mode"), road = field("road"), choose = field("choose");
-  let approaches = [];
+  const car=field("car"),heading=field("heading"),trailer=field("tow");
+  const walkingStart=field("walking-start");
+  const firstStop=()=>project?.access?.walkStops?.find(p=>project.access.entry&&
+    Math.hypot(p.x-project.access.entry.x,p.y-project.access.entry.y)>.01);
+  const startMenu=field("start");
+  const selectedStart=()=>startMenu.value===""?null:project?.access?.starts?.[Number(startMenu.value)];
+  let approaches = [],hasTrailer=false;
+  const trailerConflict=()=>driving()&&hasTrailer&&trailer.value!=="none";
   function showApproach() {
     const row = approaches.find(r => String(r.slot) === road.value);
     field("approach").hidden = !row;
     if (!row) return;
+    const inPlan=heading.value.startsWith("path");
+    const saved=selectedStart();
+    const start=saved?"Start at "+saved.name+"."+(trailerConflict()?" A trailer already exists. Choose No test trailer or another save.":""):
+      driving()?car.value+" · "+heading.selectedOptions[0].textContent+
+      (inPlan?". Check the start for obstacles and steep slopes.":" · "+row.distance+" m from the POI.")+
+      (trailerConflict()?" A trailer already exists. Choose No test trailer or another save.":""):
+      walkingStart.checked?"Start at the walking point facing "+(firstStop()?"the first walking stop.":project.access?.goal?"the pinned destination.":"the site center."):
+      "Start on foot "+row.distance+" m away, facing the POI.";
     field("approach").textContent = "Road #" + row.slot + " · " + row.place + " → " + project.name +
-      " · " + poiSaveRoute.coords(row.anchor) + ". Start on foot " + row.distance +
-      " m away, facing the POI. " + (row.driving == null ? "No connected driving route." :
+      " · " + poiSaveRoute.coords(row.anchor) + ". "+start+" " + (row.driving == null ? "No connected driving route." :
         "From the saved position by road · " + poiSaveRoute.meters(row.driving) + ".");
   }
-  road.onchange = showApproach;
+  road.onchange=showApproach;
+  walkingStart.onchange=heading.onchange=car.onchange=trailer.onchange=()=>{updateControls();showApproach();};
   let preparing = false, project, target, camera;
-  const survival = () => mode.value === "survival";
+  let testSite,log;
+  const matchesSetup=s=>s.kind==="walk"||car.value===poiAccess.profiles[s.profile].name&&
+    trailer.value===(s.trailer?"hitch":"none");
+  const driving=()=>mode.value==="drive";
+  const survival = () => mode.value === "survival"||driving();
+  let environment,footGrid;
+  function localStart(saved,plan){
+    if(saved?.kind==="walk")return saved;
+    if(!driving()){
+      if(!walkingStart.checked||!plan.entry)return;
+      const p=plan.entry,target=firstStop()??plan.goal;
+      const dest=target&&poiAccess.distance(p,target)>.01?target:{x:0,y:0};
+      return {...p,kind:"walk",yaw:poiAccess.angle(p,dest)*180/Math.PI};
+    }
+    let pose=saved;
+    if(!pose){
+      if(!heading.value.startsWith("path")||plan.route.length<2)return;
+      const reverse=heading.value==="path-end",p=plan.route.at(reverse?-1:0),q=plan.route.at(reverse?-2:1);
+      if(poiAccess.distance(p,q)<.05)return {error:"Separate the first two points in this direction by at least 5 cm."};
+      pose={...p,kind:"drive",yaw:poiAccess.angle(p,q)*180/Math.PI};
+    }
+    const profile=Object.keys(poiAccess.profiles).find(k=>poiAccess.profiles[k].name===car.value);
+    return {...pose,profile,trailer:trailer.value!=="none",parkBehind:trailer.value==="park"};
+  }
+  function sketchStart(s,frame,flagged,reservations){
+    const map=field("sketch"),ctx=map.getContext("2d"),k=map.width/26;
+    ctx.setTransform(k,0,0,k,map.width/2-k*s.x,map.height/2-k*s.y);
+    ctx.fillStyle="#081622";ctx.fillRect(s.x-13,s.y-13,26,26);
+    function shape(points,fill,stroke){
+      ctx.beginPath();
+      for(const [x,y] of points)ctx.lineTo(x,y);
+      ctx.closePath();
+      ctx.fillStyle=fill;ctx.fill();
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.16;ctx.stroke();}
+    }
+    function segment(a,b,color,width){
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+    }
+    const {plane,roads,obstacles,markers}=environment;
+    shape(poiAccess.box({x:0,y:0},0,plane.width,plane.depth),"#18354b","#9bbed0");
+    for(const r of roads)for(const p of r.surface)shape(p,"#476174");
+    for(const b of obstacles)shape(b.poly,"#8298a9","#a1b9ca");
+    if(reservations?.length)for(const r of reservations)shape(r.poly,"#bd9248","#ffcf79");
+    else for(const {o,kind} of markers)if(kind==="car"||kind==="trailer"){
+      shape(poiAccess.box(o,o.yaw*Math.PI/180,1,1),"#ffce78");
+    }
+    const color=flagged?"#ff997c":"#77f7d3",t=s.yaw*Math.PI/180;
+    if(frame){
+      shape(frame.car,color+"80",color);
+      if(frame.tow){
+        if(!s.parkBehind)segment(s,frame.hitch,color,.2);
+        segment(frame.hitch,frame.axle,color,.2);shape(frame.tow,color+"66",color);
+      }
+    }
+    const tip=poiAccess.offset(s,t,2);
+    segment(s,tip,"#fff",.3);
+    shape([tip,poiAccess.offset(tip,t,-.8,.52),poiAccess.offset(tip,t,-.8,-.52)].map(p=>[p.x,p.y]),"#fff");
+    ctx.beginPath();ctx.arc(s.x,s.y,.58,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+    ctx.lineWidth=.22;ctx.strokeStyle="#081622";ctx.stroke();
+  }
+  function clearance(saved,planned){
+    const panel=field("clearance"),review=field("review"),title=field("check-title"),check=field("check");
+    panel.hidden=true;
+    if(!planner.assets||!planned||!survival())return;
+    const plan=project.access,s=localStart(saved,plan);
+    if(!s)return;
+    panel.hidden=false;
+    field("sketch").hidden=true;review.hidden=true;
+    panel.classList.add("flagged");
+    if(s.error||project.objects.length>2500||project.objects.filter(o=>o.asset===poiProject.street).length>200){
+      if(s.error)launch.disabled=true;
+      title.textContent=s.error?"Adjust path before launch":"Start unchecked";
+      check.textContent=s.error||"Start estimates support up to 2,500 placements and 200 roads.";
+      return;
+    }
+    environment??=poiAccess.environment(project,planner.assets);
+    if(s.kind==="walk")footGrid??=poiAccess.walk(environment,plan.entry??s,plan.reserveSpawns?plan.profile:null);
+    const {flags,ahead,frame,reservations,invalidOrigin}=poiAccess.inspectStart(environment,footGrid,s,plan.parkedProfile,true);
+    const flagged=!!(flags.length||ahead);
+    panel.classList.toggle("flagged",flagged);
+    // Only stop launch for conditions the checkpoint writer rejects.
+    if(invalidOrigin)launch.disabled=true;
+    title.textContent=invalidOrigin?"Adjust start before launch":flags.length?"Check start":ahead?"Check first 2 m":"No flags in first 2 m";
+    const setup=s.kind==="walk"?"On foot":car.value+(s.trailer?s.parkBehind?" + parked trailer":" + hitched trailer":"");
+    const hint=invalidOrigin?"Aim into the POI or move away from the edge.":"Plan estimate only. Check actual vehicles and surroundings in game.";
+    check.textContent=[setup,flags.join(" · ")||ahead,hint].filter(Boolean).join(" · ");
+    field("sketch").hidden=false;
+    sketchStart(s,frame,flagged,reservations);
+    if(saved&&!s.parkBehind&&planner.canReview?.(project)){
+      review.hidden=false;review.disabled=preparing;
+      review.textContent=matchesSetup(saved)?"Review T"+(Number(startMenu.value)+1)+" in planner":"Compare this setup in planner";
+    }
+  }
+  field("review").onclick=()=>{
+    if(preparing||!selectedStart()||!planner.canReview?.(project))return;
+    const saved=selectedStart(),setup=matchesSetup(saved)?undefined:localStart(saved,project.access);
+    dialog.close();planner.review(Number(startMenu.value),setup);
+  };
   function updateControls() {
+    const saved=selectedStart();
+    startMenu.disabled=preparing;
+    const at=saved?Number(startMenu.value):-1;
+    const next=log.next(at);
+    field("next").hidden=next<0;
+    field("next").disabled=preparing;
+    field("next").textContent="Next to test · T"+(next+1);
+    field("start-info").textContent=saved?(saved.kind==="drive"?"Rear axle":"On foot")+" at "+
+      saved.x.toFixed(1)+", "+saved.y.toFixed(1)+" m · "+Math.round(saved.yaw)+"° · Check clearance before launching.\n"+
+      (matchesSetup(saved)?log.rows[at].text:"Vehicle or trailer differs from the saved setup. The manual log applies to the saved setup."):
+      log.rows.length?"Manual playtests · "+log.summary:"";
+    heading.parentElement.hidden=!!saved;
+    walkingStart.parentElement.hidden=field("walk-info").hidden=!!saved;
+    const planned=project?.access && project.plane.width===45 && project.plane.depth===60 &&
+      !project.stockTile && !project.holes?.length;
+    const canStart=planned && project.access.route.length>1;
+    const entry=planned && project.access.entry;
+    walkingStart.disabled=preparing||!entry;
+    if(!entry)walkingStart.checked=false;
+    const coords=p=>p.x.toFixed(1)+", "+p.y.toFixed(1)+" m";
+    field("walk-info").textContent=entry?"Start at "+coords(entry)+" facing "+
+      (firstStop()?"the first stop at "+coords(firstStop()):project.access.goal?coords(project.access.goal):"the site center")+". Check for obstacles before launching.":
+      "Use Drive & access → On foot → Set start on a 45 × 60 m desert plane and keep the plan.";
+    for(const option of heading.options)if(option.value.startsWith("path"))option.disabled=!canStart;
+    if(!canStart && heading.value.startsWith("path"))heading.value="toward";
     field("fly").hidden = survival();
     field("survival").hidden = !survival();
-    for (const control of [launch, field("close"), view, light, omit, mode, road, choose]) control.disabled = preparing;
+    field("foot-note").hidden=driving();
+    field("rig").hidden=!driving();
+    for (const control of [launch, field("close"), view, light, omit, mode, road, choose,car,heading,trailer]) control.disabled = preparing;
     if (!road.value) {
       road.disabled = true;
       if (survival()) launch.disabled = true;
     }
-    launch.textContent = survival() ? "Launch survival" : "Launch preview";
+    if(trailerConflict())launch.disabled=true;
+    clearance(saved,planned);
+    launch.textContent = driving()?"Launch driving test":survival() ? "Launch survival" : "Launch preview";
   }
-  mode.onchange = () => { message.textContent = ""; updateControls(); };
+  mode.onchange = () => {
+    const s=selectedStart();
+    if(s&&mode.value!==(s.kind==="drive"?"drive":"survival"))startMenu.value="";
+    message.textContent="";updateControls();showApproach();
+  };
+  startMenu.onchange=()=>{
+    const s=selectedStart();
+    if(s){
+      mode.value=s.kind==="drive"?"drive":"survival";
+      if(s.kind==="drive"){
+        car.value=poiAccess.profiles[s.profile].name;
+        trailer.value=s.trailer?"hitch":"none";
+      }
+    }
+    mode.onchange();
+  };
+  field("next").onclick=()=>{
+    const next=log.next(selectedStart()?Number(startMenu.value):-1);
+    if(next<0)return;
+    startMenu.value=String(next);startMenu.onchange();
+  };
   choose.onclick = async () => {
     preparing = true;
     updateControls();
@@ -67,6 +229,7 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
       if (result.cancelled) return;
       if (result.error) throw new Error(result.error);
       choose.textContent = "Change save · " + result.name;
+      hasTrailer=!!result.hasTrailer;
       approaches = result.roads;
       road.replaceChildren(...approaches.map(row => new Option("#" + row.slot + " · " + row.road + " · ~" + row.distance + " m", row.slot)));
       showApproach();
@@ -78,35 +241,45 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
     }
   };
 
-  function startWatch() {
+  function startWatch(review) {
     open.disabled = true;
     open.textContent = "Preview running";
     window.dispatchEvent(new CustomEvent("poi-preview", {detail:{running:true}}));
-    setTimeout(watch, 1400);
+    setTimeout(watch, 1400,review);
   }
-  window.addEventListener("poi-checkpoint-started", startWatch);
-  async function watch() {
+  window.addEventListener("poi-checkpoint-started", ()=>startWatch());
+  async function watch(review) {
     let text;
     try {
       const result = await api.inspection_status();
       if (result.running) {
-        setTimeout(watch, 1400);
+        setTimeout(watch, 1400,review);
         return;
       }
       text = result.exitCode ? "Game preview exited with code " + result.exitCode + "." : "Game preview closed. Test progress discarded.";
     } catch (error) {
       text = error.message;
+      review=undefined;
     }
     status(text);
-    window.dispatchEvent(new CustomEvent("poi-preview", {detail:{running:false,message:text}}));
+    window.dispatchEvent(new CustomEvent("poi-preview", {detail:{running:false,message:text,review}}));
     open.disabled = false;
     open.textContent = "Test in Game";
   }
 
   open.hidden = false;
   open.onclick = () => chooseArea("Test area", (copy,center) => {
+    const prior=selectedStart();
     project = copy;
-    showApproach();
+    environment=footGrid=null;
+    const starts=poiSculpt.eligible(project)?project.access?.starts??[]:[];
+    testSite=starts.length?poiAccess.testSite(project):null;
+    log=poiAccess.testProgress(testSite,starts);
+    field("start-tools").hidden=!starts.length;
+    startMenu.replaceChildren(new Option("Use regular test settings",""),
+      ...starts.map((s,i)=>new Option("T"+(i+1)+" · "+s.name+" · "+(s.kind==="drive"?poiAccess.profiles[s.profile].name:"On foot")+" · "+log.rows[i].label,String(i))));
+    const same=starts.findIndex(s=>JSON.stringify(s)===JSON.stringify(prior));
+    if(same>=0){startMenu.value=String(same);startMenu.onchange();}
     const id = primary()?.id;
     target = project.objects.find(o => o.id === id);
     camera = getCamera();
@@ -120,6 +293,7 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
     report.replaceChildren();
     message.textContent = "";
     updateControls();
+    showApproach();
     dialog.showModal();
   });
   field("close").onclick = () => dialog.close();
@@ -132,7 +306,10 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
     try {
       const result = await api.test_in_game(project, {
         view:view.value, light:light.value, omitUnsupported:omit.checked, target:target ?? null, camera,
-        survival:survival(), slot:Number(road.value)
+        survival:survival(), slot:Number(road.value),driving:driving(),vehicle:car.value,
+        walkingStart:mode.value==="survival"&&!selectedStart()&&walkingStart.checked,
+        testStart:selectedStart()?Number(startMenu.value):null,
+        direction:heading.value,parkTrailer:trailer.value==="park",hitchTrailer:trailer.value==="hitch"
       });
       if (result.error) throw new Error(result.error);
       const map = result.maps[0];
@@ -142,11 +319,13 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
         return;
       }
       dialog.close();
-      startWatch();
       const skipped = map.unsupported?.length || 0;
-      const where = result.road ? " · " + result.road + " · ~" + result.distance + " m away · " +
+      const pose=selectedStart();
+      startWatch(!skipped&&pose&&matchesSetup(pose)&&result.testStart===Number(startMenu.value)?
+        {project,index:result.testStart,key:poiAccess.testKey(testSite,pose)}:undefined);
+      const where = result.road ? " · " + result.road + (result.testStart!=null?" · T"+(result.testStart+1)+" · ":result.walkingStart?" · Walking start · ":result.vehicle&&result.distance===0?" · On path · ":" · ~" + result.distance + " m away · ") +
         window.poiSpawnSummary(result) : "";
-      status("Launching " + map.name + where + (skipped ? " · " + skipped + " skipped" : "") + " · Alt+F4 closes the game preview");
+      status("Launching " + map.name + (result.vehicle?" · "+result.vehicle:"") + where + (skipped ? " · " + skipped + " skipped" : "") + " · Alt+F4 closes the game preview");
     } catch (error) {
       message.textContent = error.message;
     } finally {

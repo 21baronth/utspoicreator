@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.18.0
+Baron's POI Creator - Under the Sand Edition 0.20.0
 Community Windows release
 
 Requirements
@@ -14,6 +14,120 @@ Getting started
    Later launches use the local cache. The editor works offline after setup.
 4. Use Open project and Save project for .uts-poi.json files.
 5. Try examples/Roadside Diner.uts-poi.json and press F6.
+
+Prefab workshop
+1. Open Build → Prefabs. Choose Café terrace or select objects before
+   opening the workshop. Drag the 3D view to orbit. Scroll to zoom.
+2. Set Columns to 3 and Rows to 2. Adjust the gaps in metres. Choose
+   Center layout on site. Click or drag in Site, or enter X and Y.
+3. Place at X, Y adds all six groups in one edit. Ctrl+Z undoes it.
+   Place with cursor lets you rotate with R and Shift-click to repeat.
+   Ctrl+C and Ctrl+V copy selections across projects in one session.
+4. Save to library keeps a local copy. Export JSON saves the selected
+   set. Export library backs up all saved sets. Import JSON reads packs
+   or project placements. Save imports keeps the imported sets locally.
+5. Check Validate, Spawn report and Check export. Review slopes, loot
+   references and stock actors. Prefabs omit terrain and test plans.
+6. Try Import JSON → examples/Courtyard Sets.uts-prefabs.json. The pack
+   contains Motor court, Sidewalk café and Loading yard. Turn off Group
+   each copy to keep the smaller groups editable separately.
+
+Drive and access
+1. Open examples/Diner Drive Test.uts-poi.json. Choose Inspect → Drive.
+   Press Play or scrub the path to follow the pickup into the middle bay.
+   Enable Tow trailer and check the gold trailer track for tight turns.
+   Drag on the elevation chart, use Next warning to inspect issues or
+   save the measurements as a CSV file.
+   Switch Plan to 3D follow or Driver view. Drag to look around, use Fit
+   to reset and choose Save view for a PNG. Select Pause on warning for
+   closer inspection. The preview uses simplified clearance models.
+2. Click the map to add rear-axle points, drag to adjust and right-click
+   to remove. Shift-click near a leg to insert a waypoint. Edit waypoints
+   lets you set precise coordinates, split a leg or snap to a road.
+   Trace road follows the selected road. For a turn at a junction, choose
+   Route by road, click a start and then a destination on a mint road.
+   Esc cancels. Check the turns and clearance after routing. Use Keep plan
+   and save the project to preserve the route. F6 lets you drive it yourself.
+   Inspect → Route overlays saved paths and bays on the viewport.
+   Open Compare all vehicles to check eight models solo and towing.
+   Select a cell to inspect its first warning. Save report includes the
+   completed comparison and turn directions for the selected vehicle.
+   In Report, click a gold dot or filter by category, text or coordinates.
+   Pick a finding to see suggested steps. Repeated clicks on the same
+   spot cycle through overlapping checks.
+   Add all 16 vehicle setups includes the comparison in both reports.
+   Save illustrated report writes one offline HTML file with the linked
+   map, charts, findings, walking legs, parking and saved starts. Use the
+   layer switches to simplify the map, then print to PDF in your browser.
+   Review the site and start names before sharing.
+3. In On foot, choose Set start and click a starting point. Click another
+   point for a walking route. Try Show vehicle clearance instead to see
+   where the chosen vehicle has room to approach from the boundary.
+   Choose a destination from the list and select Walk in 3D. The slider
+   scrubs the route. Drag to look around and choose Map to edit again.
+   Pin destination to save the end. Use Add stop for up to 12 visits.
+   Under Walking stops, Add nearby collects reachable spawners, building
+   approaches or parking aisles. Shorten walk tries a shorter order and
+   Return to start closes the loop. Try Pause at stops and Next stop.
+   Mark stops for F6 saves individual starts. Keep plan and save the
+   project. The F6 walking start faces the first distinct stop or the end.
+   Route around possible parked vehicles tests all car and trailer sites
+   together. Actual spawns vary. The option changes the walking preview.
+4. In Parking, set the angle and count. Fit sizes the bays for the vehicle
+   selected in Drive. Choose Find space and Next space to search along
+   roads, or click a row center and choose Face road.
+   Bay spawners assigns markers individually. Car + trailer uses opposite
+   ends of the row. Allow 4.5 m between car and trailer markers. Repeated
+   markers of one type are alternative locations. Normal world rules apply.
+   Pave pad and Grade driveway add real road panels.
+   Level pad and Grade driveway reshape the ground and leave props in
+   place. Ctrl+Z undoes a row addition. Removing just the outline keeps
+   the road panels, terrain changes and markers. Edit row can change the
+   outline and add markers. Existing placements stay where they are.
+   Choose Check bays to inspect each space. Mark drive out saves a solo F6
+   start. Walk from aisle sets the walking start beside the selected bay.
+   In Drive, start on the aisle side and use Finish in bay for an approach.
+   Find approach checks routes from boundary roads to the selected bay.
+   Find unmarked bay skips car and trailer markers across the row.
+   Choose a suggestion and scrub the slider. The final approach may cross
+   open ground. Use this path replaces the route. Esc leaves it unchanged.
+   Use path & mark start also adds an F6 start. Undo restores the path
+   and leaves the start in Test starts. Keep plan to save both.
+   In Drive, Parked vehicles checks possible full-size cars and trailers
+   at ground-level markers. They appear gold in 3D. This setting stays
+   fixed across vehicle comparisons. Game spawn rules are unchanged.
+5. Open Report to locate issues. Scores and vehicle footprints are estimates.
+   Save map exports a full-site PNG with the current test settings.
+   Use Check export to verify the PAK and F6 to test actual collisions.
+   Route lines and bay outlines remain in the editable project only.
+6. Pause Drive or a 3D walk and choose Mark test start here. Set the name
+   and heading with Update. Locate centers the map. Preview shows the
+   estimated view. Keep plan and save the project to store up to 24 starts.
+   Diner Drive Test includes a Wrangel approach and a walk by the garage.
+   Use Test in F6 or pick a saved test start in F6. Test starts remember
+   positions and headings. The vehicle starts stationary with any hitched
+   trailer straight behind it. Use an open 45 x 60 m desert site.
+   Choose Locate. Drag the selected number to move the start or its arrow
+   tip to turn it. Enter X, Y and heading for precise edits, then Update.
+   In Preview, turn the camera and choose Use heading. Orbit vehicle
+   shows the rig and trailer. Undo move steps back through these edits.
+   F6 shows an estimate for saved starts, walking points and path ends.
+   The white arrow shows the first 2 m. Switch the vehicle or trailer to
+   check the new outline. Verify actual obstacles and spawns in game.
+   Review a matching full-site start in the planner, then choose Find
+   nearby position. Compare up to five samples within 10 m. Use position
+   moves the start without changing the heading. Choose Keep plan.
+   Compare setups here checks all eight vehicles solo and towing at the
+   same rear axle and heading. Add as new start keeps a separate log.
+   Open T... selects an existing match. A detached trailer parked behind
+   the vehicle is a temporary F6 option.
+7. Open Test starts → Playtest log. Record Passed or Needs work and add
+   a short note. Next to test skips current passes. A matching F6 run
+   on the full site offers a shortcut in the status bar after the game
+   closes. Keep plan and save your project. Both reports include notes.
+   Retest marks a change to the site or start. Manual results do not
+   affect layout scores. Check again after changing saves or game builds.
+   Save all test starts as CSV includes the checks and your notes.
 
 Editing
 - Ctrl+Z undoes an edit. Ctrl+Y or Ctrl+Shift+Z redoes it.
@@ -45,7 +159,7 @@ Editing
   remain available. Choose Classic again after upgrading if you prefer it.
 - Shift-click adds objects. Shift-drag empty space to box-select.
 - Ctrl+G groups, Ctrl+Shift+G ungroups and Alt-click selects one member.
-- Save a selection under Prefabs. Choose Place, rotate with R and click.
+- Use Build → Prefabs to save a selection or place a starter set.
 - Pick a fence or pole, choose Line and mark the start and end.
 - Right-drag orbits the selection. F centers it. Click an interior prop
   through a shell to select it. Position arrows use Snap (0.01 m if off).
@@ -100,14 +214,25 @@ clean temporary copy with a private profile. Other mods are left out. Allow
 room for the stock archive if Windows temp storage is on another drive.
 - Flying camera opens the POI alone. Choose daylight or low sun and a
   starting view. Use WASD and the mouse. Survival systems are inactive.
-- Survival starts on a road facing the POI. Choose a stock world saved on
-  foot, then select a road. Vehicles stay at their saved locations. The
+- Survival starts on foot on a road facing the POI. Choose a stock world
+  and a road. To start inside the site, set a walking point on clear ground
+  in On foot and choose Keep plan & test on foot. This requires an open
+  45 x 60 m desert plane. Vehicles stay at their saved locations. The
   checkpoint is reused for this session until you choose another file.
   The temporary copy can preview a car and trailer before normal unlocks.
   Use a world without a trailer to preview a trailer marker.
+- Driving test starts you in a fueled vehicle. Use a stock save and select
+  a road. Face the POI, follow the road in either direction, or start at
+  either end of a saved drive path on an open 45 x 60 m desert plane.
+  The test replaces a matching car and cargo in the temporary copy only.
+  Start hitched or park a small trailer behind the car using a world with
+  no existing trailer. Leave room behind the car. C changes the camera.
+  To repeat the start, close the game and press F6 again.
 Close with Alt+F4. Progress in the test copy is discarded.
 On larger blank planes, center the 45 x 60 m frame around a selection or
 drag it on the map. Straight roads are trimmed. Red footprints may overhang.
+Use Center plan to frame the drive path, walking start and parking. Only
+complete paths and rows inside the frame carry over to the smaller copy.
 Save project copy keeps the full design open.
 
 Playable PAK export
