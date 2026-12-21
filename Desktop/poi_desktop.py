@@ -13,7 +13,7 @@ from threading import Lock
 from prepare_game_assets import PAK, find_pak
 from inspection import Inspection
 
-VERSION = "0.20.0"
+VERSION = "0.22.0"
 ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -182,7 +182,7 @@ class DesktopApi:
 
     def save_workflow(self, action, payload):
         import webview
-        from save_pois import inspect_with_pak, prepare_playtest
+        from save_pois import inspect_world, inspect_with_pak, prepare_playtest
         from save_loot import prepare_save
 
         if not self._lock.acquire(blocking=False):
@@ -204,12 +204,14 @@ class DesktopApi:
                 self._save_pois["pak"] = self._recent_pak
                 self._save_pois.pop("test", None)
                 return {"name": self._recent_pak.name}
-            if action == "inspect-save":
+            if action in ("inspect-save", "inspect-world"):
                 self._save_pois.pop("test", None)
                 source = self._save_pois["save"]
                 if source.stat().st_size > 64 * 1024 * 1024:
                     raise ValueError("The selected save is too large.")
                 data = source.read_bytes()
+                if action == "inspect-world":
+                    return {"atlas": inspect_world(data, self._pak)}
                 pak = self._save_pois["pak"]
                 before = self._pak_identity(pak)
                 result = inspect_with_pak(data, self._pak, pak)

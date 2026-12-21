@@ -1,0 +1,20 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const atlas = vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../world-atlas.js"),"utf8")+"\npoiWorldAtlas");
+const rows = [[0,0,[1]], [0,756,[0,2,3]], [756,756,[1]], [-756,756,[1]], [0,1512,[]]]
+  .map(([x,y,links],slot)=>({x,y,links,slot}));
+const trip=atlas.trace(rows,{x:0,y:-20},rows[3]);
+assert.equal(trip.distance,1532);
+assert.deepEqual(Array.from(trip.path,r=>r.slot),[0,1,3]);
+assert.equal(atlas.trace(rows,rows[1],rows[1]).distance,0);
+assert.equal(atlas.trace(rows,rows[0],rows[4]),null);
+assert.equal(atlas.trace(rows,null,rows[0]),null);
+assert.equal(atlas.trace(rows,{x:8000,y:0},rows[3]),null);
+const maps = new Map([["PLACE_23","Garage"]]);
+const history = [1,2,3,4,5,6].map(i=>"PLACE_0"+i);
+assert.match(atlas.odds(history,maps,"PLACE_23"),/17 eligible.*35.3%.*47.1%/);
+assert.match(atlas.odds([...history,"PLACE_23"],maps,"PLACE_23"),/Excluded/);
+assert.match(atlas.odds(null,maps,"PLACE_23"),/unavailable/);
+console.log("World atlas paths, disconnected nodes, exclusions and odds passed.");

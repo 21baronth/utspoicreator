@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.20.0">
+<link rel="stylesheet" href="style.css?rev=0.22.0">
 <template id="editor-scripts">
 <script src="export-plan.js"></script>
 <script src="export-workflow.js"></script>
 <script src="save-route.js"></script>
+<script src="world-atlas.js"></script>
 <script src="save-workflow.js"></script>
 <script defer src="catalog.js"></script>
 <script defer src="asset-previews.js"></script>
@@ -29,6 +30,8 @@
 <script defer src="terrain.js"></script>
 <script defer src="infrastructure.js"></script>
 <script defer src="edit-tools.js"></script>
+<script defer src="construction.js"></script>
+<script defer src="construction-panel.js"></script>
 <script defer src="area-export.js"></script>
 <script defer src="architect.js"></script>
 <script defer src="spawners.js"></script>
@@ -45,14 +48,14 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.20.0"></script>
+<script type="module" src="web/app.js?rev=0.22.0"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.20.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.22.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -69,6 +72,7 @@
     <button id="redo" type="button" title="Redo (Ctrl+Y)" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Redo</button>
     <button id="new">New plane</button><button id="stock-open" type="button">Stock tiles</button><button id="poi-open" type="button">Stock POIs</button><button id="generate-open" type="button">Generate POI</button><button id="open">Open project</button><button id="save" class="accent">Save project</button><button id="inspect-game" type="button" title="Test the current scene (F6)" aria-keyshortcuts="F6" hidden>Test in Game</button>
     <button id="access-open" type="button" title="Check playability, drive a path and plan parking">Drive &amp; access</button>
+    <button id="world-open" type="button" hidden>World Architect</button>
     <button id="export-pak" type="button" hidden>Export Playable PAK</button><button id="save-pois-open" type="button" hidden>Find POIs in a Save</button><button id="forget-game-current" type="button" hidden>Forget saved PAK</button><input id="file" type="file" accept=".json" hidden></div>
 </header>
 <main>
@@ -147,6 +151,8 @@
         <option value="-6">B2 / -6 m</option><option value="-9">B3 / -9 m</option>
         <option value="custom">Custom depth...</option>
       </select>
+      <button id="construct" title="Build walls, align models, rotate around a pivot or choose a supporting surface">Construct</button>
+      <button id="magnet" aria-pressed="false" title="Snap a single model to nearby edges and corners. Configure under Construct.">Magnet</button>
       <button id="surface" aria-pressed="false" title="Automatically rest placed or dragged objects on the highest surface">Surface snap</button>
       <button id="line" aria-pressed="false" title="Pick a prop, then mark two endpoints">Line</button>
       <button id="interior" aria-pressed="false">Interior</button>
@@ -616,6 +622,97 @@
   </div>
   <div class="pak-bottom"><small id="grade-warning" role="status"></small><button class="accent" id="grade-apply">Apply grade</button></div>
 </dialog>
+<dialog id="build-dialog" aria-labelledby="build-title">
+  <div class="pak-head"><h2 id="build-title">Construction</h2>
+    <div id="build-tabs" class="pak-buttons">
+      <button data-build="panels">Fences &amp; walls</button><button data-build="align">Align</button>
+      <button data-build="pivot">Pivot</button><button data-build="support">Surfaces</button>
+    </div><button id="build-close">Close</button>
+  </div>
+  <div id="build-body">
+    <section id="build-preview">
+      <div class="pak-heading"><strong id="build-summary"></strong><div class="pak-buttons">
+        <button id="build-plan">Plan</button><button id="build-model">3D</button><button id="build-fit">Fit</button>
+      </div></div>
+      <div id="build-stage"><canvas id="build-map" aria-label="Construction plan"></canvas><canvas id="build-3d" hidden aria-label="3D construction preview"></canvas></div>
+      <small id="build-hint"></small>
+    </section>
+    <section id="build-options">
+      <div id="build-panels">
+        <div class="build-pair"><label>Material<select id="build-family"><option value="Fence">Fence</option><option value="Wall">Wall</option><option value="Barrier">Barrier</option><option value="Props">All props</option></select></label>
+          <label>Path<select id="build-shape"><option value="open">Open run</option><option value="closed">Perimeter</option></select></label></div>
+        <label>Panel<select id="build-asset"></select></label><small id="build-spec"></small>
+        <div class="build-pair"><label>Inset / clearance (m)<input id="build-pad" type="number" value="2" min="0" step=".1"></label>
+          <label>Lift (m)<input id="build-lift" type="number" value="0" step=".05"></label></div>
+        <div class="pak-buttons"><button id="build-lot">Trace lot</button><button id="build-around">Enclose selection</button></div>
+        <div class="pak-buttons"><label><input id="build-follow" type="checkbox" checked> Follow terrain</label>
+          <label><input id="build-flip" type="checkbox"> Flip panels</label><label><input id="build-group" type="checkbox" checked> Group</label></div>
+        <label>Opening<select id="build-gate"></select></label>
+        <div class="build-pair" id="build-cut"><label>Gap (m)<input id="build-width" type="number" value="4" min=".1" step=".1"></label>
+          <label>Center (%)<input id="build-position" type="number" min="0" max="100" value="50" step="1"></label></div>
+        <div class="pak-heading"><strong>Path points</strong><button id="build-clear">Clear</button></div>
+        <div id="build-points"></div>
+        <button id="build-add">Add point</button>
+      </div>
+      <div id="build-align" hidden>
+        <label>World axis<select id="build-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+        <label>Operation<select id="build-op"><option value="min">Align low edges</option><option value="mid">Align centers</option>
+          <option value="max">Align high edges</option><option value="gaps">Equal gaps</option><option value="centers">Equal centers</option>
+          <option value="yaw">Match rotation</option></select></label>
+        <label>Reference<select id="build-ref"></select></label>
+        <small>Align to the reference or distribute between the two outer models. Selected groups move together.</small>
+      </div>
+      <div id="build-pivot" hidden>
+        <label>Rotation center<select id="build-origin"><option value="center">Selection center</option><option value="model">Primary pivot</option>
+          <option value="corner">Primary corner</option><option value="edge">Primary edge midpoint</option><option value="custom">Custom point</option></select></label>
+        <label id="build-side-label">Side<select id="build-side"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+        <div class="build-pair"><label>X (m)<input type="number" id="build-x" step=".01"></label><label>Y (m)<input type="number" id="build-y" step=".01"></label></div>
+        <label>Rotation (°)<input type="number" id="build-angle" value="90" step="1"></label>
+        <div class="pak-buttons"><button data-turn="-90">−90°</button><button data-turn="-45">−45°</button><button data-turn="45">45°</button><button data-turn="90">90°</button></div>
+        <small>Click anywhere on the plan to set the pivot. The gold cross stays fixed.</small>
+      </div>
+      <div id="build-support" hidden>
+        <label>Support model<select id="build-base"></select></label>
+        <div class="build-pair"><label>X (m)<input type="number" id="build-u" step=".01"></label><label>Y (m)<input type="number" id="build-v" step=".01"></label></div>
+        <button id="build-center">Center on support</button>
+        <label>Surface height<select id="build-level"></select></label>
+        <label>Vertical offset (m)<input id="build-offset" type="number" value="0" step=".01"></label>
+        <small>Click the plan to move the selection center. Pick a shelf, floor or rooftop from the heights under that point. Check clearance in 3D.</small>
+      </div>
+      <details id="build-settings" open><summary>Viewport snapping &amp; dimensions</summary>
+        <label><input type="checkbox" id="build-magnet"> Magnetic edges and corners</label>
+        <label><input type="checkbox" id="build-match" checked> Match nearest 90° orientation</label>
+        <label>Capture range (m)<input type="number" id="build-radius" min=".02" max="3" step=".05" value=".6"></label>
+        <label><input type="checkbox" id="build-dims"> Live dimensions in Architect</label>
+        <small>Applies immediately to the main viewport.</small>
+      </details>
+    </section>
+  </div>
+  <div class="pak-bottom"><span id="build-message" role="status"></span><button id="build-apply" class="accent">Build</button></div>
+</dialog>
+<dialog id="world-atlas" aria-labelledby="world-heading">
+  <div class="pak-head"><div><h2 id="world-heading">World Architect</h2><small id="world-summary"></small></div>
+    <div class="pak-buttons"><button id="world-png">Save map</button><button id="world-json">Save survey</button><button id="world-close">Close</button></div>
+  </div>
+  <div class="world-grid">
+    <section class="world-chart">
+      <div class="world-tools"><label>From <select id="world-from"><option value="save">Saved position</option><option value="entry">Map entry</option></select></label>
+        <button id="world-fit" aria-pressed="false">Focus route</button></div>
+      <canvas id="world-map" width="1720" height="1180" aria-label="Saved road network. Use the destination list to select a chunk."></canvas>
+      <div class="world-key"><span>● POI</span><span>◆ Shop</span><span>◯ Route start</span><span>■ Tunnel</span><span>+ Entry</span></div>
+    </section>
+    <section class="world-inspector">
+      <h3>Tunnels</h3><div id="world-exits"></div>
+      <label>Destination<select id="world-target"></select></label>
+      <strong id="world-title"></strong><small id="world-detail"></small>
+      <div id="world-trip" role="status"></div><button class="accent" id="world-find">Open in Save Finder</button>
+      <details open><summary>Stops along this route</summary><div id="world-stops"></div></details>
+      <details open><summary>Next map</summary><p id="world-history"></p><label id="world-odds-label">Custom POI<select id="world-odds"></select></label><p id="world-chance"></p></details>
+      <details><summary>Reading the survey</summary><p>Each step connects road centers 756 m apart. Distances are estimates. The highlighted route starts at the closest connected chunk or the entry. Tunnel labels refer to the original fork. The game chooses the next layout after you cross.</p>
+      <p>This view uses the original saved assignments. Queued edits appear in Save Finder. Survey JSON contains chunk names, positions, POIs, exits and the saved player position. It is a report and cannot restore a game.</p></details>
+    </section>
+  </div>
+</dialog>
 <dialog id="save-pois-dialog" aria-labelledby="save-pois-heading">
   <div class="pak-head">
     <h2 id="save-pois-heading">Find POIs in a Save</h2>
@@ -623,6 +720,7 @@
       <input id="save-pois-source" type="file" accept=".sav" hidden>
       <input id="save-pois-pak" type="file" accept=".pak" hidden>
       <button id="save-pois-choose-save">Choose game save</button>
+      <button id="save-pois-world" hidden>World Architect</button>
       <button id="save-pois-choose-pak">Choose custom PAK</button>
       <button id="save-pois-use-export" hidden>Use last export</button>
       <button id="save-pois-close">Close</button>
@@ -630,8 +728,8 @@
     <small id="save-pois-files"></small>
   </div>
   <div id="save-pois-empty">
-    <h3>Plan a route or build a test checkpoint</h3>
-    <p>Choose a world save (.sav) and its matching custom PAK. The editor reads both files locally and leaves the originals untouched.</p>
+    <h3>World Architect · Explore a save</h3>
+    <p>Choose a game save (.sav) to map both tunnel destinations, roads and stops. Add a custom PAK to assign POIs or prepare a playtest. The original files stay untouched.</p>
     <div class="finder-guide">
       <div><strong>01 · Locate</strong>Find an existing POI or pick a road for a new one.</div>
       <div><strong>02 · Review</strong>Check the approach and queue any other stops.</div>

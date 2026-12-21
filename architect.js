@@ -153,7 +153,7 @@ function setupArchitect(redraw) {
     for (const id of ["generate-open","recover"]) move($(id),menu);
     for (const id of ["walk","arch-focus","toggle-scene"]) move($(id),bar);
     move($("issues"),document.querySelector("footer"));
-    for (const id of ["surface","line","interior","prefabs","regen"]) move($(id),$("build-tools"));
+    for (const id of ["construct","magnet","surface","line","interior","prefabs","regen"]) move($(id),$("build-tools"));
     move(document.querySelector(".road-tools"),$("roads-tools"));
     for (const id of ["sculpt-open","terrain-open","work-floor"]) move($(id),$("terrain-tools"));
     move($("cutaway"),$("view-tools"));
@@ -174,8 +174,8 @@ function setupArchitect(redraw) {
   }
 
   const actions=["new","open","save","undo","redo","generate-open","stock-open","poi-open",
-    "inspect-game","export-pak","save-pois-open","recover","issues","spawn-report","access-open","fit","view-toggle","walk",
-    "surface","line","interior","prefabs","regen","street","sculpt-open","terrain-open",
+    "inspect-game","export-pak","world-open","save-pois-open","recover","issues","spawn-report","access-open","fit","view-toggle","walk",
+    "construct","magnet","surface","line","interior","prefabs","regen","street","sculpt-open","terrain-open",
     "view-mirror","view-textures","cutaway","all","group","ungroup","hide","reveal","lock",
     "arch-library","toggle-scene","arch-focus","arch-theme","measure","limits","align-guides","conflicts","markers","route-guide"];
   const aliases={street:"Draw road", "terrain-open":"Terrain openings","view-toggle":"Switch 3D / top view",

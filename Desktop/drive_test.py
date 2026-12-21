@@ -220,6 +220,8 @@ def driving_checkpoint(data, stock, road, options, project=None):
     anchor = road["anchor"]
     start = anchor["onFoot"]
     direction = options.get("direction", "toward")
+    if start.get("terrainEstimate") and options.get("testStart") is None and direction not in ("path", "path-end"):
+        raise ValueError("This terrain estimate is for walking only. Choose a saved vehicle start or drive path.")
     if options.get("testStart") is not None:
         start = named_start(data, stock, road["slot"], project, options["testStart"], model)
         yaw = start["yaw"]

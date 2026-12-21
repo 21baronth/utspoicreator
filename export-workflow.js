@@ -53,11 +53,13 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
       (trailerConflict()?" A trailer already exists. Choose No test trailer or another save.":""):
       walkingStart.checked?"Start at the walking point facing "+(firstStop()?"the first walking stop.":project.access?.goal?"the pinned destination.":"the site center."):
       "Start on foot "+row.distance+" m away, facing the POI.";
+    const estimate=row.anchor?.onFoot?.terrainEstimate && !saved && (driving()?!inPlan:!walkingStart.checked);
     field("approach").textContent = "Road #" + row.slot + " · " + row.place + " → " + project.name +
-      " · " + poiSaveRoute.coords(row.anchor) + ". "+start+" " + (row.driving == null ? "No connected driving route." :
+      " · " + poiSaveRoute.coords(row.anchor) + ". "+(estimate && driving()?"Choose a drive path or saved vehicle start. Terrain estimates are for walking only.":
+        start+(estimate?" Estimated terrain height. Check for obstacles in game.":""))+" " + (row.driving == null ? "No connected driving route." :
         "From the saved position by road · " + poiSaveRoute.meters(row.driving) + ".");
   }
-  road.onchange=showApproach;
+  road.onchange=()=>{updateControls();showApproach();};
   walkingStart.onchange=heading.onchange=car.onchange=trailer.onchange=()=>{updateControls();showApproach();};
   let preparing = false, project, target, camera;
   let testSite,log;
@@ -195,6 +197,8 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
       if (survival()) launch.disabled = true;
     }
     if(trailerConflict())launch.disabled=true;
+    if(driving() && !saved && !heading.value.startsWith("path") &&
+       approaches.find(r=>String(r.slot)===road.value)?.anchor?.onFoot?.terrainEstimate)launch.disabled=true;
     clearance(saved,planned);
     launch.textContent = driving()?"Launch driving test":survival() ? "Launch survival" : "Launch preview";
   }
@@ -231,7 +235,8 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
       choose.textContent = "Change save · " + result.name;
       hasTrailer=!!result.hasTrailer;
       approaches = result.roads;
-      road.replaceChildren(...approaches.map(row => new Option("#" + row.slot + " · " + row.road + " · ~" + row.distance + " m", row.slot)));
+      road.replaceChildren(...approaches.map(row => new Option("#" + row.slot + " · " + row.road + " · ~" + row.distance + " m"+
+        (row.anchor?.onFoot?.terrainEstimate?" · Terrain estimate":""), row.slot)));
       showApproach();
     } catch (error) {
       message.textContent = error.message;

@@ -3,6 +3,7 @@ window.setupPoiSave = function ({request, download, lastExport, native=false}) {
   const dialog=$("dialog"), map=$("map"), canvas=$("route-map"), foot=$("foot");
   const route=poiSaveRoute, {meters,coords}=route;
   const inputs={}, history=[];
+  let survey, requestedRoad;
   let slots=[], names=new Map(), pending=new Map(), selected, preferredSlot, player, world;
   let busy=false, overview=false, hit, prepared, running=false;
   const title = id => names.get(id) ?? id;
@@ -113,7 +114,7 @@ window.setupPoiSave = function ({request, download, lastExport, native=false}) {
     $("directions").hidden=!row.route.length;
     $("steps").replaceChildren(...row.route.map(step=>make("li",step.road+" · "+coords(step)+" · "+step.instruction+".")));
     if (!start) foot.checked=false;
-    $("foot-note").textContent=start?"Start about "+meters(start.distance)+" away, facing the POI. Use a world saved on foot. Vehicles stay behind.":
+    $("foot-note").textContent=start?(start.terrainEstimate?"Terrain estimate. Check for obstacles in game. ":"")+"Start about "+meters(start.distance)+" away, facing the POI. Use a world saved on foot. Vehicles stay behind.":
       "No reliable walking start here. Choose the On foot filter for compatible roads.";
     controls(); showRoads(true); showQueue(); draw();
     $("detail").scrollTop=0;
@@ -145,20 +146,34 @@ window.setupPoiSave = function ({request, download, lastExport, native=false}) {
       if (input.cancelled) return status("Selection cancelled.");
       if (kind==="pak" && action!=="use-export") preferredSlot=undefined;
       inputs[kind]=input;
+      if(kind==="save")requestedRoad=undefined;
+      survey=null;$("world").hidden=true;
       selected=prepared=null; pending.clear(); history.length=0;
       slots=[]; names.clear(); foot.checked=false; overview=false;
       $("directions").open=$("batch").open=false;
       $("files").textContent=[inputs.save?.name,inputs.pak?.name].filter(Boolean).join(" · ");
       controls();
-      if (!inputs.save || !inputs.pak) return status(inputs.save?"Choose the matching custom PAK.":"Choose a game save.");
+      if (!inputs.save) return status("Choose a game save.");
+      if (!inputs.pak) {
+        const result=await request("inspect-world",{save:inputs.save});
+        survey=result.atlas;
+        if(survey){
+          $("world").hidden=false;
+          $("files").textContent+=" · "+survey.template+" · "+survey.chunks.length+" chunks";
+          openWorld();
+        }
+        return status("Choose a custom PAK to plan assignments or playtest.");
+      }
       const result=await request("inspect-save",inputs);
+      survey=result.atlas;$("world").hidden=!survey;
       slots=result.slots; player=result.player; world=result.world;
       names=new Map(result.maps.map(r=>[r.slot,r.name]));
       map.replaceChildren(...result.maps.map(r=>new Option(r.name===r.slot?r.slot:r.name+" · "+r.slot,r.slot)));
       if (names.has(preferredSlot)) map.value=preferredSlot;
       preferredSlot=undefined;
       $("files").textContent+=" · "+world+" · "+slots.filter(r=>r.distance!=null).length+" connected";
-      select(route.destination(slots,pending,map.value),true);
+      select(slots.find(row=>row.slot===requestedRoad)??route.destination(slots,pending,map.value),true);
+      requestedRoad=undefined;
     });
   }
   for (const [kind,id] of [["save","source"],["pak","pak"]]) {
@@ -170,6 +185,27 @@ window.setupPoiSave = function ({request, download, lastExport, native=false}) {
     };
   }
   $("use-export").onclick=()=>choose("pak","use-export",native?null:lastExport());
+  function openWorld(){
+    if(!survey)return;
+    poiWorldAtlas.open(survey,names,selected?.slot,id=>{
+      const row=slots.find(r=>r.slot===id);
+      if(row){
+        if(names.has(row.place))map.value=row.place;
+        select(row,true);
+      }else{
+        requestedRoad=id;
+        status("Road #"+id+" selected. Choose the matching custom PAK to continue.");
+        $("choose-pak").focus();
+      }
+    });
+  }
+  $("world").onclick=openWorld;
+  const worldOpen=document.getElementById("world-open");
+  worldOpen.hidden=false;
+  worldOpen.onclick=()=>{
+    if(!dialog.open)dialog.showModal();
+    if(survey)openWorld();else $("choose-save").focus();
+  };
   $("open").onclick=()=>dialog.showModal();
   $("open").hidden=false;
   $("close").onclick=()=>dialog.close();
@@ -205,7 +241,7 @@ window.setupPoiSave = function ({request, download, lastExport, native=false}) {
     prepared=test;
     const walking=!!test.walkDistance;
     route.draw($("test-map"),slots,selected,player,false,pending,walking);
-    $("start").textContent=walking ? "Start at "+coords(selected.anchor.onFoot)+" · facing the POI at "+
+    $("start").textContent=walking ? (selected.anchor.onFoot.terrainEstimate?"Terrain estimate · ":"")+"Start at "+coords(selected.anchor.onFoot)+" · facing the POI at "+
       coords(selected.anchor)+". The dotted line shows the direction. Vehicles stay at their saved positions." :
       selected.distance==null?"No connected route from your saved position. Choose an on-foot start or another road." :
       meters(selected.distance)+" by road from the saved position. "+(selected.approach??"");

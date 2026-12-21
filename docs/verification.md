@@ -98,3 +98,19 @@ The separate test mounted Tweaks and Fixes 1.23.2, SIERRA 0.8.18, and their comp
 - Browser checks covered an older IndexedDB entry, repeated placement, copying between projects, site positioning, undo, library transfer and duplicate imports. A malformed file in a multi-file import left the previous library intact.
 - The browser exported Motor court, Sidewalk café and Loading yard individually. Each PAK manifest identified its expected map. The Windows ZIP includes the Courtyard Sets JSON pack. It contains asset references and transforms only.
 - The Windows editor imported the same pack and placed all three layouts into one flat 45 × 60 m project. All 94 placements had distinct IDs. F6 loaded the first on-foot start in an isolated game copy. A garage, a parked vehicle and the café seating were visible. The input save remained byte-identical. This check covered the starting view. It did not verify every individual prop or guarantee vehicle spawns in other saves.
+
+## World Architect · v0.21.0
+
+- On Steam build 27473603, the four stock templates resolved 39, 35, 33 and 37 connected chunks. Six saved worlds covered all four templates. The loop-seven Biome 3 save produced eight connected POIs and eight attachment points, up from zero with the case-sensitive lookup. The saved road identifiers remained uppercase.
+- All 144 standard straight road packages across Biomes 1, 3 and 4 returned an attachment and a walking candidate. Of these, 92 used road samples and 52 used terrain estimates. The latter include road variants 05, 25 and 40 in Biomes 1 and 4, where the closest road sample was over 160 m away. Two identical attachment transforms on variant 40 are treated as one. Different transforms remain ambiguous.
+- Isolated F6 survival runs loaded Roadside Diner about 44 m from the player in Biome 3 on loop seven and on road 25 of Biome 1. Both starts faced the site and the original saves remained byte-identical. The tests checked the initial view. Terrain estimates can miss other actors or obstacles. They are excluded from automatic vehicle placement.
+- Browser checks covered both exits, the entry route, PNG and JSON downloads, a road handoff into Save Finder, estimated custom POI odds and preparing a walking checkpoint. Windows UI checks passed at 100%, 125% and 150% scaling.
+- Reproduce the graph and terrain tests with `node tests/world-atlas.cjs` and `python tests/world-atlas.py <stock-pak> [stock-save ...]`. Pass ordinary generated saves with a known player location. Save-based checks never write to the source files.
+
+## Modular construction · v0.22.0
+
+- Run `node tests/construction.cjs` for geometry and project checks. Pass a prepared asset cache directory as the first argument to include Dusthaven’s stock references, footprint limits and workshop gate clearance.
+- In the browser, a 74-panel perimeter with a 6 m gate survived undo and redo. A three-point wall produced 13 panels at 960 × 600 and exported to a playable PAK. Separate checks covered magnetic dragging, equal gaps, custom pivot rotation, invalid support positions and four sampled heights on Park Table 01.
+- Opened the 67-placement Dusthaven project and checked the browser export against the project. All 30 fence and 12 brick panels were present in the live level actor list with matching mesh, location, rotation and scale after accounting for the map origin.
+- The Windows ZIP passed archive integrity and editor file comparisons. The packaged editor passed `tests/architect-ui.py` at 100%, 125% and 150% scaling, including invalid gate width, plan, 3D preview and undo.
+- A Windows F6 walking test in an isolated copy loaded Dusthaven at the Workshop gate start facing the garage. The source save remained byte-identical. This verified the initial view. It did not exercise every collision or the full drive route.

@@ -391,6 +391,24 @@ def check(entry):
             assert js("poiWorkshopProject.snapshot().objects.at(-1).grade>0")
             js("press('undo');press('undo');press('undo');pick('camera-view','perspective')")
             assert js("snapshot()===baseline")
+            js("""
+              press('construct');press('build-lot');
+              window.buildValue=(id,value)=>{
+                const input=el('build-'+id);
+                input.value=value;input.dispatchEvent(new Event('input'));
+              };
+              buildValue('gate','2');buildValue('width','100');
+            """)
+            assert js("el('build-apply').disabled && snapshot()===baseline")
+            js("buildValue('width','6')")
+            assert js("!el('build-apply').disabled && el('build-message').textContent.includes('6 m opening')")
+            assert js("el('build-dialog').scrollWidth<=el('build-dialog').clientWidth && el('build-map').clientHeight>100")
+            js("press('build-model')")
+            assert js("!el('build-3d').hidden && snapshot()===baseline")
+            js("press('build-apply')")
+            assert js("JSON.parse(snapshot()).objects.length>example.objects.length+20")
+            js("press('undo')")
+            assert js("snapshot()===baseline")
             js("window.beforeSwitch=snapshot();press('arch-theme');press('arch-library')")
             for name in ("classic", "studio", "canvas", "survey", "architect"):
                 js(f"layout('{name}')")

@@ -88,17 +88,20 @@ json.dumps(build_playable_pak(Path('/game/${stockPak}'), job['projects'],
 function inspectSave(save, pak) {
   if (save.size > 64 * 1024 * 1024) throw new Error("The selected save is too large.");
   const fs = python.FS;
-  const blobs = [{name: "game.sav", data: save}, {name: "custom.pak", data: pak}];
+  const blobs = [{name: "game.sav", data: save}];
+  if (pak) blobs.push({name: "custom.pak", data: pak});
   fs.mount(fs.filesystems.WORKERFS, {blobs}, "/save-input");
   try {
     return JSON.parse(python.runPython(`
 import json
 from pathlib import Path
-from save_pois import inspect_with_pak
+from save_pois import inspect_world, inspect_with_pak
 prepared_test = None
 save_original = Path('/save-input/game.sav').read_bytes()
-save_inspection = inspect_with_pak(save_original, Path('/game/${stockPak}'), Path('/save-input/custom.pak'))
-save_maps = [row['slot'] for row in save_inspection['maps']]
+stock_path = Path('/game/${stockPak}')
+save_inspection = (inspect_with_pak(save_original, stock_path, Path('/save-input/custom.pak'))
+                   if ${pak ? "True" : "False"} else {"atlas": inspect_world(save_original, stock_path)})
+save_maps = [row['slot'] for row in save_inspection.get('maps', [])]
 json.dumps(save_inspection)
 `));
   } finally {
@@ -169,6 +172,8 @@ onmessage = async ({data}) => {
     } else if (data.action === "export") {
       const {result, bytes} = exportPak(data.projects, data.options, data.check);
       postMessage({id: data.id, result, bytes}, bytes ? [bytes.buffer] : []);
+    } else if (data.action === "inspect-world") {
+      postMessage({id: data.id, ...inspectSave(data.save, null)});
     } else if (data.action === "inspect-save") {
       postMessage({id: data.id, ...inspectSave(data.save, data.pak)});
     } else if (data.action === "edit-save") {

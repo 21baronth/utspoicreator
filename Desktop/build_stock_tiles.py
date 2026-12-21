@@ -71,7 +71,7 @@ def editor_angles(matrix):
     return tuple(map(math.degrees,(pitch,yaw,roll)))
 
 
-def read_tile(c, file, catalog, actors, editable=False):
+def read_tile(c, file, catalog, actors, editable=False, *, probe_ground=False):
     rows = {r[0]: r for r in exports(c)}
     def cls(row):
         ref = row[3]
@@ -144,6 +144,7 @@ def read_tile(c, file, catalog, actors, editable=False):
     holes = []
     cols, nrows = span_x//quads*intervals+1, span_y//quads*intervals+1
     heights = [None]*(cols*nrows)
+    samples = {}
     for x,y,q,row in collisions:
         begin, end = row[7],row[7]+row[8]
         header = c.exports.find(HF_MAGIC,begin,end)
@@ -155,6 +156,8 @@ def read_tile(c, file, catalog, actors, editable=False):
         sample = descriptor+16
         if nr != q+1 or nc != q+1 or descriptor < 0 or sample+4*nr*nc > end:
             raise ValueError("Unexpected PhysX heightfield dimensions")
+        if probe_ground and q == quads:
+            samples[x-min_x, y-min_y] = sample
         if editable:
             # Collision cells run backwards in X. Both triangle materials are
             # PxHeightFieldMaterial.eHOLE for a complete opening.
@@ -224,7 +227,7 @@ def read_tile(c, file, catalog, actors, editable=False):
             ref=pr.get("StaticMesh")
             if not isinstance(ref,int) or ref>=0:
                 continue
-            asset=imported_asset(ref,catalog)
+            asset=imported_asset(ref,None if probe_ground else catalog)
             if not asset:
                 continue
             if editable:
@@ -247,6 +250,21 @@ def read_tile(c, file, catalog, actors, editable=False):
     result = dict(id="/Game/"+relative,name=name,biome=family,kind=kind,width=width,depth=depth,cols=cols,
                 rows=nrows,heights=packed,zRange=[min(heights)/100,max(heights)/100],roads=roads,
                 anchors=markers,meshes=static,origin=[round(v/100,3) for v in center])
+    if probe_ground and scale[:2] == (100,100):
+        # Local integer metres. Use full collision resolution rather than the
+        # reduced preview grid. Never serialize this short-lived probe.
+        def ground(u, v):
+            ix, iy = u + span_x//2, v + span_y//2
+            sx, sy = ix % quads, iy % quads
+            base = samples.get((ix-sx, iy-sy))
+            if base is None:
+                return None
+            cell = base + 4*((quads-1-sx)*(quads+1)+sy)
+            if any((val & 127) == 127 for val in c.exports[cell+2:cell+4]):
+                return None
+            raw = struct.unpack_from("<h", c.exports, cell+4*(quads+1))[0]
+            return (origin[2]+raw*scale[2]/128)/100
+        result["ground"] = ground
 
     if editable:
         result.update(kind="POI",biome="POIs",placements=placements,holes=sorted(holes))

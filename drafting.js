@@ -105,7 +105,7 @@ const poiDraft=(()=>{
         cube.append(g);
       }
     }
-    function paint({scene,view,objects,ghost,selected,project,blocked,clearance}) {
+    function paint({scene,view,objects,ghost,selected,project,blocked,clearance,dimensions,contact}) {
       hits.length=0;
       if(!enabled() || blocked){overlay.hidden=true;$("orientation").hidden=true;return;}
       const access=scene.access;
@@ -120,7 +120,8 @@ const poiDraft=(()=>{
       const anchor=ghost||selected,kind=poiSpawn.kind(anchor?.asset);
       const rings=clearance&&!measuring&&poiSpawn.rings[kind];
       const road=anchor?.asset===poiProject.street&&!measuring;
-      if(!rings&&!road&&!measuring&&!options.some(active)){overlay.hidden=true;return;}
+      const outline=(dimensions||contact)&&anchor&&!measuring&&poiConstruction.box(anchor,api.assets);
+      if(!outline&&!rings&&!road&&!measuring&&!options.some(active)){overlay.hidden=true;return;}
       overlay.hidden=false;
       const w=overlay.clientWidth,h=overlay.clientHeight,d=Math.min(2,devicePixelRatio);
       if(!w||!h)return;
@@ -185,6 +186,23 @@ const poiDraft=(()=>{
         if(!scene.stockTile && !scene.holes?.length && (width!==45 || depth!==60)){
           rect(selected?.x??0,selected?.y??0,45,60,"#63ebff",[8,4]);
         }
+      }
+      if(outline){
+        const raised=p=>({...p,z:outline.z[0]+.03});
+        const note=[];
+        path(outline.corners.map(raised),"#ffc977",[4,3]);
+        if(dimensions){
+          const sizes=[outline.width,outline.depth,outline.z[1]-outline.z[0]];
+          note.push(sizes.map(n=>n.toFixed(2)).join(" × ")+" m · "+(anchor.yaw%360).toFixed(1)+"°");
+        }
+        if(contact){
+          note.unshift(contact.kind+" snap");
+          path(contact.line.map(raised),"#85ffd1");
+          const dot=project(raised(contact.contact));
+          if(dot){ctx.fillStyle="#85ffd1";ctx.beginPath();ctx.arc(...dot,5,0,Math.PI*2);ctx.fill();}
+        }
+        const c=project({...outline.center,z:outline.z[1]});
+        if(c)label(c[0],c[1]-42,note.join(" · "),contact?"#85ffd1":"#ffda94");
       }
       if(anchor && active("align-guides")){
         for(const axis of ["x","y"]){

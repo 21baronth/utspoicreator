@@ -12,7 +12,7 @@ DESKTOP = Path(__file__).resolve().parent
 ROOT = DESKTOP.parent
 VERSION = re.search(r'^VERSION = "([^"]+)"', (DESKTOP / "poi_desktop.py").read_text(encoding="utf-8-sig"), re.M)[1]
 EDITOR_FILES = (
-    "prefabs.js", "prefab-panel.js",
+    "prefabs.js", "prefab-panel.js", "world-atlas.js", "construction.js", "construction-panel.js",
     "index.html", "style.css", "asset-categories.js", "project.js", "nature-assets.js",
     "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "poi-generator.js",
     "sculpt.js", "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
@@ -79,7 +79,7 @@ def build():
             archive.write(stage / "out" / f"{name}.exe", f"{name}.exe")
             archive.write(DESKTOP / "README.txt", "README.txt")
             archive.write(ROOT / "MODDING_POLICY.md", "MODDING_POLICY.md")
-            for name in ("Windmill Yard", "Roadside Diner", "Hillside Bend", "Diner Drive Test"):
+            for name in ("Windmill Yard", "Roadside Diner", "Hillside Bend", "Diner Drive Test", "Dusthaven Service Station"):
                 filename = f"examples/{name}.uts-poi.json"
                 archive.write(ROOT / filename, filename)
             pack = "examples/Courtyard Sets.uts-prefabs.json"

@@ -78,7 +78,8 @@ class Inspection:
         roads = [row for row in slots if (row["anchor"] or {}).get("onFoot")]
         if not roads:
             raise ValueError("No road with a known approach in this save. Choose another test world.")
-        roads.sort(key=lambda row: row["place"] != "PLACE_23")
+        roads.sort(key=lambda row: (row["place"] != "PLACE_23",
+                                    bool(row["anchor"]["onFoot"].get("terrainEstimate"))))
         has_trailer = existing_trailer(data)
         self.roads = {r["slot"]: r for r in roads}
         self.checkpoint = data

@@ -30,6 +30,8 @@
   let scene = poiProject.create("Untitled POI", defaultSize.width, defaultSize.depth);
   let category = categories[0], active = null, selected = null, dirty = false;
   let browser, drafting, dropPreview=null, spawnFeedback;
+  let construction;
+  const contacts=new WeakMap();
   const isArchitect=()=>document.body.dataset.layout==="architect";
   const selection=new Set();
   const chosen=()=>scene.objects.filter(o=>selection.has(o.id));
@@ -127,13 +129,32 @@
     draw();
     status(prefix + previous.action);
   }
+  function positionModel(obj,magnetic=true){
+    const cfg=construction?.();
+    let contact;
+    if(magnetic&&cfg?.enabled&&obj.asset!==STREET){
+      contact=poiConstruction.magnet(obj,scene.objects.filter(isVisible),byId,cfg.radius,cfg.match);
+      if(contact&&inside(contact.obj)){
+        obj=contact.obj;
+        contacts.set(obj,contact);
+        if(!obj.id)obj.z=terrainHeight(obj);
+      }
+    }
+    obj.z=snappedZ(obj);
+    return obj;
+  }
+  function newPlacement(asset,point,yaw){
+    return positionModel({asset,...point,z:terrainHeight(point),yaw,scale:1});
+  }
   function movePlacement(drag, point) {
     if (point.x === drag.obj.x && point.y === drag.obj.y) return;
     const moving=chosen();
     if (!movable(moving)) return;
-    const z=moving.length===1 ? snappedZ({...drag.obj,...point}) : drag.obj.z;
-    if (!Number.isFinite(z)) return;
-    const next=poiEdit.relocate(moving,drag.obj,{...point,z});
+    drag.startYaw??=drag.obj.yaw;
+    const next=moving.length===1?[positionModel({...drag.obj,...point,yaw:drag.startYaw})]:
+      poiEdit.relocate(moving,drag.obj,point);
+    if (!Number.isFinite(next[0].z)) return;
+    drag.contact=contacts.get(next[0]);
     if (!next.every(inside)) return;
     if (!drag.moved) remember("move");
     drag.moved = true;
@@ -195,8 +216,7 @@
     if (!active || !hover || !inside(hover)) return null;
     const point = active===STREET ? roadPoint(hover) : snap(hover);
     if (active !== STREET) {
-      const ghost={asset:active,...point,z:terrainHeight(point),yaw:heldYaw,scale:1};
-      ghost.z=snappedZ(ghost);
+      const ghost=newPlacement(active,point,heldYaw);
       return Number.isFinite(ghost.z) ? ghost : null;
     }
     const road = streetBetween(streetStart || point, point);
@@ -210,9 +230,9 @@
     const snapped = active===STREET ? roadPoint(point) : snap(point);
     if (active !== STREET) {
       if (room && byId.get(active)?.category==="Buildings") return status("Exit Interior to place buildings");
-      const z=snappedZ({asset:active,...snapped,z:terrainHeight(snapped),yaw:heldYaw,scale:1});
-      if (!Number.isFinite(z)) return status("Choose a reachable interior floor");
-      add(active, snapped, {z, yaw: heldYaw, scale: 1});
+      const model=newPlacement(active,snapped,heldYaw);
+      if (!Number.isFinite(model.z)) return status("Choose a reachable interior floor");
+      add(active, {x:model.x,y:model.y}, model);
       return;
     }
     if (!$("road-width").reportValidity())return;
@@ -763,9 +783,11 @@
   }
   function drawAids(objects,ghost) {
     if (!drafting || !isArchitect())return;
+    const focus=handleDrag?.preview.get(selected)??(selected?objects.find(o=>o.id===selected):null);
     drafting.paint({scene,view:in3d?view:null,objects,ghost,
+      dimensions:construction?.().dims,contact:contacts.get(ghost??focus)??gesture?.contact??gesture3d?.contact,
       blocked:walking || !$("sculpt-bar").hidden,
-      selected:handleDrag?.preview.get(selected)??(selected?objects.find(o=>o.id===selected):null),
+      selected:focus,
       clearance:spawns.guides() && selection.size<=1,
       project:p=>in3d?view.project(p):toScreen(p.x,p.y)});
   }
@@ -895,7 +917,9 @@
   };
   canvas.onlostpointercapture = () => {
     if (gesture?.moved) { properties(); queueSave(); }
+    const clear=gesture?.contact;
     gesture = null;
+    if(clear)draw();
   };
   canvas.onpointerleave = () => { hover = null; $("coords").textContent = ""; draw(); };
   canvas.oncontextmenu = e => e.preventDefault();
@@ -963,7 +987,9 @@
   canvas3d.onlostpointercapture = () => {
     if (walking) walking.drag=false;
     if (gesture3d?.moved) { properties(); queueSave(); }
+    const clear=gesture3d?.contact;
     gesture3d = null;
+    if(clear)draw();
   };
   canvas3d.onpointerleave = () => { hover = null; $("coords").textContent = ""; draw(); };
   canvas3d.oncontextmenu = e => e.preventDefault();
@@ -1889,9 +1915,8 @@
         if (!p) return;
         const dx=p.x-d.start.x, dy=p.y-d.start.y;
         const point=fine ? {x:obj.x+dx*.1,y:obj.y+dy*.1} : snap({x:obj.x+dx,y:obj.y+dy});
-        const z=items.length===1 ? snappedZ({...obj,...point}) : obj.z;
-        if (!Number.isFinite(z)) return;
-        next=poiEdit.relocate(items,obj,{...point,z});
+        next=items.length===1?[positionModel({...obj,...point},!fine)]:poiEdit.relocate(items,obj,point);
+        if (!Number.isFinite(next[0].z)) return;
       } else if (key==="scale") {
         next=[{...obj,scale:clamp(obj.scale+amount,.01,100)}];
       } else if (key==="yaw") {
@@ -2361,9 +2386,7 @@
     const point=id && (in3d?pickGround(x,y):toWorld(x,y));
     dropPreview=null;
     if (point && inside(point) && !(room && byId.get(id)?.category==="Buildings")) {
-      const obj={asset:id,...snap(point),scale:1,yaw:active===id?heldYaw:0};
-      obj.z=terrainHeight(obj);
-      obj.z=snappedZ(obj);
+      const obj=newPlacement(id,snap(point),active===id?heldYaw:0);
       if (Number.isFinite(obj.z)) dropPreview=obj;
     }
     draw();
@@ -2380,6 +2403,22 @@
       drafting.stop(); cancelPlacement(); active=streetStart=null;heldYaw=0;
       add(id,{x:obj.x,y:obj.y},obj);
       library();hint();
+    }
+  });
+  construction=setupConstruction({
+    assets:byId,height:terrainHeight,snap,inside,draw,movable,insert,title:titleOf,
+    state(){
+      if(walking||handleDrag||gesture?.obj||gesture3d?.obj||!$("sculpt-bar").hidden){
+        status("Finish walking, dragging or sculpting first.");return;
+      }
+      drafting.stop();
+      return {scene,items:chosen(),primary:primary(),asset:active||primary()?.asset,visible:scene.objects.filter(isVisible),owner:room};
+    },
+    apply(next){
+      const original=chosen();
+      if(!movable(original)||original.length!==next.length||next.some((o,i)=>o.id!==original[i].id))
+        return status("The selection changed. Reopen Construct.");
+      commit("Construction",()=>original.forEach((o,i)=>Object.assign(o,next[i])),[...selection],selected);
     }
   });
   drafting=poiDraft.setup({
@@ -2455,7 +2494,7 @@
     menu.hidden=layout==="classic";
     menu.open=false;
     $("project-actions").replaceChildren(...projectActions);
-    if (!menu.hidden) for (const id of ["new","open","stock-open","poi-open","access-open","save-pois-open","forget-game-current"])
+    if (!menu.hidden) for (const id of ["new","open","stock-open","poi-open","access-open","world-open","save-pois-open","forget-game-current"])
       menu.querySelector("div").append($(id));
     document.body.dataset.layout=layout;
     document.body.classList.remove("scene-closed");

@@ -6,7 +6,11 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.20.0** · [Prefab workshop](#prefab-workshop) lets you assemble a café terrace, supply pallet, furnished garage, service bay or checkpoint. Preview a group in 3D, fill a row or grid and transfer your library between projects and computers.
+**New in v0.22.0** · [Modular construction](#modular-construction) adds fitted fences and walls, magnetic placement, alignment, custom pivots and a surface picker. Explore [Dusthaven Service Station](examples/Dusthaven%20Service%20Station.uts-poi.json) or build your own workshop yard.
+
+[World Architect](#world-architect) maps a saved world, reveals both tunnel destinations and shows which POIs are excluded from the next draw. Save Finder recognizes uppercase road names after tunnel crossings.
+
+[Prefab workshop](#prefab-workshop) lets you assemble a café terrace, supply pallet, furnished garage, service bay or checkpoint. Preview a group in 3D, fill a row or grid and transfer your library between projects and computers.
 
 **[Illustrated Prefab Workshop guide v0.20.0](https://21baronth.github.io/utspoicreator/docs/Prefab-Workshop-0.20.0.html)** · Download Courtyard Sets and the finished Courtyard Stop project. Follow the screenshots from the first placement to the in-game test.
 
@@ -29,6 +33,24 @@ Open the [online editor](https://21baronth.github.io/utspoicreator/) and choose 
 Chrome and Edge can remember your PAK or folder. If your browser asks again, click **Reconnect saved game files** and choose **Allow on every visit** when offered. **Forget saved PAK** clears the saved selection. Browsers without persistent file pickers continue to use manual import.
 
 The online editor downloads the playable PAK through your browser. With the game closed, move it to `UnderTheSandREDUX/Content/Paks` beside the stock PAK.
+
+## Modular construction
+
+Open **Build → Construct** in Architect. Each preview stays separate from your project until you apply it. **Ctrl+Z** undoes the entire operation. Panels are ordinary stock props, so you can ungroup them, edit individual pieces or save a finished assembly in [Prefabs](#prefab-workshop).
+
+### Build a gated yard
+
+1. Start on an empty lot or select a building. Under **Fences & walls**, choose a panel. Click the plan to mark a path, use **Trace lot** for an inset perimeter or **Enclose selection** to leave clearance around a building.
+2. Drag corners, right-click a point to remove it or enter exact X and Y coordinates. Hold Shift on the plan to bypass grid snapping. Wheel to zoom and right-drag to pan.
+3. Choose a side under **Opening**. Set the gap to 6 m and the center to 50% for a driveway. The mint line marks empty space. The tool fits panels along their long axis and leaves room for the gap.
+4. Inspect the **3D** preview. **Follow terrain** samples each panel at its center. Turn it off for one level run at the first point. Check steep slopes, angled corners and irregular meshes for gaps or overlap. Use **Build panels** when ready. Each build supports up to 100 points and 500 panels.
+
+### Position models precisely
+
+- **Magnet** catches nearby edges and corners when placing or dragging one model. Under **Viewport snapping & dimensions**, set the capture range, optionally match the nearest quarter turn relative to the neighbor, or enable live size and angle labels. These settings affect the main viewport immediately.
+- **Align** matches a reference edge, center or rotation. For equal gaps or equal center spacing, select at least three separate models or groups. The two outer positions stay fixed. Spawners move as points and selected groups stay together.
+- **Pivot** rotates the selection around its center, the primary model's pivot, a corner or an edge midpoint. Click the plan or type coordinates to use a custom pivot.
+- **Surfaces** places the bottom of the selection on terrain or a chosen model. Select the items to move, then choose a support and click where their center should go. Pick a height and inspect the result in 3D. The list includes undersides. Heights use the preview mesh where available and the bounding box top otherwise. Check the fit in game with **F6** on Windows.
 
 ## Prefab workshop
 
@@ -287,6 +309,16 @@ On a **45 × 60 m desert plane without openings**, select a road and choose **Gr
 - Use **Terrain** to inspect entrances, paint openings, fill cells or undo brush strokes. These edits are saved in the project and previewed in 2D and 3D. Freehand cuts cannot yet be cooked for the game. **Restore original openings** returns to the template mask. Stock world tiles remain read-only.
 - Choose **Nuclear plant** for an industrial site sized to the current map. The generator looks for a clear parcel and adjusts the tower count, service buildings and equipment. Dense sites include perimeter fences with access gates.
 - Select **Power pole network**, **Train tracks & sidings** or both alongside a scenario. Choose **Infrastructure only** to extend an existing map. Power poles follow a consistent side of roads, the plant aisle, tracks or an empty map perimeter. Straight, clear runs get overhead wires when the matching stock meshes are available. Rail uses gently graded straight runs and adds passing loops where space allows. These are editable scenery meshes. They do not simulate train traffic or electricity.
+
+## World Architect
+
+1. Choose **Project → World Architect → Choose game save**. A saved world opens without a custom PAK. If you already loaded both files, choose **World Architect** inside Save Finder.
+2. Choose a tunnel to see its destination biome. **From** switches between your saved position and the map entry. Click any road, shop or numbered POI or use **Destination**. Gold marks the route. Numbers inside circles are PLACE IDs. The # number in the inspector identifies the road slot.
+3. **Focus route** fits the selected drive. Distances follow connected chunk centers, spaced 756 m apart. The saved start includes an estimated offset to the nearest center. Tunnel names describe directions at the fork. The game selects the next layout after you cross.
+4. Select a POI and open it in Save Finder. Choose a matching custom PAK to queue replacements. The survey reflects the save on disk, before queued edits. **Next map** lists POIs excluded by the save. With a PAK, it estimates the chance of a particular assignment anywhere on the next map assuming an even shuffle, the stock templates and More Places off. It cannot predict the next layout or guarantee that you will pass a particular stop.
+5. **Save map** exports the visible route as a PNG. **Save survey** downloads a JSON report including the player position, links between chunks, tunnel destinations and POI history. It cannot be loaded as a game save. Review coordinates before sharing.
+
+In later biomes, uppercase map identifiers resolve against the stock catalog without altering saved names. When no road sample lies within 40–160 m, the editor may suggest an **estimated terrain start**. It checks nearby ground heights, openings and static prop positions. This cannot detect every obstruction. Inspect the area in game. For an F6 vehicle on these roads, use a named drive start or a planned path endpoint.
 
 ## Find and assign custom POIs in a save
 

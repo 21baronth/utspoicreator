@@ -8,7 +8,7 @@ from pathlib import PurePath
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from PakKit import CookedBlueprint, disk_string, pack, read_base_assets, unpack
-from cooked_properties import property_list
+from cooked_properties import name_at, property_list
 from playable_pak import CONTENT, read_manifest, payload_at
 from stock_reader import exports
 
@@ -135,7 +135,7 @@ def save_transform(name, point, quat, scale=(1, 1, 1)):
     return save_struct(name, "Transform", pose)
 
 
-def read_world(data):
+def read_world(data, *, metadata=None):
     if data[:4] != b"GVAS" or len(data) > 64 * 1024 * 1024:
         raise ValueError("Choose an UNDER the SAND game save (.sav).")
     start = data.find(SAVE_CLASS, 0, 8192)
@@ -146,6 +146,8 @@ def read_world(data):
     if not world:
         raise ValueError("Generate a world and save it in the game first.")
     state, _ = fields(data, world.value, world.end)
+    if metadata is not None:
+        metadata.update(state)
     template = text_value(data, field(state, "ShablonName", "NameProperty"))
     chunks = field(state, "Chunks", "ArrayProperty", "StructProperty")
     (count,) = unpack("i", data, chunks.value)
@@ -194,7 +196,7 @@ def available_places(pak):
     return [row["slot"] for row in pak_places(pak)]
 
 
-def template_headings(stock, template):
+def template_headings(stock, template, *, roles=None):
     if not re.fullmatch(r"SHABLON_\d{2}", template):
         return []
     stem = CONTENT + "_MAPS/LevelShablons/" + template
@@ -220,13 +222,19 @@ def template_headings(stock, template):
         root = prop_values(actor["RootComponent"][0])
         cube = prop_values(actor["Cube"][0])
         location = root.get("RelativeLocation", (0, 0, 0))[:2]
+        if roles is not None:
+            body = payload_at(package, row[0])
+            props, _ = property_list(package, body)
+            kind = props.get("ChunkType")
+            roles[location] = name_at(package, body, kind.value) if kind else "ROAD"
         rotation = root.get("RelativeRotation", (0, 0, 0))[1] + cube.get("RelativeRotation", (0, 0, 0))[1]
         result.append((location, rotation))
     return result
 
 
-def chunk_yaws(stock, template, chunks):
-    headings = template_headings(stock, template)
+def chunk_yaws(stock, template, chunks, *, roles=None):
+    kinds = {} if roles is not None else None
+    headings = template_headings(stock, template, roles=kinds)
     if not headings:
         return {}
     result = {}
@@ -235,16 +243,16 @@ def chunk_yaws(stock, template, chunks):
         closest, yaw = min(headings, key=lambda item: math.dist(item[0], location))
         if math.dist(closest, location) <= 5:
             result[chunk["slot"]] = yaw + 180 * chunk["flip"]
+            if roles is not None:
+                roles[chunk["slot"]] = kinds[closest]
     return result
 
 
-def road_routes(chunks, hero, yaws):
-    if hero is None:
-        return {}
+def road_grid(chunks, yaws):
     origin = chunks[0]["location"]
     grid = {}
     for chunk in chunks:
-        kind = re.split(r"_Biom", chunk["road"], maxsplit=1)[0]
+        kind = chunk["road"].upper().split("_BIOM", 1)[0]
         if kind not in PORTS or chunk["slot"] not in yaws:
             continue
         location = chunk["location"][:2]
@@ -253,7 +261,19 @@ def road_routes(chunks, hero, yaws):
                  for x, y in PORTS[kind]}
         cell = tuple(round((value - start) / TILE) for value, start in zip(location, origin))
         grid[cell] = (chunk, ports)
-    if not grid:
+    return grid
+
+
+def neighbors(grid, cell):
+    for dx, dy in grid[cell][1]:
+        neighbor = (cell[0] + dx, cell[1] + dy)
+        if neighbor in grid and (-dx, -dy) in grid[neighbor][1]:
+            yield neighbor
+
+
+def road_routes(chunks, hero, yaws):
+    grid = road_grid(chunks, yaws)
+    if not grid or hero is None:
         return {}
     start = min(grid, key=lambda cell: math.dist(hero[:2], grid[cell][0]["location"][:2]))
     offset = math.dist(hero[:2], grid[start][0]["location"][:2])
@@ -266,9 +286,8 @@ def road_routes(chunks, hero, yaws):
         if cell in visited:
             continue
         visited[cell] = (distance, previous)
-        for dx, dy in grid[cell][1]:
-            neighbor = (cell[0] + dx, cell[1] + dy)
-            if neighbor in grid and neighbor not in visited and (-dx, -dy) in grid[neighbor][1]:
+        for neighbor in neighbors(grid, cell):
+            if neighbor not in visited:
                 heapq.heappush(queue, (distance + TILE, neighbor, cell))
     result = {}
     for cell, (distance, _) in visited.items():
@@ -306,7 +325,7 @@ def road_instructions(route, anchor):
             instruction = f"{maneuver} toward {following['road']} ({heading})"
         steps.append({**point, "instruction": instruction})
     approach = None
-    if anchor and len(route) >= 2 and route[-1]["road"].startswith("ROAD_"):
+    if anchor and len(route) >= 2 and route[-1]["road"].upper().startswith("ROAD_"):
         last, prior = route[-1], route[-2]
         dx, dy = last["x"] - prior["x"], last["y"] - prior["y"]
         length = math.hypot(dx, dy)
@@ -339,26 +358,60 @@ def roadside_start(tile, *, with_heading=False):
     return best if with_heading else best[:4]
 
 
+def terrain_walk_start(tile):
+    """Estimate an on-foot approach when a road has no usable spline data."""
+    ground = tile.get("ground")
+    if not ground:
+        return None
+    x, y, z, angle = tile["anchors"][0]
+    # Outside a centered 45 x 60 m lot even at a corner. Prefer the approach
+    # facing the road. Reject holes, large steps, cliffs and nearby props.
+    for offset in (0, 20, -20, 40, -40, 60, -60, 90, -90):
+        direction = math.radians(angle+offset)
+        for distance in (44, 50, 56, 64):
+            u = round(x + distance*math.cos(direction))
+            v = round(y + distance*math.sin(direction))
+            if max(abs(u), abs(v)) > 368:
+                continue
+            if any(math.hypot(u-m[1], v-m[2]) < 12*max(1, abs(m[5]), abs(m[6])) for m in tile["meshes"]):
+                continue
+            heights = [ground(u+i,v+j) for i in range(-2,3) for j in range(-2,3)]
+            if any(h is None or not math.isfinite(h) for h in heights):
+                continue
+            if max(heights)-min(heights) <= .55 and abs(heights[12]-z) < 4:
+                return math.hypot(u-x,v-y), u, v, max(heights), None
+    return None
+
+
 def poi_anchors(stock, chunks, yaws, *, precise=False):
     from build_stock_tiles import read_tile
 
-    roads = {chunk["road"] for chunk in chunks if chunk["slot"] in yaws}
-    data = read_base_assets(stock, {}, select=lambda key: key.rsplit("/", 1)[-1].rsplit(".", 1)[0] in roads
+    # Tunnel transitions save ROAD_BIOM3_... while stock packages use ROAD_Biom3_...
+    # Preserve the serialized name and only normalize lookup keys.
+    roads = {chunk["road"].casefold() for chunk in chunks if chunk["slot"] in yaws}
+    data = read_base_assets(stock, {}, select=lambda key: key.rsplit("/", 1)[-1].rsplit(".", 1)[0].casefold() in roads
                             and key.endswith((".umap", ".uexp")))
     anchors = {}
     for road in roads:
-        headers = [key for key in data if key.endswith("/" + road + ".umap")]
+        headers = [key for key in data if key.casefold().endswith("/" + road + ".umap")]
         if len(headers) != 1 or headers[0][:-5] + ".uexp" not in data:
             continue
         name = headers[0]
-        tile = read_tile(CookedBlueprint(data[name], data[name[:-5] + ".uexp"]), name, {}, {})
-        if tile and len(tile["anchors"]) == 1:
-            anchors[road] = (*tile["anchors"][0], tile["origin"], roadside_start(tile, with_heading=True))
+        tile = read_tile(CookedBlueprint(data[name], data[name[:-5] + ".uexp"]), name, {}, {},
+                         probe_ground=not precise)
+        if tile and len({tuple(a) for a in tile["anchors"]}) == 1:
+            start = None if precise else roadside_start(tile, with_heading=True)
+            estimated = False
+            if not precise and not start:
+                start = terrain_walk_start(tile)
+                estimated = bool(start)
+            anchors[road] = (*tile["anchors"][0], tile["origin"], start, estimated)
     result = {}
     for chunk in chunks:
-        if chunk["road"] not in anchors or chunk["slot"] not in yaws:
+        key = chunk["road"].casefold()
+        if key not in anchors or chunk["slot"] not in yaws:
             continue
-        x, y, z, heading, origin, start = anchors[chunk["road"]]
+        x, y, z, heading, origin, start, estimated = anchors[key]
         yaw = math.radians(yaws[chunk["slot"]])
         c, s = math.cos(yaw), math.sin(yaw)
         origin_x, origin_y, origin_z = chunk["location"]
@@ -375,6 +428,8 @@ def poi_anchors(stock, chunks, yaws, *, precise=False):
             px, py = world(u, v)
             anchor["onFoot"] = {"x": px, "y": py, "z": origin_z/100 + z + 1.65,
                                 "yaw": math.atan2(ay-py, ax-px), "distance": round(distance)}
+            if estimated:
+                anchor["onFoot"]["terrainEstimate"] = True
             if tangent is not None:
                 anchor["roadYaw"] = tangent + yaw
         result[chunk["slot"]] = anchor
@@ -398,13 +453,60 @@ def inspect_save(data, stock):
     return sorted(slots, key=lambda row: (row["distance"] is None, row["distance"] or 0, row["slot"]))
 
 
+def inspect_world(data, stock):
+    """Read-only survey. Tunnel directions come from template actors, not randomized END map suffixes."""
+    state, roles = {}, {}
+    template, chunks, hero, history = read_world(data, metadata=state)
+    yaws = chunk_yaws(stock, template, chunks, roles=roles)
+    grid = road_grid(chunks, yaws)
+    links = {row["slot"]: sorted(grid[n][0]["slot"] for n in neighbors(grid, cell))
+             for cell, (row, _) in grid.items()}
+
+    def strings(tag):
+        if not tag:
+            return []
+        if tag.end-tag.value < 4:
+            raise ValueError("Invalid saved world list.")
+        count, = unpack("i", data, tag.value)
+        if not 0 <= count <= 256:
+            raise ValueError("Invalid saved world list length.")
+        at, result = tag.value+4, []
+        for _ in range(count):
+            name, at = fstring(data, at, tag.end)
+            result.append(name)
+        if at != tag.end:
+            raise ValueError("Unexpected saved world list data.")
+        return result
+
+    biome = field(state, "BiomeName", "StrProperty", optional=True)
+    loop = field(state, "WorldLoopNumber_Current", "IntProperty", optional=True)
+    exits = strings(field(state, "EndsToGo", "ArrayProperty", "StrProperty", optional=True))
+    if loop and loop.end-loop.value != 4:
+        raise ValueError("Invalid world loop counter.")
+    survey = []
+    for chunk in chunks:
+        i = chunk["slot"]
+        role = roles.get(i, "UNKNOWN")
+        entry = dict(road_point(chunk), slot=i, role=role, place=chunk["place"],
+                     flip=chunk["flip"], yaw=yaws.get(i), links=links.get(i, []))
+        if role in ("ENDF", "ENDL", "ENDR"):
+            index = ("ENDF", "ENDL", "ENDR").index(role)
+            entry["direction"] = ("Forward", "Left", "Right")[index]
+            entry["destination"] = exits[index] if index < len(exits) else None
+        survey.append(entry)
+    return dict(template=template, biome=text_value(data, biome) if biome else None,
+                loop=unpack("i",data,loop.value)[0] if loop else 0,
+                excluded=strings(history) if history else None, chunks=survey,
+                player={"x":round(hero[0]/100),"y":round(hero[1]/100)} if hero else None)
+
+
 def inspect_with_pak(data, stock, pak):
     slots = inspect_save(data, stock)
     maps = pak_places(pak)
     available = {row["slot"] for row in maps}
     missing = sorted({row["place"] for row in slots if int(row["place"][-2:]) >= 23} - available)
     template, _, hero, _ = read_world(data)
-    return {"maps": maps, "slots": slots, "missing": missing, "world": template,
+    return {"maps": maps, "slots": slots, "missing": missing, "world": template, "atlas": inspect_world(data,stock),
             "player": {"x": round(hero[0]/100), "y": round(hero[1]/100)} if hero else None}
 
 
@@ -569,6 +671,8 @@ def prepare_playtest(data, stock, pak, save_name, pak_name, place, assignments=(
         if (anchor := checkpoint["anchor"]) is not None:
             lines.append(f"POI attachment X {anchor['x']} m, Y {anchor['y']} m.")
         if start and checkpoint is primary:
+            if start.get("terrainEstimate"):
+                lines.append("Estimated terrain start. Check for obstacles and uneven ground before moving.")
             lines.extend([f"On-foot start X {start['x']:.1f} m, Y {start['y']:.1f} m. Walk toward the POI.", ""])
             continue
         if checkpoint["distance"] is None:

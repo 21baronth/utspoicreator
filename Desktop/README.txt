@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.20.0
+Baron's POI Creator - Under the Sand Edition 0.22.0
 Community Windows release
 
 Requirements
@@ -14,6 +14,20 @@ Getting started
    Later launches use the local cache. The editor works offline after setup.
 4. Use Open project and Save project for .uts-poi.json files.
 5. Try examples/Roadside Diner.uts-poi.json and press F6.
+
+Modular construction
+1. Open examples/Dusthaven Service Station.uts-poi.json. The workshop
+   has a 6 m gate and the rest stop has a three-sided brick wall.
+2. On a new site, open Build → Construct. Draw a path or use Trace lot.
+   Drag corners or enter X and Y. Choose a side under Opening to leave
+   a gap. Inspect the 3D preview and choose Build panels. Ctrl+Z undoes
+   the entire run. Ungroup to adjust panels separately.
+3. Select models first to use Align, Pivot or Surfaces. Choose three
+   separate groups for equal gaps. Click the plan to set a custom pivot
+   or sample a support at the selection center. Check for undersides,
+   overhangs, slopes and angled joints in 3D and with F6.
+4. Toggle Magnet to join one model to a nearby edge or corner. Adjust
+   the capture range and turn on live dimensions under Construct.
 
 Prefab workshop
 1. Open Build → Prefabs. Choose Café terrace or select objects before
@@ -275,6 +289,19 @@ placement to review it. Stock terrain and openings copy over.
 With the game closed, copy the generated file beside the stock PAK in
 UnderTheSandREDUX\Content\Paks. Keep the existing project names if re-exporting
 an installed named PAK. Older PAKs require the original project order.
+
+World Architect
+Choose Project → World Architect and open a game save. The road survey
+works without a custom PAK. Click a tunnel to see the destination biome
+and stops along the way. Choose Map entry or Saved position for the route.
+Save map writes a PNG. Save survey exports a read-only JSON report with
+the saved player coordinates, road assignments and tunnel destinations.
+Use a custom PAK in Save Finder for estimates of the next POI draw.
+
+Road IDs after a tunnel can be uppercase. The editor preserves these IDs.
+If road samples are missing or distant, a start may use estimated ground
+height. Verify clearances in game. For driving on these maps choose a
+saved vehicle start or an endpoint of a planned route.
 
 Find POIs in a Save
 Choose a saved game and matching custom PAK, or open the finder from the

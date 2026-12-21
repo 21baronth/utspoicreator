@@ -1,0 +1,80 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+global.window=global;
+require("../project.js");
+const C=eval(fs.readFileSync(require.resolve("../construction.js"),"utf8")+"\npoiConstruction");
+const close=(a,b)=>assert(Math.abs(a-b)<1e-6,a+" differs from "+b);
+const panel={id:"wall",bounds:[[-10,10],[-400,0],[-25,175]]};
+const cube={id:"cube",bounds:[[-50,50],[-50,50],[0,100]]};
+const assets=new Map([[panel.id,panel],[cube.id,cube]]);
+const row=(id,x,y=0)=>({id,asset:"cube",x,y,z:0,scale:1,yaw:0});
+const a=row("a",0),b=row("b",1.09,.06),c=row("c",9);
+const corner=C.magnet(b,[a],assets,.2,false);
+assert.equal(corner.kind,"Corner");
+close(corner.obj.x,1);close(corner.obj.y,0);
+assert.equal(C.magnet({...b,y:.45},[a],assets,.2,false).kind,"Edge");
+assert.equal(C.magnet(b,[b,{...a,hidden:true},{...a,z:4},c],assets,.2,false),null);
+const rotated=C.rotate([a,b],a,35);
+const match=C.magnet({...rotated[1],yaw:31},[rotated[0]],assets,.3,true);
+close(match.obj.yaw,35);
+close(C.dist(match.obj,a),1);
+const group=[{...a,group:"pair"}, {...row("side",2),group:"pair"},row("child",3,1)];
+group[2].owner="side";
+const items=[...group,{...b,scaleX:2,x:5},c];
+const snapshot=JSON.stringify(items);
+const gaps=C.align(items,c,assets,"x","gaps");
+close(gaps[3].x,6);
+close(C.align(items,c,assets,"x","centers")[3].x,5.25);
+const aligned=C.align(items,c,assets,"x","max");
+close(aligned[0].x,6);close(aligned[1].x,8);close(aligned[2].x,9);
+close(C.align(items,c,assets,"z","max")[3].z,0);
+assert.equal(JSON.stringify(items),snapshot);
+assert.throws(()=>C.align(group,a,assets,"y","min"),/separate/);
+const pivot=C.rotate(group,{x:1,y:1},90);
+close(pivot[0].x,2);close(pivot[0].y,0);close(pivot[1].y,2);
+assert.equal(pivot[2].owner,"side");
+assets.set("spawn",{kind:"actor"});
+const spawn={...row("loot",.1),asset:"spawn",owner:"a"};
+const moved=C.align([a,spawn,c],c,assets,"x","min");
+close(moved[1].x,9.1);
+assert.equal(moved[1].owner,a.id);
+assert.equal(C.magnet(spawn,[a],assets,1,true),null);
+const pts=[a,row("end",12),row("far",12,8),row("last",0,8)];
+const opt={closed:true,lift:.2,follow:true,gate:0,width:4,position:50};
+const yard=C.panels(panel,pts,opt,p=>p.x);
+close(C.dist(...yard.gate),4);
+close(C.bounds([yard.items[0]],assets).x[1],4);
+close(C.bounds([yard.items[1]],assets).x[0],8);
+close(C.bounds([yard.items[1]],assets).x[1],12.1);
+close(C.bounds([yard.items[2]],assets).y[0],.1);
+for(const o of yard.items){
+  const box=C.box(o,assets);
+  close(box.z[0],box.center.x+.2);close(box.width,.2);
+}
+const run=C.panels(panel,pts.slice(0,2),{lift:0,flip:true},()=>0);
+assert.equal(run.items.length,3);
+close(C.bounds(run.items,assets).x[0],0);
+close(C.bounds(run.items,assets).x[1],12);
+assert.throws(()=>C.panels(panel,pts,{...opt,width:12},()=>0),/opening/);
+assert.throws(()=>C.panels(panel,[a,a],{lift:0},()=>0),/10 cm/);
+assert.throws(()=>C.panels(panel,[a,row("long",2500)],{lift:0},()=>0),/500/);
+assert.deepEqual(C.levels(a,assets,a),[1]);
+assert.deepEqual(C.levels(a,assets,c),[]);
+const packed=coords=>Buffer.from(new Uint16Array(coords).buffer).toString("base64");
+global.poiMeshes={aliases:{},meshes:{cube:[[-.5,-.5,0],[.5,.5,.5],
+  packed([0,0,1,2,0,1,1,2,1,0,0,2,2,0,2,1,2,2]),packed([0,1,2,0,3,4,5,0])]}};
+assert.deepEqual(C.levels({...a,z:1,scaleZ:2,yaw:90},assets,a),[3,2]);
+assert.deepEqual(C.levels(a,assets,{x:.45,y:.4}),[]);
+const example=poiProject.parse(fs.readFileSync(path.join(__dirname,"../examples/Dusthaven Service Station.uts-poi.json"),"utf8"));
+assert.equal(example.objects.filter(o=>o.group==="yard").length,30);
+if(process.argv[2]){
+  require(path.resolve(process.argv[2],"catalog.js"));
+  const stock=new Map(stockCatalog.assets.map(a=>[a.id,a]));
+  for(const o of example.objects){
+    if(o.asset===poiProject.street)continue;
+    assert(stock.has(o.asset),o.asset);
+    const box=C.box(o,stock);
+    if(box)assert(box.corners.every(p=>Math.abs(p.x)<=22.5&&Math.abs(p.y)<=30));
+    if(o.group==="yard"&&box.center.x<5.5)assert(box.corners.every(p=>p.y<=10.00001||p.y>=15.99999));
+  }
+}
+console.log("Construction geometry, grouped edits, supports and Dusthaven passed.");
