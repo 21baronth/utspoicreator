@@ -892,6 +892,24 @@ body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;c
 #kit-list button:hover{border-color:var(--muted)}
 #kit-list button[aria-pressed=true],#kit-dialog .kit-head button[aria-pressed=true]{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--panel));color:var(--green)}
 #kit-list small,.kit-foot small{display:block;margin-top:3px}
+#kit-list button{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 9px;align-items:center}
+#kit-list canvas{width:52px;height:52px;grid-row:span 2;border-radius:5px;background:#10283b}
+#kit-list small{font-size:11px;color:var(--muted)}
+.kit-tool{padding:8px 0;border-top:1px solid var(--line)}
+.kit-tool>summary{color:var(--gold);font-weight:600;cursor:pointer}
+.kit-tool>button{width:100%;margin:6px 0}
+.kit-tool small,#kit-link-note{display:block;margin:6px 0;color:var(--muted);line-height:1.35}
+#kit-linked{margin:10px 0;padding:9px 9px 1px;border:1px solid var(--green);border-radius:6px;color:var(--green)}
+#kit-linked .kit-row{margin-top:6px}
+#kit-linked button{flex:1}
+.kit-part{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:5px 0;font-size:12px;overflow-wrap:anywhere}
+#kit-dialog .kit-part button{padding:4px 8px}
+#kit-mark[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+#kit-editbar{margin-bottom:12px}
+.kit-options.review>:not(#kit-linked,#kit-changes,#kit-check){display:none}
+#kit-changes{line-height:1.5;color:var(--muted)}
+#kit-changes strong{color:var(--text)}
+#kit-diff>div{margin:7px 0;padding:8px;border-left:2px solid var(--green);background:color-mix(in srgb,var(--green) 8%,transparent)}
 .kit-preview{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
 #kit-label{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #kit-map,#kit-3d{width:100%;height:100%;display:block;min-height:0;min-width:0;touch-action:none}
@@ -995,3 +1013,33 @@ body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;c
   #build-dialog .pak-head,#build-dialog .pak-bottom,#build-options,#build-preview{padding:8px}
   #build-options>div{gap:6px}
 }
+
+/* Interior Designer */
+#room-studio{width:min(1100px,96vw);padding:18px;max-height:96dvh}
+#room-studio [hidden]{display:none!important}
+.room-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.room-head div{margin-right:auto}
+.room-head small{color:var(--gold);letter-spacing:.14em;text-transform:uppercase}
+.room-head h2{font:600 22px Georgia,serif}
+.room-layout{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:18px;height:clamp(340px,69dvh,670px)}
+.room-sheet{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;min-width:0}
+#room-plan{border-radius:6px;cursor:crosshair;min-height:0}
+.room-key{display:flex;gap:6px 15px;flex-wrap:wrap;font-size:11px}
+.room-key span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:#427670}
+.room-key span:nth-child(2):before{background:#c08442}
+.room-key span:nth-child(3):before{background:#90a3ba}
+.room-key span:nth-child(4):before{background:#f5d488}
+.room-key span:nth-child(5):before{background:#fa7869}
+.room-tools{display:flex;flex-direction:column;gap:12px;overflow:auto;padding:1px 5px 1px 1px;font-size:13px}
+.room-tools label{display:grid;gap:4px;color:var(--muted);font-size:12px}
+.room-tools select{min-width:0;width:100%;color:var(--text);font-size:13px}
+#room-size{font-size:16px;color:var(--gold)}
+#room-access{background:var(--bg);padding:10px;border-left:3px solid currentColor;color:var(--green)}
+#room-access.conflict{color:#fa8b7d}
+#room-access button{display:block;margin-top:6px;padding:4px;width:100%}
+#room-add{margin-top:auto;position:sticky;bottom:0}
+#room-report{font-size:12px;line-height:1.65}
+#mode-bar:not([hidden]){max-width:calc(100% - 16px);flex-wrap:wrap;gap:6px}
+#mode-bar select{padding:3px}
+#room-cut{width:100px;padding:0;accent-color:var(--gold)}
+@media(max-height:710px){.room-tools{gap:7px}.room-layout{height:calc(95dvh - 105px)}}

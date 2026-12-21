@@ -31,7 +31,7 @@
   };
 
   // Two-sided Möller–Trumbore test, called only after the bounds test.
-  function meshHit({points,triangles},origin,dir,exit,limit,scaleZ) {
+  function meshHit({points,triangles},origin,dir,exit,limit,scaleZ,base) {
     let best=Infinity;
     for (const [ia,ib,ic] of triangles) {
       const a=points[ia],edge1=sub(points[ib],a),edge2=sub(points[ic],a);
@@ -43,7 +43,8 @@
       const q=cross(offset,edge1),v=dot(dir,q)/det;
       if (v<0 || u+v>1) continue;
       const t=dot(edge2,q)/det;
-      if (t>0 && t<=exit+1e-6 && t<best && (origin[2]+t*dir[2])*scaleZ<=limit) best=t;
+      const height=(origin[2]+t*dir[2])*scaleZ;
+      if (t>0 && t<=exit+1e-6 && t<best && height>=base && height<=limit) best=t;
     }
     return best;
   }
@@ -90,7 +91,7 @@
       uniform int mode;
       uniform bool textures, stockTexturesReady;
       uniform highp sampler2DArray stockTextures;
-      uniform float opacity, stepSize, cutHeight;
+      uniform float opacity, stepSize, cutHeight, cutBase;
       uniform vec2 halfPlane;
       out vec4 pixel;
       float grain(vec3 p) {
@@ -106,7 +107,7 @@
         return (mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y) - .5) * visible;
       }
       void main() {
-        if (localHeight > cutHeight) discard;
+        if (localHeight > cutHeight || localHeight < cutBase) discard;
         if (mode == 10 || mode == 11) {
           pixel = vec4(mode == 11 ? mix(tint,vec3(1.,.79,.44),.32) : tint, opacity);
           return;
@@ -183,14 +184,17 @@
     const attributes = ["point", "normal", "color", "roadUV"].map(key => gl.getAttribLocation(program, key));
     const uniforms = Object.fromEntries(
       ["eye","right","up","forward","translation","stretch","rotation","lens","clip","mode",
-       "opacity","cutHeight","stepSize","halfPlane","tilt","orthoSpan",
+       "opacity","cutHeight","cutBase","stepSize","halfPlane","tilt","orthoSpan",
        "textures","stockTexturesReady","stockTextures","sunDirection","ambientLight","directLight"].map(key => [key, gl.getUniformLocation(program, key)]));
     const sceneData = window.poiMeshes || {meshes: {}, aliases: {}};
     const buffers = new Map(), roadBuffers = new Map();
     const previewKey = Symbol("road preview");
     const identity = [1,0,0,0,1,0,0,0,1];
     let stockBuffers = null, terrainTile, cutaway = false;
-    const cutHeight = obj => cutaway && assets.get(obj.asset)?.category === "Buildings" ? .7 * Math.abs(poiProject.scaleOf(obj)[2]) : 1e6;
+    let slice=null;
+    const cutBase = obj => slice && slice.id===obj.id ? slice.bottom : -1e6;
+    const cutHeight = obj => slice && slice.id===obj.id ? slice.top :
+      cutaway && assets.get(obj.asset)?.category === "Buildings" ? .7 * Math.abs(poiProject.scaleOf(obj)[2]) : 1e6;
 
     const textureArray = gl.createTexture();
     const stockMaterials = window.poiMaterials;
@@ -482,7 +486,7 @@
         const geometry=poiProject.previewGeometry(obj.asset);
         const localStart=start.map((v,i)=>v/scales[i]);
         const localStep=step.map((v,i)=>v/scales[i]);
-        const at=geometry ? meshHit(geometry,localStart,localStep,exit,cutHeight(obj),scales[2]) : enter;
+        const at=geometry ? meshHit(geometry,localStart,localStep,exit,cutHeight(obj),scales[2],cutBase(obj)) : enter;
         if (!Number.isFinite(at)) continue;
         const contains=point=>{
           const relative=inverse([point.x-obj.x,point.y-obj.y,point.z-obj.z]);
@@ -506,7 +510,7 @@
       return first.obj;
     }
 
-    function renderMesh(mesh, translation, scale, rotation, mode, opacity, tilt = identity, height = 1e6) {
+    function renderMesh(mesh, translation, scale, rotation, mode, opacity, tilt = identity, height = 1e6, base = -1e6) {
       gl.uniformMatrix3fv(uniforms.tilt, false, tilt);
       gl.uniform3fv(uniforms.translation, translation);
       gl.uniform3fv(uniforms.stretch, scale);
@@ -514,6 +518,7 @@
       gl.uniform1i(uniforms.mode, mode);
       gl.uniform1f(uniforms.opacity, opacity);
       gl.uniform1f(uniforms.cutHeight, height);
+      gl.uniform1f(uniforms.cutBase, base);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
       attributes.forEach((attribute, index) => {
         gl.enableVertexAttribArray(attribute);
@@ -534,7 +539,7 @@
         mode = mode === 2 ? 11 : 10;
       }
       renderMesh(mesh, [obj.x+c*x-s*y,obj.y+s*x+c*y,obj.z+z],
-                 scale.map((v,i) => v*scales[i]), [c,s], mode, opacity, tilt, cutHeight(obj));
+                 scale.map((v,i) => v*scales[i]), [c,s], mode, opacity, tilt, cutHeight(obj)-z,cutBase(obj)-z);
     }
     function drawTile(tile,contours) {
       if (stockBuffers?.tile !== tile) {
@@ -566,7 +571,8 @@
         gl.deleteBuffer(mesh.buffer);previewMeshes.delete(shape);
       }
     }
-    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes, mirror, replay}) {
+    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes, mirror, replay,section}) {
+      slice=section;
       mirrorSign=mirror ? -1 : 1;
       cutaway = showCutaway;
       if (!canvas.clientWidth || !canvas.clientHeight || gl.isContextLost()) return;

@@ -70,9 +70,32 @@ def check(entry):
                 pick('shelf','favorites');
             """)
             assert js("cards().length===1")
+            js("""
+              [...document.querySelectorAll('button.object')].find(b=>b.textContent.includes('Diner 01')).click();
+              press('interior');true
+            """)
+            wait("el('room-studio').open && el('room-plan').width>100")
+            assert js("el('room-theme').value==='diner' && el('room-zone').options.length>0")
+            assert js("el('room-studio').scrollWidth<=el('room-studio').clientWidth+1")
+            assert js("el('room-plan').getBoundingClientRect().width>150")
+            assert js("!el('room-add').disabled")
+            js("press('room-add');press('room-close');el('room-cut').value='1.35';el('room-cut').oninput();true")
+            assert js("JSON.parse(snapshot()).objects.length>example.objects.length")
+            js("press('undo');press('interior');true")
+            assert js("snapshot()===baseline")
             js("window.kit=id=>el('kit-'+id);press('prefabs');true")
             wait("kit('dialog').open && kit('list').querySelectorAll('button').length===5")
             wait("!kit('3d').hidden && kit('3d').width>100")
+            assert js("kit('list').querySelectorAll('canvas').length===5")
+            js("""
+              press('kit-link');kit('columns').value=2;
+              kit('spin').value=7;kit('jitter').value=0.1;press('kit-reroll');
+              press('kit-center');press('kit-apply');true
+            """)
+            assert js("new Set(JSON.parse(snapshot()).objects.slice(-10).map(o=>o.kitLink.family)).size===1")
+            js("press('undo');press('prefabs');true")
+            wait("kit('dialog').open && kit('list').querySelectorAll('button').length===5")
+            assert js("snapshot()===baseline")
             js("""
               kit('columns').value=3;kit('rows').value=2;
               press('kit-turn');press('kit-center');true

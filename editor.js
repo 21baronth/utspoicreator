@@ -38,6 +38,11 @@
   const primary=()=>scene.objects.find(o=>o.id===selected);
   const house=()=>scene.objects.find(o=>o.id===room);
   let room=null, walking=null, lineMode=null, stamp=null, box=null, surface=false;
+  let stories=[],story=0,cut=1;
+  const storyLevel=()=>story ? stories[story].level : undefined;
+  const storyBase=b=>stories[story].level*poiProject.scaleOf(b)[2];
+  const storyCeiling=b=>(stories[story+1]?.level??Infinity)*poiProject.scaleOf(b)[2];
+  const roomSection=b=>({id:b.id,bottom:storyBase(b)-.18,top:Math.min(storyCeiling(b)-.15,storyBase(b)+cut)});
   let handleDrag=null, workZ=null;
   let heldYaw = 0;
   const nextYaw = yaw => (((yaw % 360) + 45 + 360) % 360);
@@ -122,7 +127,7 @@
     scene = previous.scene;
     queueSave();
     setIds(previous.selection,previous.selected);
-    if (room && (!house() || house().hidden)) leaveRoom();
+    if (room && (!house() || house().hidden || house().asset!==previousShell || house().pitch || house().roll)) leaveRoom();
     dirty = JSON.stringify(scene) !== savedScene;
     updateUndo();
     scenePanel();
@@ -183,7 +188,7 @@
   function pickGround(x,y) {
     if(view.elevation())return null;
     const tile = stockTile();
-    if (room && house()) return view.pointOnPlane(x,y,house().z);
+    if (room && house()) return view.pointOnPlane(x,y,house().z+storyBase(house()));
     if (workZ<0) return view.pointOnPlane(x,y,workZ);
     return tile ? view.pointOnTerrain(tile,x,y) : view.pointOnPlane(x,y);
   }
@@ -402,7 +407,7 @@
     $("lock").textContent=picked.some(o=>o.locked) ? "Unlock" : "Lock";
     $("reveal").disabled=!scene.objects.some(o=>o.hidden);
     $("interior").disabled=!room && byId.get(primary()?.asset)?.category!=="Buildings";
-    $("interior").title="Select a building to isolate it";
+    $("interior").title=room?"Exit Interior Designer":"Select a building to design its interior";
     $("line").title="Pick a prop in the library or scene, then mark two endpoints";
     const list=$("objects");
     const scrollTop=list.scrollTop;
@@ -411,9 +416,9 @@
     const query=normalized($("scene-filter").value);
     for (const obj of scene.objects) {
       if ((room && !inRoom(obj)) || !onFloor(obj)) continue;
-      if (query && !normalized([titleOf(obj),obj.groupName,byId.get(obj.asset)?.category,
+      if (query && !normalized([titleOf(obj),obj.groupName,obj.kitLink?"linked":"",...(obj.modules??[]),byId.get(obj.asset)?.category,
         obj.hidden?"hidden":"",obj.locked?"locked":""].join(" ")).includes(query)) continue;
-      if (obj.group) groupNames.set(obj.group,"▣ "+(obj.groupName||"Group"));
+      if (obj.group) groupNames.set(obj.group,(obj.kitLink?"↔ ":"▣ ")+(obj.groupName||"Group"));
       const category=obj.group || (obj.asset===STREET ? "Roads" : byId.get(obj.asset)?.category || "Other");
       if (!groups.has(category)) groups.set(category,new Map());
       const models=groups.get(category);
@@ -796,7 +801,8 @@
       const visible={...terrainScene(),contours:!$("sculpt-bar").hidden,workZ:workZ<0 ? workZ : null,objects:scene.objects.filter(isVisible)};
       if (handleDrag) visible.objects=visible.objects.map(o=>handleDrag.preview.get(o.id)??o);
       const ghosts=(walking || handleDrag || view.elevation()) ? [] : previewItems();
-      view.draw(visible,selection,ghosts,{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway});
+      view.draw(visible,selection,ghosts,{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway,
+        section:room&&house()?roomSection(house()):null});
       drawAids(visible.objects,ghosts[0]);
       window.poiHandleController?.sync?.();
       return;
@@ -1603,7 +1609,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
     if (e.key === "Escape") { if (room && !active) exitMode(); select(null); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && ["z", "y"].includes(e.key.toLowerCase())) {
-      if (e.target.closest("input:not([type=number]),textarea,[contenteditable=true]")) return;
+      if (e.target.closest("input:not([type=number]):not(#room-cut),textarea,[contenteditable=true]")) return;
       e.preventDefault();
       if (e.shiftKey || e.key.toLowerCase() === "y") redo();
       else undo();
@@ -1687,11 +1693,14 @@
     status(action+" · Ctrl+Z to undo");
   }
   const inRoom=o=>{
-    if (!room || o.id===room || o.owner===room) return true;
+    if (!room || o.id===room) return true;
     const b=house();
     if (!b || o.asset===STREET || byId.get(o.asset)?.category==="Buildings") return false;
-    const floor=poiEdit.floor(b,byId.get(b.asset),o);
-    return Number.isFinite(floor) && o.z>=floor-.5 && o.z<floor+3;
+    const z=o.z+poiEdit.bottom(o,byId)-b.z;
+    if(z<storyBase(b)-.5||z>=storyCeiling(b)-.25)return false;
+    if(o.owner===room)return true;
+    const floor=poiEdit.floor(b,byId.get(b.asset),o,storyLevel());
+    return Number.isFinite(floor) && o.z<floor+3;
   };
   const onFloor=o=>workZ===null ||
     (workZ===0 ? o.z>=-1.25 : o.z>=workZ-1.25 && o.z<Math.min(-.2,workZ+1.75));
@@ -1988,10 +1997,10 @@
     input.maxLength=60;
     dialog("Group "+items.length+" objects",row,actionButton("Create group",()=>{
       if (!input.value.trim()) return message("Enter a group name.");
-      commit("Group objects",()=>items.forEach(o=>Object.assign(o,{group,groupName:input.value.trim()})));
+      commit("Group objects",()=>items.forEach(o=>{delete o.kitLink;Object.assign(o,{group,groupName:input.value.trim()});}));
     },true));
   };
-  $("ungroup").onclick=()=>commit("Ungroup",()=>chosen().forEach(o=>{delete o.group; delete o.groupName;}),[]);
+  $("ungroup").onclick=()=>commit("Ungroup",()=>chosen().forEach(o=>{delete o.group;delete o.groupName;delete o.kitLink;}),[]);
   for (const [key,flag] of [["hide","hidden"],["lock","locked"]]) $(key).onclick=()=>{
     const items=chosen(), value=!items.some(o=>o[flag]);
     if (room && items.some(o=>o.id===room)) return status("Exit Interior before changing the building");
@@ -2005,7 +2014,7 @@
   };
   function snappedZ(obj) {
     const building=house();
-    const floor=building ? poiEdit.floor(building,byId.get(building.asset),obj) : terrainHeight(obj);
+    const floor=building ? poiEdit.floor(building,byId.get(building.asset),obj,storyLevel()) : terrainHeight(obj);
     if (building && !Number.isFinite(floor)) return;
     if (!surface && !building) return obj.z;
     if (obj.asset===STREET) return obj.z;
@@ -2041,7 +2050,7 @@
       if(stamp){
         const prior=stamp;
         const batches=stampBatches(snap(point));
-        const items=poiPrefabs.copies(prior.data,batches,prior.opts.group);
+        const items=poiPrefabs.copies(prior.data,batches,prior.opts.group,prior.opts.family);
         if(!items.every(inside))return status("Move the preview inward · At least one origin is outside the plane");
         insert(items,"Place "+prior.data.name);
         if(repeat){stamp=prior;hint();draw();}
@@ -2142,7 +2151,10 @@
   function capturePrefab(){
     const obj=primary();
     if(!obj)return null;
-    return poiPrefabs.capture(scene,chosen(),obj,obj.groupName||titleOf(obj),terrainHeight);
+    const items=chosen();
+    if(obj.kitLink&&items.every(o=>o.group===obj.group&&o.kitLink?.family===obj.kitLink.family))
+      items.sort((a,b)=>a.kitLink.slot-b.kitLink.slot);
+    return poiPrefabs.capture(scene,items,obj,obj.groupName||titleOf(obj),terrainHeight);
   }
   function stampBatches(point){
     return poiPrefabs.layout(stamp.data,stamp.box,{...stamp.opts,yaw:heldYaw},point,terrainHeight);
@@ -2156,6 +2168,11 @@
   }
   const prefabPanel=setupPrefabPanel({
     scene:()=>scene,assets:byId,selection:capturePrefab,height:terrainHeight,snap,
+    selected:chosen,
+    update(changes,label){
+      if([...changes.values()].some(o=>!inside(o)))throw Error("A linked part would be outside the site.");
+      commit(label,()=>{scene.objects=scene.objects.map(o=>changes.get(o.id)??o);},[...selection],selected);
+    },
     store:(command,...args)=>storeData("prefabs",command,...args),
     async keep(entries){
       const db=await storage();
@@ -2213,6 +2230,22 @@
     const bar=$("mode-bar");
     bar.hidden=!name;
     bar.replaceChildren(node("strong",name||""),actionButton("Exit",exitMode));
+    if(room){
+      const picker=node("select");
+      picker.setAttribute("aria-label","Isolate floor");
+      for(let i=0;i<stories.length;i++)picker.add(new Option("Floor "+(i+1),i));
+      picker.value=story;
+      picker.onchange=()=>switchFloor(+picker.value);
+      const slider=node("input"),value=node("span");
+      slider.type="range";slider.min=".2";slider.step=".05";
+      slider.max=Math.max(.2,Math.min(5,storyCeiling(house())-storyBase(house())-.15));
+      slider.value=cut;slider.id="room-cut";slider.setAttribute("aria-label","Wall cut height in metres");
+      const update=()=>{cut=+slider.value;value.textContent=cut.toFixed(2)+" m";};
+      update();slider.oninput=()=>{update();draw();};
+      bar.insertBefore(actionButton("Designer",openDesigner,true),bar.lastChild);
+      if(stories.length>1)bar.insertBefore(picker,bar.lastChild);
+      if(in3d)bar.lastChild.before(slider,value);
+    }
     for (const [id,on] of [["interior",room],["walk",walking]]) $(id).setAttribute("aria-pressed",String(Boolean(on)));
     for (const id of ["terrain-open","work-floor","line","street","generate-open","view-toggle","cutaway","fit"]) $(id).disabled=Boolean(name) || (id==="view-toggle" && !view);
     document.body.classList.toggle("walking",Boolean(walking));
@@ -2220,8 +2253,27 @@
   }
   function leaveRoom() {
     room=null;
+    stories=[];story=0;
     showMode(null);
   }
+  let previousShell;
+  function switchFloor(index){
+    story=index;
+    const b=house();
+    select(null);
+    showMode(byId.get(b.asset).name);
+    focusItem({...b,z:b.z+storyBase(b)});
+  }
+  const openDesigner=setupInteriorDesigner({
+    assets:byId,inside,insert,switchFloor,
+    state:()=>({building:house(),objects:scene.objects,floors:stories,index:story}),
+    focus:o=>{select(o.id);focusItem(o);},
+    frame:(point,width,depth)=>{
+      if(!in3d)return;
+      view.fit({width:Math.max(width,4),depth:Math.max(depth,4)},[point.x,point.y,point.z]);
+      draw();
+    }
+  });
   function exitMode() {
     if (!walking && !room) return;
     if (walking) { view?.walk(null); walking=null; }
@@ -2233,12 +2285,13 @@
     if (room) return exitMode();
     const obj=primary(), asset=byId.get(obj?.asset);
     if (asset?.category!=="Buildings" || obj.hidden) return status("Select a visible building");
-    if (!poiInteriors.canEnter(asset) || obj.pitch || obj.roll) return status("No reachable floor found for this building");
+    if (!poiInteriors.canEnter(asset) || obj.pitch || obj.roll || poiProject.scaleOf(obj)[2]<=0) return status("No reachable floor found for this building");
+    previousShell=obj.asset;
+    stories=poiDesigner.floors(asset);
     room=obj.id;
-    if (in3d) changeView(true);
-    select(null);
-    showMode("Interior · "+asset.name);
-    focusItem(obj);
+    if (view) changeView(true);
+    switchFloor(0);
+    openDesigner();
     status("Interior isolated · place props on reachable floors · use 0.25 m snap for fine placement");
   };
   $("walk").onclick=()=>{

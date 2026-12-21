@@ -41,8 +41,9 @@
     });
   }
 
-  function meshGrid(asset) {
-    if (cache.has(asset.id)) return cache.get(asset.id);
+  function meshGrid(asset, elevation) {
+    const key=elevation===undefined ? asset.id : asset.id+"@"+elevation;
+    if (cache.has(key)) return cache.get(key);
     const data = window.poiMeshes;
     const mesh = data?.meshes[data.aliases[asset.id] ?? asset.id];
     if (!mesh) return null;
@@ -88,7 +89,7 @@
         if (horizontal) surfaces[i].push(z);
       });
     }
-    const openBase = /tent|^garage 01$|^shed 01$/i.test(asset.name);
+    const openBase = elevation===undefined && /tent|^garage 01$|^shed 01$/i.test(asset.name);
     const floorCounts = new Map();
     for (const [i, hits] of surfaces.entries()) {
       const top = hits.filter(z => z >= -.16 && z <= 1.35).reduce((highest, z) => Math.max(highest, z), -Infinity);
@@ -97,7 +98,22 @@
       floorCounts.set(level, (floorCounts.get(level) ?? 0) + 1);
     }
     // Use the dominant walkable surface, ignoring the underside of floor slabs.
-    const level = openBase ? 0 : [...floorCounts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+    const level = elevation ?? (openBase ? 0 : [...floorCounts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
+    // Count flat surfaces with headroom. Ignore slab undersides and uncovered roofs.
+    const upper=new Map();
+    if (elevation===undefined) surfaces.forEach((hits,i)=>{
+      const bands=new Set();
+      for(const z of hits) {
+        if(z<level+1.8 || !columns[i].some(h=>h>z+1.8) ||
+           columns[i].some(h=>h>z+.04 && h<z+1.7))continue;
+        bands.add(Math.round(z*10)/10);
+      }
+      for(const h of bands)upper.set(h,(upper.get(h)||0)+1);
+    });
+    const levels=[level];
+    for(const [h,count] of [...upper].sort((a,b)=>b[1]-a[1]))
+      if(count>=64 && levels.every(z=>Math.abs(z-h)>=1.8))levels.push(h);
+    levels.sort((a,b)=>a-b);
     const floor = surfaces.map(hits => hits.filter(z => Math.abs(z - level) < .12)
       .reduce((highest, z) => Math.max(highest, z), openBase ? 0 : -Infinity));
     const roof = columns.map(hits => hits.filter(z => z > level + 1.7)
@@ -175,8 +191,8 @@
     }
     const accessible = reachable();
     const cells = indoor.flatMap((inside, i) => inside && accessible[i] && !entrances[i] ? [i] : []);
-    const grid = {width, depth, point, cells, floor, roof, indoor, entrances, distance, accessible, reachable};
-    cache.set(asset.id, grid);
+    const grid = {width, depth, point, cells, floor, roof, indoor, entrances, distance, accessible, reachable,step,level,levels,blocked};
+    cache.set(key, grid);
     return grid;
   }
 
@@ -310,13 +326,13 @@
     }
     return placed;
   }
-  function floorAt(asset,x,y) {
-    const grid=meshGrid(asset);
+  function floorAt(asset,x,y,elevation) {
+    const grid=meshGrid(asset,elevation);
     if (!grid) return;
     const [x0,y0]=grid.point(0);
     const col=Math.round((x-x0)/step), row=Math.round((y-y0)/step);
     const i=row*grid.width+col;
     if (col>=0 && col<grid.width && row>=0 && row<grid.depth && grid.accessible[i]) return grid.floor[i];
   }
-  window.poiInteriors = {populate, entrance, floorAt, canEnter:asset=>Boolean(meshGrid(asset)?.cells.length)};
+  window.poiInteriors = {populate, entrance, floorAt, meshGrid, profiles, canEnter:asset=>Boolean(meshGrid(asset)?.cells.length)};
 })();

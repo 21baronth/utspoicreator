@@ -14,7 +14,7 @@ VERSION = re.search(r'^VERSION = "([^"]+)"', (DESKTOP / "poi_desktop.py").read_t
 EDITOR_FILES = (
     "prefabs.js", "prefab-panel.js", "world-atlas.js", "construction.js", "construction-panel.js",
     "index.html", "style.css", "asset-categories.js", "project.js", "nature-assets.js",
-    "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "poi-generator.js",
+    "stock-tile-view.js", "roads.js", "viewport3d.js", "poi-interiors.js", "interior-designer.js", "poi-generator.js",
     "sculpt.js", "terrain.js", "infrastructure.js", "edit-tools.js", "editor.js", "workshop.js", "handles.js",
     "export-plan.js", "export-workflow.js", "save-route.js", "save-workflow.js", "area-export.js", "architect.js", "grading.js",
     "asset-browser.js", "drafting.js", "spawners.js", "spawn-inspector.js", "access.js", "access-report.js", "access-panel.js", "access-replay.js",
@@ -79,7 +79,8 @@ def build():
             archive.write(stage / "out" / f"{name}.exe", f"{name}.exe")
             archive.write(DESKTOP / "README.txt", "README.txt")
             archive.write(ROOT / "MODDING_POLICY.md", "MODDING_POLICY.md")
-            for name in ("Windmill Yard", "Roadside Diner", "Hillside Bend", "Diner Drive Test", "Dusthaven Service Station"):
+            for name in ("Windmill Yard", "Roadside Diner", "Hillside Bend", "Diner Drive Test",
+                         "Dusthaven Service Station", "Sundown Motor Lodge"):
                 filename = f"examples/{name}.uts-poi.json"
                 archive.write(ROOT / filename, filename)
             pack = "examples/Courtyard Sets.uts-prefabs.json"

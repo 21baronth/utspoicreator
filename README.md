@@ -6,21 +6,25 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.22.0** · [Modular construction](#modular-construction) adds fitted fences and walls, magnetic placement, alignment, custom pivots and a surface picker. Explore [Dusthaven Service Station](examples/Dusthaven%20Service%20Station.uts-poi.json) or build your own workshop yard.
+**New in v0.24.0** · [Interior Designer](#interior-designer) adds floor plans, individual room measurements, adjustable 3D wall cuts and ten furnishing presets. Try the two levels of [Sundown Motor Lodge](examples/Sundown%20Motor%20Lodge.uts-poi.json).
+
+[Prefab Workshop 2.0](#prefab-workshop) adds linked copies, variants, nested sets, connection points and model replacement. The Windows game save picker opens in the default SaveGames folder.
+
+[Modular construction](#modular-construction) adds fitted fences and walls, magnetic placement, alignment, custom pivots and a surface picker. Explore [Dusthaven Service Station](examples/Dusthaven%20Service%20Station.uts-poi.json) or build your own workshop yard.
 
 [World Architect](#world-architect) maps a saved world, reveals both tunnel destinations and shows which POIs are excluded from the next draw. Save Finder recognizes uppercase road names after tunnel crossings.
 
 [Prefab workshop](#prefab-workshop) lets you assemble a café terrace, supply pallet, furnished garage, service bay or checkpoint. Preview a group in 3D, fill a row or grid and transfer your library between projects and computers.
 
-**[Illustrated Prefab Workshop guide v0.20.0](https://21baronth.github.io/utspoicreator/docs/Prefab-Workshop-0.20.0.html)** · Download Courtyard Sets and the finished Courtyard Stop project. Follow the screenshots from the first placement to the in-game test.
+**[Illustrated Prefab Workshop guide v0.24.0](https://21baronth.github.io/utspoicreator/docs/Prefab-Workshop-0.24.0.html)** · Download Courtyard Sets, Courtyard Stop and Sundown Motor Lodge. Follow nine illustrated lessons on placement, linked copies, model replacement, nesting and interiors.
 
 [Check driving paths, walking access and parking](#drive-and-access) in Architect. Follow [Diner Drive Test](examples/Diner%20Drive%20Test.uts-poi.json) from the street into a parking bay. On Windows, start an [F6 driving test](#driving-test-on-windows) with a fueled vehicle and an optional trailer.
 
-**[Illustrated field guide v0.18.0](https://21baronth.github.io/utspoicreator/docs/POI_Creator_Field_Guide_0.18.0.pdf)** · 32 pages. Start in Architect with Roadside Diner, lower the curve in Hillside Bend, inspect spawn points, export a lineup and find your POI in a save. Click the contents, bookmarks or troubleshooting rows to jump to a task.
+**[Illustrated field guide v0.24.0](https://21baronth.github.io/utspoicreator/docs/POI_Creator_Field_Guide_0.24.0.pdf)** · 44 pages. Follow Roadside Diner from placement to playtest. Turn to page 32 for driving and walking checks, World Architect, modular construction, linked sets and room planning.
 
-**[Printable quick reference v0.18.0](https://21baronth.github.io/utspoicreator/docs/POI_Creator_Quick_Reference_0.18.0.pdf)** · Two pages of controls, road grades, marker clearances, test modes and installation paths. Print double-sided in landscape.
+**[Printable quick reference v0.24.0](https://21baronth.github.io/utspoicreator/docs/POI_Creator_Quick_Reference_0.24.0.pdf)** · Four pages of controls, construction, interiors, marker clearances, test modes and installation paths. Print double-sided in landscape.
 
-<a href="https://21baronth.github.io/utspoicreator/docs/POI_Creator_Field_Guide_0.18.0.pdf"><img src="docs/poi-creator-field-guide-0.18.0.png" width="590" alt="Open the illustrated POI Creator field guide featuring a vintage architectural drawing of Roadside Diner"></a>
+<a href="https://21baronth.github.io/utspoicreator/docs/POI_Creator_Field_Guide_0.24.0.pdf"><img src="docs/poi-creator-field-guide-0.24.0.png" width="590" alt="Open the illustrated POI Creator field guide featuring a vintage architectural drawing of Roadside Diner"></a>
 
 For the original toolbars, see the [Classic field guide v0.12.3](docs/POI_Creator_Field_Guide_0.12.3.pdf).
 
@@ -33,6 +37,20 @@ Open the [online editor](https://21baronth.github.io/utspoicreator/) and choose 
 Chrome and Edge can remember your PAK or folder. If your browser asks again, click **Reconnect saved game files** and choose **Allow on every visit** when offered. **Forget saved PAK** clears the saved selection. Browsers without persistent file pickers continue to use manual import.
 
 The online editor downloads the playable PAK through your browser. With the game closed, move it to `UnderTheSandREDUX/Content/Paks` beside the stock PAK.
+
+## Interior Designer
+
+Select a visible, upright building and choose **Build → Interior**. In **Sundown Motor Lodge**, select **Motel 01** and switch to **Floor 2**. Click a room or use the room list. The plan follows the building's own axes, even when the building is rotated. Dimensions describe the usable span, and the area excludes walls and openings.
+
+| Task | Steps |
+| --- | --- |
+| Furnish a room | Open **Dusthaven Service Station**, select **Garage 01**, then choose **Interior → Furnish room → Workshop**. Gold shapes show the proposed additions. Click **Add** to insert the batch. One **Ctrl+Z** in the viewport undoes it. |
+| Fit a single prop | Choose **Fit against wall**, select a prop and click near the desired wall. Check the preview before adding it. |
+| Put something on a shelf | Choose **Place on shelf or table** and a small object such as **Box 02**. Click an existing shelf on the plan and select a height. The editor samples the center and corners of the item. Try another point if no surface fits. |
+| Find a blocked entrance | Orange marks estimated clearance. Red marks a potential obstruction. Use **Locate** to inspect it. Hidden objects count because they still export. |
+| Inspect in 3D | Choose **Edit in viewport** to frame the room. Adjust the wall height slider, switch floors or place props manually. **Designer** returns to the plan. **Exit** restores the entire scene. |
+
+The planner uses a 25 cm grid in the original building mesh. It estimates walkable space and openings from the preview. A covered balcony can appear as a room, and a narrow opening can disappear. Long, narrow passages are left clear. Upper floors require detectable covered surfaces with headroom. Check doors, furniture orientation, stair access and vegetation in game. Floor selection and wall cuts only affect the editor. Furniture exports as ordinary stock props.
 
 ## Modular construction
 
@@ -54,7 +72,21 @@ Open **Build → Construct** in Architect. Each preview stays separate from your
 
 ## Prefab workshop
 
-Open **Build → Prefabs**. A prefab is a set of placements you can reuse. Each placed copy is independent. Renaming or removing a library entry leaves existing copies alone.
+Open **Build → Prefabs**. Each library card shows a plan of the set. Copies are independent by default. Renaming or removing a library entry leaves existing copies alone.
+
+### Update a row of linked copies
+
+1. Choose **Café terrace**, set **Columns** to 3 and check **Link copies in this project**. Use **Center layout on site** and **Place at X, Y**. The Scene panel marks linked groups with ↔. Search for `linked` to find them.
+2. Click a part in one group in Scene and reopen **Prefabs**. Under **Replace models**, pick the original model and search for a replacement in the same category. **Preview replacement** keeps the base height and footprint center. Inspect doors, furniture and clearance before applying.
+3. Choose **Review sync**. Compare the fitted plan, the site and the 3D preview. **Update linked copies** applies the selected arrangement to the family, using each copy’s first part as its position and rotation reference. This replaces other local edits. **Ctrl+Z** reverses the update.
+4. **Detach copy** keeps the selected group independent. Show and unlock every copy before syncing. If a copy has missing parts, detach it first. Use a new variant when adding or removing parts. Project files preserve links. Exported prefab packs contain reusable placements without project links.
+
+### Join and vary sets
+
+- **New variant** starts a separate draft. **Connection points** lets you name a pivot, set height and outward angle, then click its position on the original plan. Use the point in the placement pivot list or join another set there.
+- Under **Nest another set**, choose the two connection points. They face each other by default. Adjust the gap, turn or lift and choose **Join at points**. The child is a snapshot. Changes to its library entry leave the assembly intact. Nest up to eight levels and use **Component** to restrict replacements to one top-level assembly.
+- Use **Undo edit** to step back within a draft. Choose **Save to library** or **Export JSON** before closing the app. Drafts are temporary.
+- **Randomize each copy** varies X, Y and rotation within the limits you set. Reroll or reuse a layout seed to repeat the editor preview. This setting has no effect on world generation. Check the site for overlap after adding variation.
 
 ### Try a six-table terrace
 
@@ -174,6 +206,8 @@ Choose **Find space** to preview a roadside position, then **Next space** to com
 The planner estimates ground-level access from terrain samples, building previews and object bounds. Vehicle wheel positions come from stock components. Body sizes, steering radii, trailer motion and clearance limits are estimates. A vehicle can cross open sand. A road network without an end at the boundary warrants a look. Check actual turns, doors, overhead obstacles and changes of floor in game.
 
 ## Test in Game on Windows
+
+If an isolated game test exits with an error or leaves an Unreal crash report, check `%LOCALAPPDATA%\UTS POI Creator\last-failed-test.txt`. The summary includes the mode, time, exit code and export checksum when available. It omits the save, full command line and raw crash dump. A clean exit leaves the last failure intact. For normal launches outside the editor, check `%LOCALAPPDATA%\UnderTheSandREDUX\Saved\Crashes` instead.
 
 [Download the latest Windows x64 release](https://github.com/21baronth/utspoicreator/releases/latest). Extract the ZIP and run **Baron's POI Creator - Under the Sand Edition.exe**.
 
@@ -312,6 +346,8 @@ On a **45 × 60 m desert plane without openings**, select a road and choose **Gr
 
 ## World Architect
 
+On Windows, World Architect, Save Finder and F6 start the game save picker in `%LOCALAPPDATA%\UnderTheSandREDUX\Saved\SaveGames` when available. You can still browse to a backup. In a browser, paste that path into the Windows file picker the first time. Supported browsers remember the last folder used for game saves separately from PAKs.
+
 1. Choose **Project → World Architect → Choose game save**. A saved world opens without a custom PAK. If you already loaded both files, choose **World Architect** inside Save Finder.
 2. Choose a tunnel to see its destination biome. **From** switches between your saved position and the map entry. Click any road, shop or numbered POI or use **Destination**. Gold marks the route. Numbers inside circles are PLACE IDs. The # number in the inspector identifies the road slot.
 3. **Focus route** fits the selected drive. Distances follow connected chunk centers, spaced 756 m apart. The saved start includes an estimated offset to the nearest center. Tunnel names describe directions at the fork. The game selects the next layout after you cross.
@@ -382,7 +418,7 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 | Surface snap | Places or drags a single object onto the highest overlapping visible mesh or terrain. Switch off for manual heights. |
 | Prefabs | Build → Prefabs opens the [workshop](#prefab-workshop). Ctrl+C and Ctrl+V reuse a selection across projects. |
 | Line | Choose a prop and mark two endpoints. Use zero spacing for contiguous panels or a positive distance for poles. Maximum 500 objects per operation. |
-| Interior | Select a building with reachable mesh floors. The editor isolates it and uses a cutaway in 3D. Choose a fine grid for furniture. Esc exits. |
+| Interior | Select a building to [plan individual rooms](#interior-designer). Choose Edit in viewport to isolate a floor and adjust the wall cut. Esc closes the plan or exits isolation. |
 | Regenerate | Preview generated furniture, indoor loot, clutter, nature or a generated batch. Preview points show replacements in green and removals in coral. Room generation needs upright, unscaled buildings. Earlier project versions have no generation tags, so their objects are treated as manual. |
 | Scene | Search by name, group, locked or hidden. Hide and lock affect editing only. Both remain in saved projects and exports. |
 | Walk | WASD moves, drag looks around, Shift increases speed, Q/E changes eye height and Esc restores editing. This camera follows terrain without simulating player collisions. |

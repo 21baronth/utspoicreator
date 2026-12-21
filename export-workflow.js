@@ -261,7 +261,8 @@ window.setupInspection = function (api, chooseArea, primary, focus, status, getC
         setTimeout(watch, 1400,review);
         return;
       }
-      text = result.exitCode ? "Game preview exited with code " + result.exitCode + "." : "Game preview closed. Test progress discarded.";
+      text = result.report ? "Game test ended with an error. Local report · "+result.report :
+        result.exitCode ? "Game preview exited with code " + result.exitCode + "." : "Game preview closed. Test progress discarded.";
     } catch (error) {
       text = error.message;
       review=undefined;

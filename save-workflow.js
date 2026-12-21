@@ -176,9 +176,21 @@ window.setupPoiSave = function ({request, download, lastExport, native=false}) {
       requestedRoad=undefined;
     });
   }
+  $("folder").hidden=native;
   for (const [kind,id] of [["save","source"],["pak","pak"]]) {
     const input=$(id);
-    $("choose-"+kind).onclick=()=>native ? choose(kind,"choose-"+kind) : input.click();
+    $("choose-"+kind).onclick=async()=>{
+      if(native)return choose(kind,"choose-"+kind);
+      if(kind!=="save"||!window.showOpenFilePicker)return input.click();
+      // Browsers can remember a user-picked folder, but cannot start from an arbitrary local path.
+      try{
+        const [handle]=await window.showOpenFilePicker({id:"uts-game-saves",multiple:false,
+          types:[{description:"Game saves",accept:{"application/octet-stream":[".sav"]}}]});
+        if(handle)return choose(kind,"choose-save",await handle.getFile());
+      }catch(e){
+        if(e.name!=="AbortError")input.click();
+      }
+    };
     input.onchange=()=>{
       const file=input.files[0]; input.value="";
       if (file) void choose(kind,"choose-"+kind,file);

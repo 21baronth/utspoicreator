@@ -208,6 +208,16 @@
       if ((obj.lootRef !== undefined && (!Number.isSafeInteger(obj.lootRef) || obj.lootRef <= 0)) ||
           (obj.alwaysSpawn !== undefined && typeof obj.alwaysSpawn !== "boolean"))
         throw new Error("An item spawner has invalid loot settings.");
+      if(obj.kitLink!==undefined){
+        const link=obj.kitLink;
+        if(!link||typeof link.family!=="string"||!link.family||link.family.length>128||
+          typeof obj.group!=="string"||!obj.group||!Number.isInteger(link.count)||link.count<1||link.count>2000||
+          !Number.isInteger(link.slot)||link.slot<0||link.slot>=link.count)
+          throw new Error("A prefab link is invalid.");
+      }
+      if(obj.modules!==undefined&&(!Array.isArray(obj.modules)||obj.modules.length>8||
+        obj.modules.some(v=>typeof v!=="string"||!v.trim()||v.length>60)))
+        throw new Error("A nested prefab path is invalid.");
       ids.add(obj.id);
     }
     return project;

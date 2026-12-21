@@ -13,10 +13,21 @@ from threading import Lock
 from prepare_game_assets import PAK, find_pak
 from inspection import Inspection
 
-VERSION = "0.22.0"
+VERSION = "0.24.0"
 ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
+
+
+def game_save_directory():
+    """Start in the current Windows profile, never in a temporary test profile."""
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(local) if local else Path.home() / "AppData" / "Local"
+    saved = base / "UnderTheSandREDUX" / "Saved"
+    for folder in (saved / "SaveGames", saved):
+        if folder.is_dir():
+            return str(folder)
+    return ""
 
 
 def prepare_editor(pak, data_dir, progress=lambda message: print(message, flush=True)):
@@ -102,6 +113,7 @@ class DesktopApi:
         self._recent_pak = None
         self._recent_digest = None
         self._inspection = Inspection()
+        self._inspection.version = VERSION
 
     def inspection_status(self):
         return self._inspection.status()
@@ -113,8 +125,8 @@ class DesktopApi:
         try:
             if not self._pak:
                 raise ValueError("Open the editor against the installed game first.")
-            chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
-                                                      file_types=("Game saves (*.sav)",))
+            chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, directory=game_save_directory(),
+                                                      allow_multiple=False, file_types=("Game saves (*.sav)",))
             if not chosen:
                 return {"cancelled": True}
             return self._inspection.load_save(self._pak, Path(chosen if isinstance(chosen, str) else chosen[0]))
@@ -191,7 +203,8 @@ class DesktopApi:
             if action in ("choose-save", "choose-pak"):
                 kind = action.removeprefix("choose-")
                 file_type = "Game saves (*.sav)" if kind == "save" else "Unreal PAK (*.pak)"
-                chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=(file_type,))
+                chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=(file_type,),
+                                                          directory=game_save_directory() if kind == "save" else "")
                 if not chosen:
                     return {"cancelled": True}
                 path = Path(chosen if isinstance(chosen, str) else chosen[0])

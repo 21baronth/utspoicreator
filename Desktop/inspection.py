@@ -1,11 +1,15 @@
 """Run a single POI against a private, short-lived copy of the installed game."""
 import hashlib
 import os
+import re
+from datetime import datetime, timezone
+from time import monotonic
+from xml.etree import ElementTree
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-from threading import Thread
+from threading import Event, Thread
 
 from playable_pak import OUTPUT, build_playable_pak
 from prepare_game_assets import PAK
@@ -62,9 +66,51 @@ def stage_runtime(stock, root, checkpoint=None):
             "-NoSplash", "-NoSteam", "-NoHMD", "-NoController"]
 
 
+def record_game_exit(root, directory, code, mode, elapsed, version):
+    """Keep a small local report before the isolated profile is removed."""
+    saved = root / "Profile/Saved"
+    reports = list((saved / "Crashes").glob("*/CrashContext.runtime-xml"))
+    if not code and not reports:
+        return None
+    report = [
+        f"POI Creator {version} · {mode}",
+        datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        f"Exit code {code} (0x{code & 0xffffffff:08X}) after {elapsed:.1f} seconds",
+        f"Unreal crash contexts found: {len(reports)}",
+    ]
+    pak = root / PAK.parent / OUTPUT
+    if pak.is_file():
+        with pak.open("rb") as stream:
+            report.append("PAK SHA-256 " + hashlib.file_digest(stream, "sha256").hexdigest())
+    if reports:
+        # No raw call stack, command line, usernames, absolute paths, dumps or save data.
+        try:
+            with reports[-1].open("rb") as stream:
+                xml = ElementTree.fromstring(stream.read(2_000_000))
+            message = xml.findtext(".//ErrorMessage", "")
+            for category in ("EXCEPTION_ACCESS_VIOLATION", "EXCEPTION_STACK_OVERFLOW", "Assertion failed",
+                             "LowLevelFatalError", "Out of memory", "Fatal error"):
+                if category.lower() in message.lower():
+                    report.append(category)
+                    break
+            frames = xml.findtext(".//PCallStack", "")
+            for module, offset in re.findall(r"(?im)^\s*([\w.\-]+)\s+0x[\da-f]+\s*\+\s*(0x[\da-f]+)", frames)[:24]:
+                report.append(f"{module} + {offset}")
+        except (OSError, ElementTree.ParseError, ValueError, LookupError):
+            report.append("The crash context could not be read.")
+    directory.mkdir(exist_ok=True, parents=True)
+    output = directory / "last-failed-test.txt"
+    output.write_text("\n".join(report)+"\n", encoding="utf-8")
+    return str(output)
+
+
 class Inspection:
     def __init__(self):
         self.process = None
+        self.finished = Event()
+        self.finished.set()
+        self.report = None
+        self.version = ""
         self.checkpoint = None
         self.roads = {}
 
@@ -90,7 +136,7 @@ class Inspection:
 
     def status(self):
         code = self.process.poll() if self.process else 0
-        return {"running": code is None, "exitCode": code}
+        return {"running": code is None or not self.finished.is_set(), "exitCode": code, "report": self.report}
 
     def launch(self, stock, project, options):
         if self.status()["running"]:
@@ -169,12 +215,27 @@ class Inspection:
             raise
 
     def _start(self, session, command):
+        root = Path(session.name)
+        mode = "PAK and save" if root.name.startswith("POI-Checkpoint-") else (
+            "F6 Survival" if (root / "Profile/Saved/SaveGames").is_dir() else "F6 camera")
+        started = monotonic()
         process = subprocess.Popen(command, cwd=Path(session.name) / BIN, env=dict(os.environ, SteamAppId="1062960"),
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.finished.clear()
+        self.report = None
         self.process = process
 
         def clean_on_exit():
-            process.wait()
-            session.cleanup()
+            code = process.wait()
+            try:
+                directory = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "UTS POI Creator"
+                self.report = record_game_exit(root, directory, code, mode, monotonic()-started, self.version)
+            except OSError:
+                pass
+            finally:
+                try:
+                    session.cleanup()
+                finally:
+                    self.finished.set()
 
         Thread(target=clean_on_exit, name="POI inspection", daemon=False).start()

@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.22.0
+Baron's POI Creator - Under the Sand Edition 0.24.0
 Community Windows release
 
 Requirements
@@ -29,7 +29,20 @@ Modular construction
 4. Toggle Magnet to join one model to a nearby edge or corner. Adjust
    the capture range and turn on live dimensions under Construct.
 
-Prefab workshop
+Prefab Workshop 2.0
+Open Build → Prefabs and choose Café terrace. Set Columns to 3 and
+enable Link copies in this project. Place the row. Select one group
+in Scene and reopen Prefabs. Use Replace models, preview a replacement
+and choose Review sync. Verify the plan before Update linked copies.
+Ctrl+Z undoes the update. Detach copy keeps one group independent.
+
+New variant starts a separate draft. In Connection points, name a
+point and pick it on the plan. Use Nest another set to join a second
+prefab at that point. The nested set is a snapshot. Save to library
+or Export JSON before closing the app. Use Randomize each copy for
+repeatable changes to spacing and rotation in the editor.
+
+Placing sets and sharing packs
 1. Open Build → Prefabs. Choose Café terrace or select objects before
    opening the workshop. Drag the 3D view to orbit. Scroll to zoom.
 2. Set Columns to 3 and Rows to 2. Adjust the gaps in metres. Choose
@@ -187,7 +200,13 @@ Editing
 - Choose a working elevation to build below ground. Return to All levels
   to see the surface again. Terrain lets you preview custom cuts and save
   them in projects. Restore original openings before PAK export.
-- Select a building and use Interior to isolate reachable rooms.
+- Open examples/Sundown Motor Lodge.uts-poi.json and select Motel 01.
+  Build > Interior opens Interior Designer. Pick a floor and room.
+  Gold shapes preview additions. Orange areas mark estimated door clearance.
+  Use Fit against wall or click a shelf in Place on shelf or table.
+  Edit in viewport isolates the floor and lets you adjust the cut height.
+  Use Designer to return to the plan or Exit to show the whole POI.
+  Verify access in game. The plan uses approximate preview geometry.
 - Regenerate previews changes to specific generated layers.
 - Walk uses WASD, drag to look, Q/E height, Shift for speed and Esc to exit.
 - Review opens estimated project checks. Hidden items still export.
@@ -243,6 +262,10 @@ room for the stock archive if Windows temp storage is on another drive.
   no existing trailer. Leave room behind the car. C changes the camera.
   To repeat the start, close the game and press F6 again.
 Close with Alt+F4. Progress in the test copy is discarded.
+If an isolated test fails, check the local diagnostic summary at
+%LOCALAPPDATA%\UTS POI Creator\last-failed-test.txt
+It records the last failed test only. A successful test leaves it intact.
+For a regular installed game, check the game's Saved\Crashes folder.
 On larger blank planes, center the 45 x 60 m frame around a selection or
 drag it on the map. Straight roads are trimmed. Red footprints may overhang.
 Use Center plan to frame the drive path, walking start and parking. Only
@@ -304,6 +327,11 @@ height. Verify clearances in game. For driving on these maps choose a
 saved vehicle start or an endpoint of a planned route.
 
 Find POIs in a Save
+The game save picker starts in
+%LOCALAPPDATA%\UnderTheSandREDUX\Saved\SaveGames
+for Save Finder, World Architect and F6. If the folder does not exist,
+choose a .sav file manually. No slot is selected automatically.
+
 Choose a saved game and matching custom PAK, or open the finder from the
 export screen. Search roads or select a numbered dot on All roads. Use
 Nearest free road for a connected stock road. Save route writes directions.

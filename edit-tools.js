@@ -14,8 +14,11 @@
   function clone(items,groupName) {
     const ids=new Map(items.map(o=>[o.id,id()]));
     const group=groupName ? id() : null, groups=new Map();
+    const linked=new Map();
+    for(const o of items)if(o.kitLink)linked.set(o.group,(linked.get(o.group)??0)+1);
     return items.map(o=>{
       const result={...o,id:ids.get(o.id)};
+      if(o.kitLink&&(group||linked.get(o.group)!==o.kitLink.count))delete result.kitLink;
       delete result.locked;
       delete result.hidden;
       delete result.batch;
@@ -29,11 +32,11 @@
       return result;
     });
   }
-  function floor(building,asset,point) {
+  function floor(building,asset,point,elevation) {
     if (!asset?.bounds || building.pitch || building.roll) return;
     const [dx,dy]=rot(point.x-building.x,point.y-building.y,-building.yaw);
     const [sx,sy,sz]=poiProject.scaleOf(building);
-    const z=poiInteriors.floorAt(asset,dx/sx,dy/sy);
+    const z=poiInteriors.floorAt(asset,dx/sx,dy/sy,elevation);
     if (Number.isFinite(z)) return building.z+z*sz;
   }
   function bottom(o,assets) {

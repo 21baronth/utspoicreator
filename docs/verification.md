@@ -114,3 +114,20 @@ The separate test mounted Tweaks and Fixes 1.23.2, SIERRA 0.8.18, and their comp
 - Opened the 67-placement Dusthaven project and checked the browser export against the project. All 30 fence and 12 brick panels were present in the live level actor list with matching mesh, location, rotation and scale after accounting for the map origin.
 - The Windows ZIP passed archive integrity and editor file comparisons. The packaged editor passed `tests/architect-ui.py` at 100%, 125% and 150% scaling, including invalid gate width, plan, 3D preview and undo.
 - A Windows F6 walking test in an isolated copy loaded Dusthaven at the Workshop gate start facing the garage. The source save remained byte-identical. This verified the initial view. It did not exercise every collision or the full drive route.
+
+## Prefab Workshop 2.0 and game saves · v0.23.0
+
+- Run `node tests/prefabs.cjs` with an optional prepared asset cache directory. The checks cover legacy packs, slot and ownership mapping, project reload, incomplete or locked copies, rotated assemblies, named points, scoped replacements and repeatable layouts.
+- Browser checks placed three linked cafés, replaced three tables in one edit, verified undo and redo, detached one group, exported a garage with a nested supply pallet and checked the resulting playable PAK. The previous library, import and export checks passed too.
+- The ZIP passed integrity and editor source checks. The packaged editor passed `tests/architect-ui.py` at 100%, 125% and 150% scaling including linked placement and undo.
+- Both Windows game save dialogs opened at the active Windows profile’s SaveGames path in a private desktop test. Both were cancelled. Run `python tests/save-directory.py` for missing folders, manual files and cancellation. The browser checks exercised the named picker and the ordinary file input fallback.
+- Six private game runs closed with code 0 after an Alt+F4 window message. They covered the base game, Dusthaven, both cases with copies of 11 installed mods and another project with two separate save slots. The latter export omitted two unsupported objects. These runs used isolated profiles, disabled Steam and sound, and did not reproduce the reported fatal exit. The affected export and matching crash context were unavailable.
+- Run `python tests/inspection-exit.py` for the diagnostic summary, including a simulated nonzero exit with no crash context, a truncated report and filtering of private fields.
+- Two more exits through the editor launcher covered the PAK and save checkpoint and F6 camera paths. Both returned code 0, removed the temporary game, left the source save unchanged and produced no failure report.
+
+## Interior Designer · v0.24.0
+
+- Run `node tests/interior-designer.cjs <prepared-cache>` against the game asset cache. The local catalog produced 40 enterable building previews and 44 floor plans. Tests cover two-story placement, rotation, mirroring, shelf levels, hidden obstructions and doorway clearance. Preview geometry can miss a door or mistake a covered outdoor area for a room.
+- In Edge, Dusthaven received a workshop, a wall shelf and a box on a sampled support. The cut slider, undo, redo and playable PAK export passed. A second export furnished all eight motel rooms with 41 props. The editor isolated each level and left the upstairs passage clear.
+- Five isolated game launches used a copied save and the exported motel PAK. The roadside view, one ground-floor room and one upper-floor room loaded with the expected building or furniture visible. The other two runs stopped during loading. Each simulated Alt+F4 returned 0, with no crash context and an unchanged source save. These checks did not reproduce the reported fatal error. Some vegetation was visible through the ground floor. Walking access to every room remains unverified.
+- The Windows archive passed integrity and extracted source comparisons. `tests/architect-ui.py` exercised the packaged editor at 100%, 125% and 150% scaling, including a diner preset, cut height and undo. All JavaScript tests, Windows save picker and exit diagnostics, plus seven PAK and save regression scripts passed.
