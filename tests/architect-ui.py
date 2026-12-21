@@ -62,7 +62,34 @@ def check(entry):
                   }));
                   send(tile,'dragstart');send(canvas,'dragover');send(canvas,'drop');send(tile,'dragend');
                 };
-                el('search').value='diner';el('search').oninput();
+                window.assetTab=label=>[...el('tabs').children].find(b=>b.textContent===label).click();
+                window.folder=label=>[...el('assets').querySelectorAll('summary')].find(s=>s.firstChild.textContent===label);
+                window.findAssets=text=>{el('search').value=text;el('search').oninput();};
+            """)
+            assert js("el('part-categories').getAttribute('aria-pressed')==='true' && !!folder('Building parts')")
+            js("assetTab('Props');folder('Furniture & interiors').click();true")
+            wait("!!folder('Shelves, cabinets & lockers')")
+            js("folder('Shelves, cabinets & lockers').click();true")
+            wait("cards().length>0 && !el('part-collapse').disabled")
+            assert js("cards().length===Number(folder('Shelves, cabinets & lockers').querySelector('small').textContent)")
+            js("el('assets').scrollTop=160;true")
+            wait("el('assets').scrollTop===160")
+            js("findAssets('chain link');true")
+            assert js("cards().length>0 && !el('assets').querySelector('details:not([open])')")
+            js("findAssets('');true")
+            wait("folder('Furniture & interiors').parentElement.open && el('assets').scrollTop===160")
+            js("assetTab('Spawn points');folder('Gameplay spawners').click();true")
+            wait("!!folder('Vehicles')")
+            js("folder('Vehicles').click();true")
+            wait("cards().length>0")
+            js("press('part-collapse');assetTab('Props');true")
+            assert js("folder('Shelves, cabinets & lockers').parentElement.open && cards().length>0")
+            js("press('part-grid');true")
+            assert js("!el('assets').querySelector('details') && !!el('assets').querySelector('.more-parts')")
+            js("press('part-categories');assetTab('Buildings');true")
+            assert js("!el('assets').querySelector('details[open]') && snapshot()===baseline")
+            js("""
+                findAssets('diner');
                 cards()[0].querySelector('.part-star').click();
                 cards()[0].querySelector('.part-plus').click();
                 el('collection-name').value='Stops';
@@ -463,6 +490,8 @@ def check(entry):
             """)
             wait("!window.baseline && !!window.poiWorkshopProject")
             assert js("document.getElementById('part-scale').value==='140'")
+            js("[...document.querySelectorAll('#tabs button')].find(b=>b.textContent==='Props').click();true")
+            assert js("document.querySelectorAll('#assets details[open]').length===2 && document.querySelectorAll('.part-card').length>0")
             assert js("document.getElementById('markers').getAttribute('aria-pressed')==='true'")
             for value in ("favorites", "recent", "set:Stops"):
                 js(f"""

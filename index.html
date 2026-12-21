@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.24.0">
+<link rel="stylesheet" href="style.css?rev=0.24.1">
 <template id="editor-scripts">
 <script src="export-plan.js"></script>
 <script src="export-workflow.js"></script>
@@ -49,14 +49,14 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.24.0"></script>
+<script type="module" src="web/app.js?rev=0.24.1"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.24.0</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.24.1</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -100,6 +100,11 @@
         <button id="clear-filters">Reset filters</button>
       </div>
       <div class="browser-row"><output id="part-count"></output><label for="part-scale">Size</label><input type="range" id="part-scale" min="68" max="176" step="4" value="96" aria-label="Thumbnail size"></div>
+      <div id="part-view" role="group" aria-label="Asset layout">
+        <button id="part-categories" aria-pressed="true">Categories</button>
+        <button id="part-grid" aria-pressed="false">Grid</button>
+        <button id="part-collapse" title="Close all folders in this tab">Collapse all</button>
+      </div>
     </div>
     <div id="assets"></div>
   </aside>

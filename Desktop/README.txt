@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.24.0
+Baron's POI Creator - Under the Sand Edition 0.24.1
 Community Windows release
 
 Requirements
@@ -160,6 +160,10 @@ Editing
 - Ctrl+Z undoes an edit. Ctrl+Y or Ctrl+Shift+Z redoes it.
 - Architect is the default. Project holds file actions, generation, recovery
   and the save finder. Choose Build, Roads, Terrain, View or Inspect above the map.
+- Browse Buildings, Props or Spawn points by category. Open a folder and
+  subfolder to see thumbnails. Search opens matching folders temporarily.
+  Collapse all closes folders on this tab. Grid switches to a flat list.
+  Your view and open folders are remembered on this device.
 - Hover over an asset for a larger preview. Use the star for favorites or +
   to add it to a collection. Filters include group, size and export type.
   Verify PAK candidates with Check export before building.

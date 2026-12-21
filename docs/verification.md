@@ -131,3 +131,9 @@ The separate test mounted Tweaks and Fixes 1.23.2, SIERRA 0.8.18, and their comp
 - In Edge, Dusthaven received a workshop, a wall shelf and a box on a sampled support. The cut slider, undo, redo and playable PAK export passed. A second export furnished all eight motel rooms with 41 props. The editor isolated each level and left the upstairs passage clear.
 - Five isolated game launches used a copied save and the exported motel PAK. The roadside view, one ground-floor room and one upper-floor room loaded with the expected building or furniture visible. The other two runs stopped during loading. Each simulated Alt+F4 returned 0, with no crash context and an unchanged source save. These checks did not reproduce the reported fatal error. Some vegetation was visible through the ground floor. Walking access to every room remains unverified.
 - The Windows archive passed integrity and extracted source comparisons. `tests/architect-ui.py` exercised the packaged editor at 100%, 125% and 150% scaling, including a diner preset, cut height and undo. All JavaScript tests, Windows save picker and exit diagnostics, plus seven PAK and save regression scripts passed.
+
+## Asset categories · v0.24.1
+
+- Expanded every folder in the stock browser catalog and verified 204 building assets, 1,089 props and 11 spawn points. Checked the third level of the modular kits, grid pagination, filter reset and layout switching.
+- The packaged Windows editor passed `tests/architect-ui.py` at 100%, 125% and 150% scaling. Checks include temporary search expansion, return to the previous scroll position, folder persistence after reload and access to favorites, recently placed assets and collections.
+- The ZIP passed integrity checks. Extracted editor files and bundled examples matched the release sources.

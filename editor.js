@@ -337,7 +337,7 @@
         $("assets").scrollLeft=0;
         category = name;
         if (active !== STREET) active = null;
-        $("assets").scrollTop = 0;
+        if(!isArchitect())$("assets").scrollTop = 0;
         library();
         hint();
         draw();
@@ -348,18 +348,8 @@
     const words = normalized($("search").value).split(" ").filter(Boolean);
     if (isArchitect() && browser) return browser.render(category,words,scrollTop);
     const menu = menus.get(category);
-    const root = {groups: new Map(), assets: [], count: 0};
-    for (const {asset,path,searchText} of searchableAssets) {
-      if (asset.category !== category || !words.every(word => searchText.includes(word))) continue;
-      let branch = root;
-      branch.count++;
-      for (const part of path) {
-        if (!branch.groups.has(part)) branch.groups.set(part,{groups: new Map(), assets: [], count: 0});
-        branch = branch.groups.get(part);
-        branch.count++;
-      }
-      branch.assets.push(asset);
-    }
+    const root = poiBrowser.grouped(searchableAssets.filter(({asset,searchText})=>
+      asset.category===category && words.every(word=>searchText.includes(word))));
     function render(branch, path = []) {
       const rows = [...branch.groups].sort(([a],[b])=>a.localeCompare(b)).map(([label,group], index) => {
         const nextPath = [...path,label], key = JSON.stringify(nextPath);
@@ -1582,7 +1572,7 @@
     view?.setElevation(null);
     changeView(!in3d);
   };
-  $("search").oninput = () => { $("assets").scrollTop = 0; library(); };
+  $("search").oninput = () => { if(!isArchitect())$("assets").scrollTop = 0; library(); };
   document.addEventListener("keydown", e => {
     if (document.querySelector("dialog[open]") || $("bcWorkshop")?.shadowRoot?.querySelector("dialog[open]")) return;
     if (handleDrag) { e.preventDefault(); return; }
@@ -2539,6 +2529,7 @@
     if (!menu.contains(e.target) || e.target.closest("button")) menu.open=false;
   });
   function switchLayout(name) {
+    browser.rememberPosition();
     browser.hide();
     drafting?.reset();
     view?.setElevation(null);

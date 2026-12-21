@@ -1,5 +1,21 @@
 // Local organization belongs to the library, never to the saved POI.
 const poiBrowser=(()=>{
+  // Architect and the original library share the same folders and filtered counts.
+  function grouped(rows) {
+    const folder=()=>({groups:new Map(),assets:[],count:0});
+    const root=folder();
+    for(const {asset,path} of rows){
+      let branch=root;
+      branch.count++;
+      for(const part of path){
+        if(!branch.groups.has(part))branch.groups.set(part,folder());
+        branch=branch.groups.get(part);
+        branch.count++;
+      }
+      branch.assets.push(asset);
+    }
+    return root;
+  }
   function describe(a) {
     const dimensions=a.bounds?.map(([min,max])=>(max-min)/100);
     const longest=dimensions && Math.max(...dimensions);
@@ -16,6 +32,8 @@ const poiBrowser=(()=>{
     try {data=JSON.parse(localStorage.getItem(store));} catch {}
     const ids=a=>Array.isArray(a)?[...new Set(a.filter(id=>typeof id==="string"))]:[];
     const favorites=new Set(ids(data?.favorites));
+    const folders=new Set(ids(data?.folders));
+    let categorized=data?.categorized!==false;
     let recent=ids(data?.recent).slice(0,40);
     const collections=new Map();
     for (const c of Array.isArray(data?.collections)?data.collections:[]) {
@@ -28,6 +46,7 @@ const poiBrowser=(()=>{
     function persist(){
       try {
         localStorage.setItem(store,JSON.stringify({favorites:[...favorites],recent,scale:scale.value,
+          categorized,folders:[...folders],
           collections:[...collections].map(([name,items])=>({name,items:[...items]}))}));
       } catch { status("Library storage unavailable. Changes last only for this session."); }
     }
@@ -41,7 +60,13 @@ const poiBrowser=(()=>{
       if (shelf.selectedIndex<0) shelf.selectedIndex=0;
     }
     shelves();
-    const reset=()=>{page=96;list.scrollTop=0;hide();refresh();};
+    const reset=()=>{page=96;hide();refresh();};
+    for(const [id,on] of [["part-categories",true],["part-grid",false]]){
+      $(id).onclick=()=>{
+        if(categorized===on)return;
+        categorized=on;persist();reset();
+      };
+    }
     function clearFilters(){
       group.value=size.value=support.value="";
       reset();
@@ -142,7 +167,13 @@ const poiBrowser=(()=>{
         tip.style.top=Math.max(8,Math.min(r.top,innerHeight-tip.offsetHeight-10))+"px";
       },380);
     }
+    const positions=new Map();
+    let browsing=null;
     list.addEventListener("scroll",hide);
+    function rememberPosition(){
+      if(browsing)positions.set(browsing,list.scrollTop);
+      browsing=null;
+    }
     window.addEventListener("blur",hide);
     window.addEventListener("resize",hide);
     document.addEventListener("pointerdown",hide,true);
@@ -184,10 +215,77 @@ const poiBrowser=(()=>{
       tile.append(button,star,plus);return tile;
     }
     const sorted=[...rows].sort((a,b)=>a.asset.name.localeCompare(b.asset.name,undefined,{numeric:true}));
+    // A search temporarily reveals matching folders without changing the saved layout.
+    const foldedResults=new Set();
+    function renderFolders(matches,category,filtered){
+      const collapse=$("part-collapse");
+      const prefix=category+"/";
+      const syncCollapse=()=>{collapse.disabled=!list.querySelector("details[open]");};
+      function contents(branch,path){
+        const nodes=[];
+        for(const [label,child] of [...branch.groups].sort(([a],[b])=>a.localeCompare(b))){
+          const next=[...path,label],key=prefix+JSON.stringify(next);
+          const details=document.createElement("details"), summary=document.createElement("summary");
+          details.className=path.length?"asset-submenu":"asset-group";
+          const count=document.createElement("small");
+          count.textContent=child.count;
+          summary.textContent=label;
+          summary.append(count);
+          details.append(summary);
+          let expanded=filtered?!foldedResults.has(key):folders.has(key);
+          details.open=expanded;
+          // Only create previews for expanded branches. Large groups remain fully browsable.
+          const fill=()=>{
+            if(details.open && details.childElementCount===1)details.append(...contents(child,next));
+          };
+          fill();
+          details.ontoggle=()=>{
+            if(!details.isConnected || expanded===details.open)return;
+            expanded=details.open;
+            fill();
+            if(filtered){
+              if(details.open)foldedResults.delete(key);else foldedResults.add(key);
+            }else if(details.open!==folders.has(key)){
+              if(details.open)folders.add(key);else folders.delete(key);
+              persist();
+            }
+            syncCollapse();
+          };
+          nodes.push(details);
+        }
+        if(branch.assets.length){
+          const grid=document.createElement("div");
+          grid.className="part-tiles";
+          grid.append(...branch.assets.map(card));
+          nodes.push(grid);
+        }
+        return nodes;
+      }
+      list.replaceChildren(...contents(grouped(matches),[]));
+      collapse.onclick=()=>{
+        list.scrollTop=0;
+        if(filtered){
+          for(const {path} of matches)foldedResults.add(prefix+JSON.stringify(path.slice(0,1)));
+        }else{
+          for(const key of folders)if(key.startsWith(prefix))folders.delete(key);
+          positions.delete(category);
+          persist();
+        }
+        reset();
+      };
+      syncCollapse();
+    }
     function render(category,words,scroll) {
       hide();
-      const key=JSON.stringify([category,words,shelf.value,group.value,size.value,support.value]);
-      if(key!==previous){page=96;scroll=0;previous=key;}
+      // Capture before replacing the rows, even when the scroll event is still queued.
+      rememberPosition();
+      const canGroup=category!=="All"&&!shelf.value;
+      const tree=canGroup&&categorized;
+      $("part-view").hidden=!canGroup;
+      $("part-categories").setAttribute("aria-pressed",String(categorized));
+      $("part-grid").setAttribute("aria-pressed",String(!categorized));
+      $("part-collapse").hidden=!tree;
+      list.classList.toggle("part-folders",tree);
       const pool=shelf.value==="favorites"?favorites:shelf.value==="recent"?new Set(recent):collections.get(shelf.value.slice(4));
       const available=sorted.filter(({asset:a,searchText})=>
         (!pool || pool.has(a.id)) && (category==="All" || a.category===category) && words.every(w=>searchText.includes(w)));
@@ -195,6 +293,14 @@ const poiBrowser=(()=>{
       const groups=[...new Set(sorted.filter(({asset})=>category==="All"||asset.category===category).map(({asset})=>asset.group))].sort();
       group.replaceChildren(new Option("All groups",""),...groups.map(g=>new Option(g,g)));
       if (groups.includes(old))group.value=old;
+      const key=JSON.stringify([category,words,shelf.value,group.value,size.value,support.value,tree]);
+      browsing=tree&&!words.length&&!group.value&&!size.value&&!support.value?category:null;
+      if(key!==previous){
+        page=96;
+        scroll=positions.get(browsing)??0;
+        previous=key;
+        foldedResults.clear();
+      }
       const matches=available.filter(({asset:a})=>{
         const d=info.get(a.id);
         return (!group.value||group.value===a.group) && (!size.value||size.value===d.size) &&
@@ -204,6 +310,11 @@ const poiBrowser=(()=>{
       const count=[group,size,support].filter(el=>el.value).length;
       $("filters").textContent=count?"Filters · "+count:"Filters";
       $("part-count").textContent=matches.length.toLocaleString()+" found";
+      if(tree){
+        renderFolders(matches,category,words.length>0||count>0);
+        list.scrollTop=scroll;
+        if(matches.length)return;
+      }
       list.replaceChildren(...matches.slice(0,page).map(({asset})=>card(asset)));
       if(!matches.length){
         const p=document.createElement("p");p.className="empty";
@@ -244,7 +355,7 @@ const poiBrowser=(()=>{
       persist();
       if(shelf.value==="recent" && document.body.dataset.layout==="architect") refresh();
     }
-    return {render,record,hide};
+    return {render,record,hide,rememberPosition};
   }
-  return {setup,describe};
+  return {setup,describe,grouped};
 })();

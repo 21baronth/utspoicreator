@@ -6,7 +6,9 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.24.0** · [Interior Designer](#interior-designer) adds floor plans, individual room measurements, adjustable 3D wall cuts and ten furnishing presets. Try the two levels of [Sundown Motor Lodge](examples/Sundown%20Motor%20Lodge.uts-poi.json).
+**New in v0.24.1** · Architect restores the [original asset categories](#asset-browser-and-viewport) for Buildings, Props and Spawn points. Search opens matching folders temporarily. Choose **Grid** to browse a flat list.
+
+[Interior Designer](#interior-designer) adds floor plans, individual room measurements, adjustable 3D wall cuts and ten furnishing presets. Try the two levels of [Sundown Motor Lodge](examples/Sundown%20Motor%20Lodge.uts-poi.json).
 
 [Prefab Workshop 2.0](#prefab-workshop) adds linked copies, variants, nested sets, connection points and model replacement. The Windows game save picker opens in the default SaveGames folder.
 
@@ -428,6 +430,10 @@ The Windows ZIP is written to `Releases/`. The build uses checked-in source and 
 Run `node tests/edit-tools.cjs` for placement and validation checks and `node tests/spawners.cjs` for marker spacing, loot and progression rules.
 
 ### Asset browser and viewport
+
+Architect opens **Buildings**, **Props** and **Spawn points** in the original expandable categories. Try **Props → Furniture & interiors → Shelves, cabinets & lockers**. Counts reflect the current filters. Search temporarily opens matching folders. Clear the search to return to your previous spot.
+
+Choose **Collapse all** to close the folders on the current tab or **Grid** for a flat list. The editor remembers your layout and expanded folders locally. **All**, favorites, recently placed assets and custom collections keep their flat grid.
 
 1. In Architect, select **All** to search across categories. Use **Filters** to narrow by group, longest dimension or export type. **PAK candidates** includes stock meshes and supported spawners. Run **Check export** to verify your map against your game files.
 2. Adjust **Size** to resize the thumbnails. Hover over a model for a larger preview and its X × Y × Z dimensions in meters, when available. Use **☆** to favorite it or **+** on its card to add it to a collection. The menu above the results lists favorites, the last 40 distinct assets placed and your collections. The library stays local to this editor profile.
