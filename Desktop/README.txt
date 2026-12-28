@@ -1,4 +1,4 @@
-Baron's POI Creator - Under the Sand Edition 0.25.0
+Baron's POI Creator - Under the Sand Edition 0.26.0
 Community Windows release
 
 Requirements
@@ -7,8 +7,10 @@ Requirements
 - Export templates were checked against Steam builds 24481784 and 27473603.
 
 3D level slices
-Choose Slice levels below the transform controls. Select a floor or basement,
-or set Floor and Height in metres. Use + and - to step by the chosen height.
+Select a building and choose Slice levels. Use the structure menu to switch
+buildings. The detector measures flat covered floors, including basements.
+Use + and - to visit the next detected floor. For small, open or sloping spaces,
+choose Manual levels and set Floor and Height in metres.
 Show all levels removes the cut. Existing geometry and export data are unchanged.
 
 Getting started

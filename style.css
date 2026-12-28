@@ -1061,3 +1061,8 @@ body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;c
 #slice-options select{width:110px}
 #slice-all{width:100%}
 body[data-layout=canvas] #level-slice{left:105px}
+
+#slice-options{width:232px;max-height:calc(100vh - 300px);overflow:auto}
+#slice-options #slice-building{width:100%}
+#slice-note{display:block;line-height:1.3;margin:6px 0;color:var(--muted)}
+#slice-options #slice-preset{flex:1;min-width:0}

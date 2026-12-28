@@ -6,7 +6,11 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.25.0** · Choose **Slice levels** below the 3D transform controls. Pick Ground, L2–L4, B1–B3 or Stairs. Enter a custom floor elevation and height in metres for uneven storeys. The − and + buttons move by one slice height. **Show all levels** restores the full view.
+**New in v0.26.0** · Select a building and open **Slice levels**, or choose a structure from the panel. The editor measures covered floors and ceiling clearances from preview geometry, including connected underground slabs. The − and + buttons move between detected floors. Moving or scaling the structure refreshes the measurements. Elevations are in world metres. L1 is the lowest detected above-ground floor and B1 is the highest basement.
+
+Choose **Manual levels** or edit either number for an override. Open platforms, sloping floors, small landings and incomplete meshes may need manual adjustment. The cut spans the whole scene. Detection does not change the building or the game's collision.
+
+**v0.25.0** · Choose **Slice levels** below the 3D transform controls. Pick Ground, L2–L4, B1–B3 or Stairs. Enter a custom floor elevation and height in metres for uneven storeys. The − and + buttons move by one slice height. **Show all levels** restores the full view.
 
 Slicing clips geometry across the entire viewport, including terrain and buildings that span several floors. It uses world elevations, with a 3 m default spacing and a 6 cm allowance below each floor. New placements use the selected elevation. Slicing itself changes no saved geometry or exported files. Use the existing working floor menu to switch back to filtering by object origin.
 

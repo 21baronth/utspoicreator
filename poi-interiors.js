@@ -334,5 +334,94 @@
     const i=row*grid.width+col;
     if (col>=0 && col<grid.width && row>=0 && row<grid.depth && grid.accessible[i]) return grid.floor[i];
   }
-  window.poiInteriors = {populate, entrance, floorAt, meshGrid, profiles, canEnter:asset=>Boolean(meshGrid(asset)?.cells.length)};
+  // Sample vertical columns in world metres. A floor needs an open interval
+  // above it, ending at the first ceiling, rather than simply a flat face.
+  function sliceBuildings(objects,assets){
+    const groups=[], slabs=[];
+    for(const o of objects){
+      const a=assets.get(o.asset);
+      if(o.hidden || !a?.bounds || a.category!=="Buildings")continue;
+      const [[x0,x1],[y0,y1],[z0,z1]]=poiProject.placementBounds(a.bounds,o).map(pair=>pair.map(v=>v/100));
+      if((x1-x0)*(y1-y0)<2)continue;
+      if(/\b(sign|crane|stairs|ladder|door|plinth)\b/i.test(a.name))continue;
+      const slab=/floor|ceiling|shop concrete/i.test(a.name)&&!/trim/i.test(a.name);
+      if(slab && z1-z0>1.6)continue; // Slabs rotated on edge are walls.
+      if(slab){
+        const angle=(o.yaw||0)*Math.PI/180, c=Math.cos(angle),s=Math.sin(angle);
+        const x=o.x+((x0+x1)*c-(y0+y1)*s)/2,y=o.y+((x0+x1)*s+(y0+y1)*c)/2;
+        const rx=(Math.abs(c)*(x1-x0)+Math.abs(s)*(y1-y0))/2;
+        const ry=(Math.abs(s)*(x1-x0)+Math.abs(c)*(y1-y0))/2;
+        slabs.push({o,x,y,rx,ry});
+      }else if(z1-z0>=1.7*Math.abs(poiProject.scaleOf(o)[2])) groups.push({name:a.name,parts:[o]});
+    }
+    // Connected modular slabs form one structure, even across separate Z levels.
+    while(slabs.length){
+      const cluster=[slabs.pop()];
+      for(const a of cluster)for(let i=slabs.length-1;i>=0;i--){
+        const b=slabs[i];
+        if(Math.abs(a.x-b.x)<=a.rx+b.rx+.1 && Math.abs(a.y-b.y)<=a.ry+b.ry+.1)
+          cluster.push(...slabs.splice(i,1));
+      }
+      groups.push({name:"Modular floors",parts:cluster.map(a=>a.o),modular:true});
+    }
+    return groups;
+  }
+
+  function sliceLevels({parts,modular}){
+    const clearance=modular?1.7:1.7*Math.abs(poiProject.scaleOf(parts[0])[2]);
+    const columns=new Map();
+    let remaining=4000000;
+    for(const o of parts){
+      const mesh=poiProject.previewGeometry(o.asset);
+      if(!mesh)continue;
+      const scale=poiProject.scaleOf(o), tilt=poiProject.tiltMatrix(o.pitch,o.roll);
+      const a=(o.yaw||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+      const pts=mesh.points.map(p=>{
+        const [x,y,z]=poiProject.transform(tilt,p.map((v,i)=>v*scale[i]));
+        return [o.x+c*x-s*y,o.y+s*x+c*y,o.z+z];
+      });
+      for(const [i,j,k] of mesh.triangles){
+        const [x,y,z]=pts[i],[bx,by,bz]=pts[j],[cx,cy,cz]=pts[k];
+        const det=(bx-x)*(cy-y)-(cx-x)*(by-y);
+        if(Math.abs(det)<1e-7)continue;
+        const flat=Math.max(z,bz,cz)-Math.min(z,bz,cz)<.035;
+        const x0=Math.ceil(Math.min(x,bx,cx)/step),x1=Math.floor(Math.max(x,bx,cx)/step);
+        const y0=Math.ceil(Math.min(y,by,cy)/step),y1=Math.floor(Math.max(y,by,cy)/step);
+        remaining-=(x1-x0+1)*(y1-y0+1);
+        if(remaining<0)return [];
+        for(let r=y0;r<=y1;r++)for(let col=x0;col<=x1;col++){
+          const dx=col*step-x,dy=r*step-y;
+          const u=(dx*(cy-y)-dy*(cx-x))/det,v=((bx-x)*dy-(by-y)*dx)/det;
+          if(u<0||v<0||u+v>1)continue;
+          const key=col+","+r;
+          if(columns.size>250000)return [];
+          if(!columns.has(key))columns.set(key,[]);
+          columns.get(key).push({z:z+u*(bz-z)+v*(cz-z),flat});
+        }
+      }
+    }
+    const bands=new Map();
+    for(const hits of columns.values()){
+      hits.sort((a,b)=>a.z-b.z);
+      for(let i=0;i<hits.length-1;i++){
+        const {z,flat}=hits[i],top=hits[i+1].z;
+        if(!flat||top-z<clearance)continue;
+        const key=Math.round(z*20);
+        if(!bands.has(key))bands.set(key,[]);
+        bands.get(key).push({z,top});
+      }
+    }
+    const levels=[];
+    const round=v=>Math.round(v*1000)/1000;
+    for(const samples of [...bands.values()].sort((a,b)=>b.length-a.length)){
+      if(samples.length<40)break;
+      const z=round(samples.sort((a,b)=>a.z-b.z)[Math.floor(samples.length/2)].z);
+      if(levels.some(l=>Math.abs(l.z-z)<clearance))continue;
+      const top=round(samples.sort((a,b)=>a.top-b.top)[Math.floor(samples.length*.15)].top);
+      levels.push({z,top});
+    }
+    levels.sort((a,b)=>a.z-b.z);
+    return levels.map(({z,top},i)=>({z,height:round(Math.min(top,levels[i+1]?.z??Infinity)-z)}));
+  }
+  window.poiInteriors = {sliceBuildings,sliceLevels,populate, entrance, floorAt, meshGrid, profiles, canEnter:asset=>Boolean(meshGrid(asset)?.cells.length)};
 })();

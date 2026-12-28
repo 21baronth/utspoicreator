@@ -1707,14 +1707,86 @@
   const isVisible=o=>!o.hidden && inRoom(o) && onFloor(o);
   const levelPicker=$("work-floor");
   const onSlice=z=>!activeSlice() || (z>=levelSlice.z-.06 && z<levelSlice.z+levelSlice.height-.06);
+  const structure=$("slice-building"), preset=$("slice-preset");
+  const manualOptions=[...preset.options];
+  let buildings=[], detected=[];
+  let scanTimer, lastLayout="";
+  const buildingLayout=()=>JSON.stringify(scene.objects.filter(o=>byId.get(o.asset)?.category==="Buildings")
+    .map(o=>[o.id,o.asset,o.hidden,o.x,o.y,o.z,o.yaw,o.pitch,o.roll,o.scale,o.scaleX,o.scaleY,o.scaleZ]));
+  function refreshFloors(){
+    if(!activeSlice() || handleDrag || gesture3d || buildingLayout()===lastLayout)return;
+    scanBuildings(true);
+  }
+  function scanBuildings(refresh=false){
+    lastLayout=buildingLayout();
+    const prior=refresh && detected.length ? buildings[Number(structure.value)] : null;
+    const floorIndex=Number(preset.value);
+    const priorIds=new Set(prior?.parts.map(o=>o.id));
+    buildings=[];
+    structure.replaceChildren(new Option("Manual levels",""));
+    const focus=primary();
+    for(const group of poiInteriors.sliceBuildings(scene.objects,byId)){
+      const levels=poiInteriors.sliceLevels(group).filter(l=>Math.abs(l.z)<=500 && l.height>=.1 && l.height<=100);
+      if(!levels.length)continue;
+      const {x,y}=group.parts[0];
+      const index=buildings.push({...group,levels})-1;
+      structure.add(new Option(group.name+" ("+x.toFixed(1)+", "+y.toFixed(1)+")",String(index)));
+    }
+    if(refresh){
+      const match=buildings.findIndex(g=>g.parts.some(o=>priorIds.has(o.id)));
+      if(match<0){
+        manualLevels();
+        preset.value=levelSlice.height===3 && manualOptions.some(o=>o.value===String(levelSlice.z)) ? String(levelSlice.z) : "custom";
+        $("slice-down").disabled=$("slice-up").disabled=false;
+        return;
+      }
+      structure.value=String(match);
+      chooseStructure(floorIndex);
+      return;
+    }
+    const preferred=buildings.findIndex(g=>g.parts.some(o=>o===focus || o.id===focus?.owner));
+    structure.value=preferred>=0 ? String(preferred) : buildings.length && workZ===null ? "0" : "";
+    chooseStructure();
+  }
+  function manualLevels(){
+    detected=[];
+    structure.value="";
+    preset.replaceChildren(...manualOptions);
+    $("slice-note").textContent=buildings.length ? "Manual spacing" : "No covered floors detected. Set levels manually.";
+  }
+  function chooseStructure(keepIndex=null){
+    if(structure.value===""){
+      manualLevels();
+      return setSlice(levelSlice?.z??workZ??0,levelSlice?.height??3);
+    }
+    const building=buildings[Number(structure.value)];
+    detected=building.levels;
+    preset.replaceChildren();
+    const below=detected.filter(l=>l.z<-.06).length;
+    detected.forEach(({z},i)=>{
+      const label=i<below ? "B"+(below-i) : "L"+(i-below+1);
+      preset.add(new Option(label+" · "+z+" m",String(i)));
+    });
+    const target=workZ??0;
+    const nearest=detected.reduce((best,l,i)=>Math.abs(l.z-target)<Math.abs(detected[best].z-target)?i:best,0);
+    showDetected(keepIndex===null ? nearest : Math.min(keepIndex,detected.length-1),keepIndex!==null);
+  }
+  function showDetected(i,refresh=false){
+    const level=detected[i];
+    if(!level)return;
+    $("slice-note").textContent="Detected · "+detected.length+" "+(detected.length===1?"floor":"floors")+" · ceiling "+Number((level.z+level.height).toFixed(3))+" m";
+    setSlice(level.z,level.height,i,refresh);
+  }
+  structure.onchange=()=>chooseStructure();
   function resetSlice(){
+    buildings=[];detected=[];
     if(levelSlice) view.focusZ(levelSlice.previousZ);
     levelSlice=null;
     $("slice-options").hidden=true;
     $("slice-toggle").setAttribute("aria-expanded","false");
     $("slice-toggle").textContent="Slice levels";
   }
-  function setSlice(z,height){
+  function setSlice(z,height,index=null,refresh=false){
     if(!Number.isFinite(z)||!Number.isFinite(height)||z< -500||z>500||height<.1||height>100){
       status("Choose a floor from −500 to 500 m and a height from 0.1 to 100 m.");
       return;
@@ -1722,24 +1794,28 @@
     levelPicker.value="";
     workZ=null;
     levelSlice={z,height,previousZ:levelSlice?.previousZ ?? view.targetZ()};
-    const picker=$("slice-preset");
-    picker.value=height===3 && [...picker.options].some(o=>o.value===String(z)) ? String(z) : "custom";
+    if(index===null && detected.length)manualLevels();
+    preset.value=index!==null ? String(index) : height===3 && manualOptions.some(o=>o.value===String(z)) ? String(z) : "custom";
+    $("slice-down").disabled=index===0;
+    $("slice-up").disabled=index!==null && index===detected.length-1;
     $("slice-z").value=z;
     $("slice-height").value=height;
     $("slice-toggle").textContent="Slice · "+z+" m";
     $("slice-toggle").setAttribute("aria-expanded","true");
     $("slice-options").hidden=false;
     view.focusZ(z+height/2);
-    select(null);
+    if(refresh)draw();else select(null);
   }
   $("slice-all").onclick=()=>{resetSlice();draw();};
-  $("slice-toggle").onclick=()=>levelSlice ? $("slice-all").click() : setSlice(workZ??0,3);
-  $("slice-preset").onchange=e=>{
+  $("slice-toggle").onclick=()=>levelSlice ? $("slice-all").click() : scanBuildings();
+  preset.onchange=e=>{
+    if(detected.length)return showDetected(Number(preset.value));
     if(e.target.value==="custom")return $("slice-z").select();
     setSlice(Number(e.target.value),3);
   };
   for(const id of ["slice-z","slice-height"]) $(id).onchange=()=>setSlice($("slice-z").valueAsNumber,$("slice-height").valueAsNumber);
   for(const step of [-1,1]) $(step<0?"slice-down":"slice-up").onclick=()=>{
+    if(detected.length)return showDetected(Number(preset.value)+step);
     const {z,height}=levelSlice;
     setSlice(Number((z+step*height).toFixed(6)),height);
   };
@@ -2140,6 +2216,8 @@
     });
   }
   function queueSave() {
+    clearTimeout(scanTimer);
+    if(activeSlice())scanTimer=setTimeout(refreshFloors,250);
     clearTimeout(saveTimer);
     clearTimeout(issueTimer);
     saveTimer=setTimeout(flushSave,650);
