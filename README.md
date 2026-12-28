@@ -6,7 +6,11 @@
 
 A standalone 3D editor for designing roadside points of interest for **UNDER the SAND**. Browse stock buildings and props, arrange them in the viewport, generate layouts, and save editable `.uts-poi.json` projects.
 
-**New in v0.24.1** · Architect restores the [original asset categories](#asset-browser-and-viewport) for Buildings, Props and Spawn points. Search opens matching folders temporarily. Choose **Grid** to browse a flat list.
+**New in v0.25.0** · Choose **Slice levels** below the 3D transform controls. Pick Ground, L2–L4, B1–B3 or Stairs. Enter a custom floor elevation and height in metres for uneven storeys. The − and + buttons move by one slice height. **Show all levels** restores the full view.
+
+Slicing clips geometry across the entire viewport, including terrain and buildings that span several floors. It uses world elevations, with a 3 m default spacing and a 6 cm allowance below each floor. New placements use the selected elevation. Slicing itself changes no saved geometry or exported files. Use the existing working floor menu to switch back to filtering by object origin.
+
+**v0.24.1** · Architect restores the [original asset categories](#asset-browser-and-viewport) for Buildings, Props and Spawn points. Search opens matching folders temporarily. Choose **Grid** to browse a flat list.
 
 [Interior Designer](#interior-designer) adds floor plans, individual room measurements, adjustable 3D wall cuts and ten furnishing presets. Try the two levels of [Sundown Motor Lodge](examples/Sundown%20Motor%20Lodge.uts-poi.json).
 

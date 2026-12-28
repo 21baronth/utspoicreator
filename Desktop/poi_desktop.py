@@ -13,7 +13,7 @@ from threading import Lock
 from prepare_game_assets import PAK, find_pak
 from inspection import Inspection
 
-VERSION = "0.24.1"
+VERSION = "0.25.0"
 ASSET_CACHE_VERSION = "0.12.0"
 DATA_FILES = ("catalog.js", "asset-previews.js", "asset-previews.webp", "scene-meshes.js",
               "scene-materials.js", "stock-tiles.js", "stock-pois.js")
@@ -61,6 +61,10 @@ def prepare_editor(pak, data_dir, progress=lambda message: print(message, flush=
         import build_previews
         import build_scene_meshes
         import build_stock_tiles
+        # Save helpers may already have imported these modules before setup.
+        for builder in (build_previews, build_scene_meshes, build_stock_tiles):
+            builder.HERE = work
+            builder.path = pak
 
         with log.open("w", encoding="utf-8") as report:
             report.write(f"Baron's POI Creator - Under the Sand Edition {VERSION}\nStock game archive: {pak}\n")

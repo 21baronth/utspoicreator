@@ -1,10 +1,15 @@
-Baron's POI Creator - Under the Sand Edition 0.24.1
+Baron's POI Creator - Under the Sand Edition 0.25.0
 Community Windows release
 
 Requirements
 - Windows 10 or 11 x64 with the Microsoft WebView2 Runtime installed.
 - A local copy of UNDER the SAND for the stock asset catalog and maps.
 - Export templates were checked against Steam builds 24481784 and 27473603.
+
+3D level slices
+Choose Slice levels below the transform controls. Select a floor or basement,
+or set Floor and Height in metres. Use + and - to step by the chosen height.
+Show all levels removes the cut. Existing geometry and export data are unchanged.
 
 Getting started
 1. Extract the ZIP and run Baron's POI Creator - Under the Sand Edition.exe.

@@ -31,7 +31,7 @@
   };
 
   // Two-sided Möller–Trumbore test, called only after the bounds test.
-  function meshHit({points,triangles},origin,dir,exit,limit,scaleZ,base) {
+  function meshHit({points,triangles},origin,dir,exit,limit,scaleZ,base,enter) {
     let best=Infinity;
     for (const [ia,ib,ic] of triangles) {
       const a=points[ia],edge1=sub(points[ib],a),edge2=sub(points[ic],a);
@@ -44,7 +44,7 @@
       if (v<0 || u+v>1) continue;
       const t=dot(edge2,q)/det;
       const height=(origin[2]+t*dir[2])*scaleZ;
-      if (t>0 && t<=exit+1e-6 && t<best && height>=base && height<=limit) best=t;
+      if (t>0 && t>=enter-1e-6 && t<=exit+1e-6 && t<best && height>=base && height<=limit) best=t;
     }
     return best;
   }
@@ -91,6 +91,7 @@
       uniform int mode;
       uniform bool textures, stockTexturesReady;
       uniform highp sampler2DArray stockTextures;
+      uniform vec2 levelBand;
       uniform float opacity, stepSize, cutHeight, cutBase;
       uniform vec2 halfPlane;
       out vec4 pixel;
@@ -107,6 +108,7 @@
         return (mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y) - .5) * visible;
       }
       void main() {
+        if (world.z < levelBand.x || world.z >= levelBand.y) discard;
         if (localHeight > cutHeight || localHeight < cutBase) discard;
         if (mode == 10 || mode == 11) {
           pixel = vec4(mode == 11 ? mix(tint,vec3(1.,.79,.44),.32) : tint, opacity);
@@ -184,14 +186,14 @@
     const attributes = ["point", "normal", "color", "roadUV"].map(key => gl.getAttribLocation(program, key));
     const uniforms = Object.fromEntries(
       ["eye","right","up","forward","translation","stretch","rotation","lens","clip","mode",
-       "opacity","cutHeight","cutBase","stepSize","halfPlane","tilt","orthoSpan",
+       "levelBand","opacity","cutHeight","cutBase","stepSize","halfPlane","tilt","orthoSpan",
        "textures","stockTexturesReady","stockTextures","sunDirection","ambientLight","directLight"].map(key => [key, gl.getUniformLocation(program, key)]));
     const sceneData = window.poiMeshes || {meshes: {}, aliases: {}};
     const buffers = new Map(), roadBuffers = new Map();
     const previewKey = Symbol("road preview");
     const identity = [1,0,0,0,1,0,0,0,1];
     let stockBuffers = null, terrainTile, cutaway = false;
-    let slice=null;
+    let slice=null, band=null;
     const cutBase = obj => slice && slice.id===obj.id ? slice.bottom : -1e6;
     const cutHeight = obj => slice && slice.id===obj.id ? slice.top :
       cutaway && assets.get(obj.asset)?.category === "Buildings" ? .7 * Math.abs(poiProject.scaleOf(obj)[2]) : 1e6;
@@ -441,6 +443,18 @@
     }
     function pick(x, y, objects) {
       const {origin, direction} = ray(x,y);
+      // Keep the same world-space interval for every mesh, including tilted models.
+      let nearZ=0, farZ=Infinity;
+      if (band) {
+        if (Math.abs(direction[2])<1e-10) {
+          if (origin[2]<band[0] || origin[2]>=band[1]) return null;
+        } else {
+          const a=(band[0]-origin[2])/direction[2], b=(band[1]-1e-5-origin[2])/direction[2];
+          nearZ=Math.max(0,Math.min(a,b));
+          farZ=Math.max(a,b);
+          if (farZ<nearZ) return null;
+        }
+      }
       const hits=[];
       for (const obj of objects) {
         const [c,s] = yawOf(obj);
@@ -457,14 +471,14 @@
           const slope=(obj.grade??0)/100;
           const at=hit ? ((hit.x-origin[0])*direction[0]+(hit.y-origin[1])*direction[1])/
             (direction[0]**2+direction[1]**2 || 1) : (.04+slope*start[0]-start[2])/(step[2]-slope*step[0]);
-          if (at >= 0 && Number.isFinite(at) && poiRoads.contains(obj,start[0]+at*step[0],start[1]+at*step[1])) {
+          if (at >= nearZ && at <= farZ && Number.isFinite(at) && poiRoads.contains(obj,start[0]+at*step[0],start[1]+at*step[1])) {
             hits.push({obj,at});
           }
           continue;
         }
         const {bounds} = describe(obj);
         const scales = poiProject.scaleOf(obj);
-        let enter = 0, exit = Infinity;
+        let enter = nearZ, exit = farZ;
         for (let i = 0; i < 3; i++) {
           const [lo, top] = [bounds[0][i]*scales[i],bounds[1][i]*scales[i]].sort((a,b)=>a-b);
           const hi = Math.min(top, i === 2 ? cutHeight(obj) : Infinity);
@@ -486,7 +500,7 @@
         const geometry=poiProject.previewGeometry(obj.asset);
         const localStart=start.map((v,i)=>v/scales[i]);
         const localStep=step.map((v,i)=>v/scales[i]);
-        const at=geometry ? meshHit(geometry,localStart,localStep,exit,cutHeight(obj),scales[2],cutBase(obj)) : enter;
+        const at=geometry ? meshHit(geometry,localStart,localStep,exit,cutHeight(obj),scales[2],cutBase(obj),enter) : enter;
         if (!Number.isFinite(at)) continue;
         const contains=point=>{
           const relative=inverse([point.x-obj.x,point.y-obj.y,point.z-obj.z]);
@@ -571,8 +585,9 @@
         gl.deleteBuffer(mesh.buffer);previewMeshes.delete(shape);
       }
     }
-    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes, mirror, replay,section}) {
+    function draw(scene, selected, ghost, {cutaway: showCutaway, textures, minutes, mirror, replay,section,levelBand}) {
       slice=section;
+      band=replay ? null : levelBand;
       mirrorSign=mirror ? -1 : 1;
       cutaway = showCutaway;
       if (!canvas.clientWidth || !canvas.clientHeight || gl.isContextLost()) return;
@@ -591,6 +606,7 @@
           roadBuffers.delete(key);
         }
       }
+      gl.uniform2fv(uniforms.levelBand,band ?? [-1e6,1e6]);
       const light = daylight(minutes);
       gl.uniform3fv(uniforms.sunDirection, light.direction);
       gl.uniform3fv(uniforms.ambientLight, light.ambient);
@@ -674,7 +690,7 @@
       const {eye:[x,y,z], forward:[dx,dy,dz]} = camera();
       return {x,y,z, yaw:Math.atan2(dy,dx)*180/Math.PI, pitch:Math.atan2(dz,Math.hypot(dx,dy))*180/Math.PI};
     }
-    return {draw,clearPreview,fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter,gameCamera,
+    return {draw,clearPreview,targetZ:()=>target[2],focusZ:z=>{target[2]=z;},fit,centerOn,orbit,pan,zoom,handleAxes,pointOnPlane,pointOnTerrain,pick,walk,project,handleCenter,gameCamera,
       setElevation,elevation:()=>walker?null:face,elevationPoint,basis:camera};
   }
 

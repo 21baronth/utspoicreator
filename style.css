@@ -1052,3 +1052,12 @@ body[data-layout=architect] .part-card .part-star[aria-pressed=true]{opacity:1;c
 #mode-bar select{padding:3px}
 #room-cut{width:100px;padding:0;accent-color:var(--gold)}
 @media(max-height:710px){.room-tools{gap:7px}.room-layout{height:calc(95dvh - 105px)}}
+
+#level-slice{position:absolute;top:51px;left:12px;z-index:2;font-size:12px}
+#slice-toggle[aria-expanded=true]{color:var(--accent)}
+#slice-options{margin-top:4px;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+#slice-options>div,#slice-options label{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
+#slice-options input{width:78px}
+#slice-options select{width:110px}
+#slice-all{width:100%}
+body[data-layout=canvas] #level-slice{left:105px}

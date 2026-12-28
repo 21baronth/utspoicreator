@@ -44,6 +44,8 @@
   const storyCeiling=b=>(stories[story+1]?.level??Infinity)*poiProject.scaleOf(b)[2];
   const roomSection=b=>({id:b.id,bottom:storyBase(b)-.18,top:Math.min(storyCeiling(b)-.15,storyBase(b)+cut)});
   let handleDrag=null, workZ=null;
+  let levelSlice=null;
+  const activeSlice=()=>in3d && !room && !walking && $("sculpt-bar").hidden ? levelSlice : null;
   let heldYaw = 0;
   const nextYaw = yaw => (((yaw % 360) + 45 + 360) % 360);
   const history = [];
@@ -184,11 +186,12 @@
   let brushPreview=null;
   const terrainScene=()=>brushPreview ? {...scene,sculpt:brushPreview} : scene;
   const stockTile = () => poiSculpt.tile(terrainScene());
-  const terrainHeight = ({x,y}) => workZ<0 ? workZ : poiStock.height(stockTile(),x,y) ?? 0;
+  const terrainHeight = ({x,y}) => activeSlice()?.z ?? (workZ<0 ? workZ : poiStock.height(stockTile(),x,y) ?? 0);
   function pickGround(x,y) {
     if(view.elevation())return null;
     const tile = stockTile();
     if (room && house()) return view.pointOnPlane(x,y,house().z+storyBase(house()));
+    if (activeSlice()) return view.pointOnPlane(x,y,levelSlice.z);
     if (workZ<0) return view.pointOnPlane(x,y,workZ);
     return tile ? view.pointOnTerrain(tile,x,y) : view.pointOnPlane(x,y);
   }
@@ -779,6 +782,7 @@
   function drawAids(objects,ghost) {
     if (!drafting || !isArchitect())return;
     const focus=handleDrag?.preview.get(selected)??(selected?objects.find(o=>o.id===selected):null);
+    if(activeSlice())objects=objects.filter(o=>onSlice(o.z));
     drafting.paint({scene,view:in3d?view:null,objects,ghost,
       dimensions:construction?.().dims,contact:contacts.get(ghost??focus)??gesture?.contact??gesture3d?.contact,
       blocked:walking || !$("sculpt-bar").hidden,
@@ -787,11 +791,14 @@
       project:p=>in3d?view.project(p):toScreen(p.x,p.y)});
   }
   function draw() {
+    $("level-slice").hidden=!in3d || !!room || !!walking || !$("sculpt-bar").hidden;
     if (in3d) {
       const visible={...terrainScene(),contours:!$("sculpt-bar").hidden,workZ:workZ<0 ? workZ : null,objects:scene.objects.filter(isVisible)};
       if (handleDrag) visible.objects=visible.objects.map(o=>handleDrag.preview.get(o.id)??o);
       const ghosts=(walking || handleDrag || view.elevation()) ? [] : previewItems();
-      view.draw(visible,selection,ghosts,{...viewAppearance,cutaway:Boolean(room)||viewAppearance.cutaway,
+      const level=activeSlice();
+      view.draw(visible,selection,ghosts,{...viewAppearance,cutaway:!level && (Boolean(room)||viewAppearance.cutaway),
+        levelBand:level ? [level.z-.06,level.z+level.height-.06] : null,
         section:room&&house()?roomSection(house()):null});
       drawAids(visible.objects,ghosts[0]);
       window.poiHandleController?.sync?.();
@@ -943,7 +950,7 @@
       return;
     }
     if (e.button === 0) {
-      const obj = drafting.markerAt(x,y)??view.pick(x,y,scene.objects.filter(pickable));
+      const obj = (activeSlice()?null:drafting.markerAt(x,y))??view.pick(x,y,scene.objects.filter(pickable));
       if ((!obj && e.shiftKey) || (e.shiftKey && obj?.asset===STREET && !e.ctrlKey)) return beginBox(e);
       pickSelection(obj,e,true);
       if (!obj || !selection.has(obj.id) || !movable(chosen())) return;
@@ -1027,6 +1034,7 @@
     $("scene-filter").value="";
     workZ=null;
     $("work-floor").value="";
+    resetSlice();
     scene = project;
     clearTimeout(issueTimer); checkScene();
     history.length = 0;
@@ -1487,6 +1495,7 @@
     }
     levelPicker.value="";
     workZ=null;
+    resetSlice();
     scene.objects.push(...objects);
     $("scene-filter").value="";
     dirty=true;
@@ -1514,6 +1523,7 @@
       if (!object) return;
       exitMode();
       drafting.stop();
+      resetSlice();
       workZ=null;
       $("work-floor").value="";
       $("scene-filter").value="";
@@ -1696,6 +1706,43 @@
     (workZ===0 ? o.z>=-1.25 : o.z>=workZ-1.25 && o.z<Math.min(-.2,workZ+1.75));
   const isVisible=o=>!o.hidden && inRoom(o) && onFloor(o);
   const levelPicker=$("work-floor");
+  const onSlice=z=>!activeSlice() || (z>=levelSlice.z-.06 && z<levelSlice.z+levelSlice.height-.06);
+  function resetSlice(){
+    if(levelSlice) view.focusZ(levelSlice.previousZ);
+    levelSlice=null;
+    $("slice-options").hidden=true;
+    $("slice-toggle").setAttribute("aria-expanded","false");
+    $("slice-toggle").textContent="Slice levels";
+  }
+  function setSlice(z,height){
+    if(!Number.isFinite(z)||!Number.isFinite(height)||z< -500||z>500||height<.1||height>100){
+      status("Choose a floor from −500 to 500 m and a height from 0.1 to 100 m.");
+      return;
+    }
+    levelPicker.value="";
+    workZ=null;
+    levelSlice={z,height,previousZ:levelSlice?.previousZ ?? view.targetZ()};
+    const picker=$("slice-preset");
+    picker.value=height===3 && [...picker.options].some(o=>o.value===String(z)) ? String(z) : "custom";
+    $("slice-z").value=z;
+    $("slice-height").value=height;
+    $("slice-toggle").textContent="Slice · "+z+" m";
+    $("slice-toggle").setAttribute("aria-expanded","true");
+    $("slice-options").hidden=false;
+    view.focusZ(z+height/2);
+    select(null);
+  }
+  $("slice-all").onclick=()=>{resetSlice();draw();};
+  $("slice-toggle").onclick=()=>levelSlice ? $("slice-all").click() : setSlice(workZ??0,3);
+  $("slice-preset").onchange=e=>{
+    if(e.target.value==="custom")return $("slice-z").select();
+    setSlice(Number(e.target.value),3);
+  };
+  for(const id of ["slice-z","slice-height"]) $(id).onchange=()=>setSlice($("slice-z").valueAsNumber,$("slice-height").valueAsNumber);
+  for(const step of [-1,1]) $(step<0?"slice-down":"slice-up").onclick=()=>{
+    const {z,height}=levelSlice;
+    setSlice(Number((z+step*height).toFixed(6)),height);
+  };
   levelPicker.onchange=()=>{
     let value=levelPicker.value;
     if(value==="custom") {
@@ -1710,6 +1757,7 @@
       levelPicker.value=value;
     }
     if(room || walking) exitMode();
+    resetSlice();
     workZ=value==="" ? null : Number(value);
     select(null);
     status(workZ===null ? "Showing all levels" : "Working floor "+workZ+" m. Choose All levels to see the entire scene.");
@@ -2010,9 +2058,9 @@
     if (obj.asset===STREET) return obj.z;
     const z=floor-poiEdit.bottom(obj,byId);
     const support=surface && poiProject.restOn(obj,scene.objects.filter(pickableSurface),byId);
-    return Math.max(z,support?.z??z);
+    return support && onSlice(support.z) ? Math.max(z,support.z) : z;
   }
-  const pickableSurface=o=>isVisible(o) && o.id!==room;
+  const pickableSurface=o=>isVisible(o) && o.id!==room && onSlice(o.z);
   function cancelPlacement() {
     lineMode=stamp=null;
     $("line").setAttribute("aria-pressed","false");
@@ -2506,7 +2554,7 @@
       },items.length?items.map(o=>o.id):[...selection],items.at(-1)?.id??selected);
     },
     focus(o){
-      drafting.stop();levelPicker.value="";workZ=null;$("scene-filter").value="";
+      drafting.stop();resetSlice();levelPicker.value="";workZ=null;$("scene-filter").value="";
       select(o.id);focusItem(o);status(titleOf(o)+(o.hidden?" · Hidden placement":""));
     }
   });
@@ -2515,7 +2563,7 @@
     commit:(action,apply)=>commit(action,apply,[...selection],selected),
     jump(items){
       exitMode();drafting.stop();
-      levelPicker.value="";workZ=null;
+      resetSlice();levelPicker.value="";workZ=null;
       $("scene-filter").value="";
       if(document.body.classList.contains("scene-closed"))$("toggle-scene").click();
       const first=items[0];

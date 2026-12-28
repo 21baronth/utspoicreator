@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Baron's POI Creator - Under the Sand Edition</title>
-<link rel="stylesheet" href="style.css?rev=0.24.1">
+<link rel="stylesheet" href="style.css?rev=0.25.0">
 <template id="editor-scripts">
 <script src="export-plan.js"></script>
 <script src="export-workflow.js"></script>
@@ -49,14 +49,14 @@
 <script defer src="workshop.js"></script>
 <script defer src="handles.js"></script>
 </template>
-<script type="module" src="web/app.js?rev=0.24.1"></script>
+<script type="module" src="web/app.js?rev=0.25.0"></script>
 </head>
 <body data-layout="architect">
 <header>
   <div class="brand">
     <span class="mark" aria-hidden="true">B</span>
     <div>
-      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.24.1</span></div>
+      <div class="brand-title"><h1 aria-label="Baron's POI Creator - Under the Sand Edition">Baron's POI Creator<small class="brand-series">Under the Sand Edition</small></h1><span class="app-version" title="Baron's POI Creator - Under the Sand Edition version">v0.25.0</span></div>
     </div>
   </div>
   <label class="layout-choice">Layout
@@ -197,6 +197,23 @@
       <small id="slope-key" hidden>Steepest slope per metre · <b>Yellow ≥ 8%</b> · <b>Orange ≥ 15%</b> · <b>Red ≥ 30%</b></small>
     </section>
     <div class="viewport"><canvas id="sculpt-ring" aria-hidden="true"></canvas><canvas id="map" aria-label="Top-down map editor" hidden></canvas><canvas id="map3d" aria-label="3D map editor"></canvas><div id="hint"></div>
+      <div id="level-slice" role="group" aria-label="3D level slice">
+        <button id="slice-toggle" aria-expanded="false" aria-controls="slice-options" title="Isolate a horizontal floor in 3D">Slice levels</button>
+        <div id="slice-options" hidden>
+          <div><button id="slice-down" aria-label="Level down">−</button>
+            <select id="slice-preset" aria-label="Slice level">
+              <option value="9">L4 · +9 m</option><option value="6">L3 · +6 m</option>
+              <option value="3">L2 · +3 m</option><option value="0" selected>Ground</option>
+              <option value="-3">B1 · −3 m</option><option value="-5">Stairs · −5 m</option>
+              <option value="-6">B2 · −6 m</option><option value="-9">B3 · −9 m</option>
+              <option value="custom">Custom</option>
+            </select><button id="slice-up" aria-label="Level up">+</button>
+          </div>
+          <label>Floor (m)<input id="slice-z" type="number" min="-500" max="500" step="any" value="0"></label>
+          <label>Height (m)<input id="slice-height" type="number" min="0.1" max="100" step="any" value="3"></label>
+          <button id="slice-all">Show all levels</button>
+        </div>
+      </div>
       <canvas class="arch" id="draft-overlay" aria-hidden="true"></canvas>
       <div class="arch" id="orientation">
         <svg id="view-cube" viewBox="-50 -50 100 100" aria-label="Choose a camera face"></svg>
